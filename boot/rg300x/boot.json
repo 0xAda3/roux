@@ -1,0 +1,12 @@
+{
+ "device": "rg300x",
+ "chip": "jz4770",
+ "kind": "ingenic",
+ "kernel": "linux-jz4770",
+ "kernel_file": "vmlinuz.bin",
+ "kernel_prefix": "ubiboot-shim.bin",
+ "dtb": "rg300x.dtb",
+ "bootargs": "root=/dev/mmcblk0p2 musb_hdrc.use_dma=0 rootfstype=ext4 rootwait rw init=/sbin/init console=tty0 loglevel=3 vt.global_cursor_default=0",
+ "from": "OpenDingux jz-6.12 kernel; the stock UBIBoot stays in the base kit",
+ "files": []
+}

@@ -1,0 +1,50 @@
+--- a/drivers/gpu/drm/ingenic/ingenic-drm.h
++++ b/drivers/gpu/drm/ingenic/ingenic-drm.h
+@@ -145,6 +145,9 @@
+ 
+ #define JZ_LCD_STATE_EOF_IRQ			BIT(5)
+ #define JZ_LCD_STATE_SOF_IRQ			BIT(4)
++#define JZ_LCD_STATE_OUT_UNDERRUN		BIT(3)
++#define JZ_LCD_STATE_IN1_UNDERRUN		BIT(2)
++#define JZ_LCD_STATE_IN0_UNDERRUN		BIT(1)
+ #define JZ_LCD_STATE_DISABLED			BIT(0)
+ 
+ #define JZ_LCD_RGBC_ODD_RGB			(0x0 << 4)
+--- a/drivers/gpu/drm/ingenic/ingenic-drm-drv.c
++++ b/drivers/gpu/drm/ingenic/ingenic-drm-drv.c
+@@ -69,6 +69,7 @@
+ 	bool map_noncoherent;
+ 	bool use_extended_hwdesc;
+ 	bool plane_f0_not_working;
++	bool recover_fifo_underrun;
+ 	u32 max_burst;
+ 	unsigned int max_width, max_height;
+ 	const u32 *formats_f0, *formats_f1;
+@@ -815,6 +816,9 @@
+ 	if (priv->soc_info->use_extended_hwdesc)
+ 		cfg |= JZ_LCD_CFG_DESCRIPTOR_8;
+ 
++	if (priv->soc_info->recover_fifo_underrun)
++		cfg |= JZ_LCD_CFG_RECOVER_FIFO_UNDERRUN;
++
+ 	if (mode->flags & DRM_MODE_FLAG_NHSYNC)
+ 		cfg |= JZ_LCD_CFG_HSYNC_ACTIVE_LOW;
+ 	if (mode->flags & DRM_MODE_FLAG_NVSYNC)
+@@ -937,7 +941,8 @@
+ 	regmap_read(priv->map, JZ_REG_LCD_STATE, &state);
+ 
+ 	regmap_update_bits(priv->map, JZ_REG_LCD_STATE,
+-			   JZ_LCD_STATE_EOF_IRQ, 0);
++			   JZ_LCD_STATE_EOF_IRQ | JZ_LCD_STATE_OUT_UNDERRUN |
++			   JZ_LCD_STATE_IN1_UNDERRUN | JZ_LCD_STATE_IN0_UNDERRUN, 0);
+ 
+ 	if (state & JZ_LCD_STATE_EOF_IRQ)
+ 		drm_crtc_handle_vblank(&priv->crtc);
+@@ -1719,6 +1724,7 @@
+ 
+ static const struct jz_soc_info jz4770_soc_info = {
+ 	.needs_dev_clk = false,
++	.recover_fifo_underrun = true,
+ 	.has_osd = true,
+ 	.map_noncoherent = true,
+ 	.max_width = 1280,

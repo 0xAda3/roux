@@ -480,6 +480,8 @@ def bootfs(kit, number, size_mib, label, drop):
             stream_chunk(kit, part["file"], handle, 0, float("inf"), 0)
             handle.truncate()
 
+        with open(old, "rb") as handle:
+            fat32 = handle.read(SECTOR)[82:90] == b"FAT32   "
         serial = re.search(r"serial number:\s*([0-9A-Fa-f]{8})", mtools("minfo", "-i", old, "::"))
         if not serial:
             raise KitError(f"no volume serial in partition {number}")
@@ -496,7 +498,7 @@ def bootfs(kit, number, size_mib, label, drop):
 
         with open(new, "wb") as handle:
             handle.truncate(sectors * SECTOR)
-        mtools("mformat", "-i", new, "-T", str(sectors), "-v", label, "-N", serial.group(1).upper(), "::")
+        mtools("mformat", "-i", new, *(["-F"] if fat32 else []), "-T", str(sectors), "-v", label, "-N", serial.group(1).upper(), "::")
         entries = sorted(os.listdir(files))
         if entries:
             mtools("mcopy", "-s", "-m", "-i", new, *[os.path.join(files, entry) for entry in entries], "::/")

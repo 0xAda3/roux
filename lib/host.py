@@ -86,6 +86,15 @@ def perl_probe(path, work):
     return "" if result and result.returncode == 0 else "is missing modules OpenSSL needs"
 
 
+def cc32_probe(path, work):
+    program = os.path.join(work, "probe-cc32")
+    built = run([path, "-m32", "-x", "c", "-", "-o", program], C_TEST)
+    if not built or built.returncode != 0:
+        return "cannot build a 32-bit test program"
+    ran = run([program])
+    return "" if ran and ran.returncode == 0 else "builds 32-bit programs that do not run"
+
+
 def make_probe(path, work):
     result = run([path, "--version"])
     return "" if result and "GNU Make" in result.stdout else "is not GNU Make"
@@ -120,10 +129,14 @@ def tar_probe(path, work):
     return ""
 
 
+COMMANDS = {"cc32": "cc"}
+SHARED_NEEDS = ("bootstrap", "optional")
+
 PROBES = {
     "cc": compiler_probe("c", C_TEST),
     "gcc": compiler_probe("c", C_TEST),
     "g++": compiler_probe("c++", CXX_TEST),
+    "cc32": cc32_probe,
     "perl": perl_probe,
     "make": make_probe,
     "curl": curl_probe,
@@ -138,9 +151,11 @@ def survey(quick=False):
         scratch = None
     with tempfile.TemporaryDirectory(prefix=".roux-host-", dir=scratch) as work:
         for program in programs:
-            path = shutil.which(program["name"])
+            path = shutil.which(COMMANDS.get(program["name"], program["name"]))
             if not path:
                 program["problem"] = "missing"
+            elif program["need"] not in SHARED_NEEDS and program["need"] in arch_needs():
+                program["problem"] = PROBES[program["name"]](path, work)
             elif not quick:
                 probe = PROBES.get(program["name"])
                 program["problem"] = (probe(path, work) if probe else "") or version_problem(path, program)
@@ -245,6 +260,19 @@ def built_tools():
     return []
 
 
+def arch_needs():
+    arch = os.environ.get("ROUX_ARCH", "")
+    path = os.path.join(ROOT, "config", "arch", arch + ".host")
+    if not arch or not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            key, sep, value = line.strip().partition("=")
+            if sep and key == "ROUX_HOST_NEEDS":
+                return value.strip("\"'").split()
+    return []
+
+
 def describe(programs, need):
     return [p["name"] if p["problem"] == "missing" else f"{p['name']} ({p['problem']})"
             for p in programs if p["need"] == need and p["problem"]]
@@ -252,6 +280,8 @@ def describe(programs, need):
 
 def blockers(programs, folders):
     found = describe(programs, "bootstrap") + folders
+    for need in arch_needs():
+        found += describe(programs, need)
     if ccache_state(programs)[0] == "fail":
         found.append("ccache (ROUX_CCACHE=1)")
     return found
@@ -272,6 +302,13 @@ def host_rows(programs, built, folders):
     broken = built_problems(built)
     if broken:
         rows.append(("fail", "Built host tools", f"built but no longer run: {', '.join(broken)}; ./roux rebuild {' '.join(broken)}"))
+    for need in sorted({p["need"] for p in programs} - set(SHARED_NEEDS)):
+        rows_for = [p for p in programs if p["need"] == need]
+        wanted = need in arch_needs()
+        missing = [p for p in rows_for if p["problem"]]
+        state = "ok" if not missing else ("fail" if wanted else "warn")
+        detail = "; ".join(f"{p['name']} ({p['problem']}) for {p['purpose']}" for p in missing) or "present and working"
+        rows.append((state, f"Host {need} support", detail))
     if os.geteuid() == 0:
         rows.append(("warn", "User", "running as root is not needed, and leaves root-owned files in output/ and sources/"))
     return rows

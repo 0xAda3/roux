@@ -60,7 +60,7 @@ if [ -n "${ROUX_IMAGE_LIB32:-}" ]; then
 	printf '\t- Added the 32-bit library pack\n'
 fi
 for DIR in boot mmc sdcard usb; do mkdir -p "$MOUNT_POINT/mnt/$DIR"; done
-for REQUIRED in init sbin/init bin/sh sbin/udevd lib/ld-linux-aarch64.so.1 opt/muos/script/init/sysinit opt/muos/frontend/module/muxfrontend; do
+for REQUIRED in init sbin/init bin/sh sbin/udevd ${ROUX_IMAGE_LOADER:?} opt/muos/script/init/sysinit opt/muos/frontend/module/muxfrontend; do
 	[ -x "$MOUNT_POINT/$REQUIRED" ] || { echo "Missing boot executable /$REQUIRED" >&2; exit 1; }
 done
 sh "$OPT/script/system/rootfs.sh" install "$MOUNT_POINT"
@@ -96,10 +96,10 @@ git -C "$INTERNAL_REPO" rev-parse --short HEAD >"$STAGE/build.id"
 cp "$STAGE/build.id" "$OPT/config/system/build"
 printf '%s_%s\n' "$MUOS_VERSION" "$MUOS_CODENAME" >"$OPT/config/system/version"
 if [ -n "${ROUX_IMAGE_KERNEL_DIR:-}" ]; then
-	[ -f "$ROUX_IMAGE_KERNEL_DIR/boot/Image" ] || { echo "No Roux kernel in $ROUX_IMAGE_KERNEL_DIR" >&2; exit 1; }
+	[ -f "$ROUX_IMAGE_KERNEL_DIR/boot/${ROUX_IMAGE_KERNEL_FILE:?}" ] || { echo "No Roux kernel in $ROUX_IMAGE_KERNEL_DIR" >&2; exit 1; }
 	DEVICE_PACKAGE_DIR=$STAGE/package
 	cp -a "$INTERNAL_REPO/device/$DEVICE_PACKAGE/package/." "$DEVICE_PACKAGE_DIR/"
-	cp -f "$ROUX_IMAGE_KERNEL_DIR/boot/Image" "$DEVICE_PACKAGE_DIR/Image"
+	cp -f "$ROUX_IMAGE_KERNEL_DIR/boot/$ROUX_IMAGE_KERNEL_FILE" "$DEVICE_PACKAGE_DIR/$ROUX_IMAGE_KERNEL_FILE"
 	rm -f "$DEVICE_PACKAGE_DIR/SHA256SUMS.sig"
 	(cd "$DEVICE_PACKAGE_DIR" && find . -maxdepth 1 -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | xargs sha256sum >SHA256SUMS)
 	export DEVICE_PACKAGE_DIR

@@ -6,14 +6,18 @@ optimise = speed
 depends = toolchain zlib bzip2 xz openssl alsa-lib pulseaudio libdrm sdl2 dav1d libvpx libwebp lame libvorbis libtheora opus speex libass freetype harfbuzz fontconfig fribidi curl
 
 [configure]
+eval "set -- $OPTS"
 mkdir -p "$OBJ"
-cd "$OBJ" && "$SRC/configure" --prefix=/usr --enable-cross-compile --cross-prefix="$ROUX_TARGET-" --arch="$ROUX_ARCH" --target-os=linux \
+cd "$OBJ" && "$SRC/configure" --prefix=/usr --enable-cross-compile --cross-prefix="$ROUX_TARGET-" --arch="$ROUX_ARCH" --target-os=linux --sysroot="$ROUX_SYSROOT" \
 	--pkg-config=pkg-config --extra-cflags="$CFLAGS" --extra-ldflags="$LDFLAGS" --enable-shared --disable-static --enable-pic \
 	--enable-gpl --enable-version3 --disable-debug --disable-doc --disable-htmlpages --disable-manpages --disable-podpages --disable-txtpages \
 	--enable-ffmpeg --enable-ffprobe --enable-ffplay --enable-openssl --enable-zlib --enable-bzlib --enable-lzma \
 	--enable-alsa --enable-libpulse --enable-libdrm --enable-sdl2 --enable-libdav1d --enable-libvpx --enable-libwebp \
 	--enable-libmp3lame --enable-libvorbis --enable-libtheora --enable-libopus --enable-libspeex --enable-libass \
-	--enable-libfreetype --enable-libharfbuzz --enable-libfontconfig --enable-libfribidi --disable-vulkan
+	--enable-libfreetype --enable-libharfbuzz --enable-libfontconfig --enable-libfribidi --disable-vulkan "$@"
+
+[options@mipsel]
+--cpu=$ROUX_MESON_CPU
 
 [build]
 make -C "$OBJ" $ROUX_MAKE_J

@@ -89,19 +89,49 @@ ROUX_BOOT_ROCKCHIP() {
 		cp "$ROUX_BR_PKG/boot/dtbs/$ROUX_BR_DTB" "$2/boot/"
 	fi
 	[ -f "$2/boot/$ROUX_BR_DTB" ] || ROUX_DIE "Neither the kernel nor boot/$1 has $ROUX_BR_DTB"
+	ROUX_BOOT_MODULES "$1" "$2" "$ROUX_BR_PKG" "$ROUX_BR_MODULES"
+}
+
+ROUX_BOOT_MODULES() {
 	rm -rf "${2:?}/lib"
 	mkdir -p "$2/lib"
-	cp -a "$ROUX_BR_PKG/lib/modules" "$2/lib/modules"
-	ROUX_BR_RELEASE=$(ls "$2/lib/modules")
-	mkdir -p "$2/lib/modules/$ROUX_BR_RELEASE/extra"
-	[ ! -d "$ROUX_BR_SRC/modules" ] || ROUX_BOOT_UNXZ "$ROUX_BR_SRC/modules" "$2/lib/modules/$ROUX_BR_RELEASE/extra"
-	for ROUX_BR_MOD in $ROUX_BR_MODULES; do
-		ROUX_BR_MPKG=${ROUX_BR_PKG%/*}/$ROUX_BR_MOD
-		find "$ROUX_BR_MPKG/lib/modules" -name '*.ko' -exec cp {} "$2/lib/modules/$ROUX_BR_RELEASE/extra/" \;
+	cp -a "$3/lib/modules" "$2/lib/modules"
+	ROUX_BM_RELEASE=$(ls "$2/lib/modules")
+	mkdir -p "$2/lib/modules/$ROUX_BM_RELEASE/extra"
+	[ ! -d "$ROUX_BOOT_ROOT/$1/modules" ] || ROUX_BOOT_UNXZ "$ROUX_BOOT_ROOT/$1/modules" "$2/lib/modules/$ROUX_BM_RELEASE/extra"
+	for ROUX_BM_MOD in $4; do
+		find "${3%/*}/$ROUX_BM_MOD/lib/modules" -name '*.ko' -exec cp {} "$2/lib/modules/$ROUX_BM_RELEASE/extra/" \;
 	done
 	if command -v depmod >/dev/null 2>&1 || [ -x /sbin/depmod ]; then
-		PATH="$PATH:/sbin:/usr/sbin" depmod -b "$2" "$ROUX_BR_RELEASE" 2>/dev/null || ROUX_LOG "depmod could not index the modules; the device's own depmod can"
+		PATH="$PATH:/sbin:/usr/sbin" depmod -b "$2" "$ROUX_BM_RELEASE" 2>/dev/null || ROUX_LOG "depmod could not index the modules; the device's own depmod can"
 	fi
+}
+
+ROUX_BOOT_INGENIC() {
+	ROUX_BI_KERNEL=$(ROUX_BOOT_FIELD "$1" kernel)
+	ROUX_BI_FILE=$(ROUX_BOOT_FIELD "$1" kernel_file)
+	ROUX_BI_DTB=$(ROUX_BOOT_FIELD "$1" dtb)
+	ROUX_BI_ARGS=$(ROUX_BOOT_FIELD "$1" bootargs)
+	ROUX_BI_PREFIX=$(ROUX_BOOT_FIELD "$1" kernel_prefix)
+	ROUX_BI_MODULES=$(ROUX_BOOT_LIST_FIELD "$1" module_recipes)
+	ROUX_LOG "Building the $ROUX_BI_KERNEL kernel${ROUX_BI_MODULES:+ and $ROUX_BI_MODULES}"
+	"$ROUX_ROOT/roux" -b "$1" build "$ROUX_BI_KERNEL" $ROUX_BI_MODULES || ROUX_DIE "The $ROUX_BI_KERNEL kernel did not build"
+	ROUX_BI_PKG=$(ROUX_STAMP_OF "$ROUX_BI_KERNEL")
+	ROUX_BI_PKG=${ROUX_BI_PKG%/stamp/*}/pkg/$ROUX_BI_KERNEL
+	[ -f "$ROUX_BI_PKG/boot/dtbs/$ROUX_BI_DTB" ] || ROUX_DIE "The $ROUX_BI_KERNEL kernel has no $ROUX_BI_DTB"
+	mkdir -p "$2/boot" "$2/work"
+	cp "$ROUX_BI_PKG/boot/dtbs/$ROUX_BI_DTB" "$2/work/board.dtb"
+	if [ -n "$ROUX_BI_ARGS" ]; then
+		fdtput -p -t s "$2/work/board.dtb" /chosen bootargs "$ROUX_BI_ARGS" || ROUX_DIE "Could not set the boot arguments in $ROUX_BI_DTB"
+	fi
+	ROUX_LOG "Appending $ROUX_BI_DTB to the kernel as $ROUX_BI_FILE"
+	if [ -n "$ROUX_BI_PREFIX" ]; then
+		[ -f "$ROUX_BI_PKG/boot/$ROUX_BI_PREFIX" ] || ROUX_DIE "The $ROUX_BI_KERNEL kernel has no $ROUX_BI_PREFIX"
+		ROUX_LOG "Putting $ROUX_BI_PREFIX in front of the kernel"
+	fi
+	cat ${ROUX_BI_PREFIX:+"$ROUX_BI_PKG/boot/$ROUX_BI_PREFIX"} "$ROUX_BI_PKG/boot/vmlinuz.bin" "$2/work/board.dtb" >"$2/boot/$ROUX_BI_FILE"
+	cp "$2/work/board.dtb" "$2/boot/$ROUX_BI_DTB"
+	ROUX_BOOT_MODULES "$1" "$2" "$ROUX_BI_PKG" "$ROUX_BI_MODULES"
 }
 
 ROUX_BOOT_BUILD() {
@@ -118,6 +148,7 @@ ROUX_BOOT_BUILD() {
 		case "$(ROUX_BOOT_FIELD "$ROUX_BB" kind)" in
 			allwinner) ROUX_BOOT_ALLWINNER "$ROUX_BB" "$ROUX_BB_OUT" ;;
 			rockchip) ROUX_BOOT_ROCKCHIP "$ROUX_BB" "$ROUX_BB_OUT" ;;
+			ingenic) ROUX_BOOT_INGENIC "$ROUX_BB" "$ROUX_BB_OUT" ;;
 			*) ROUX_DIE "boot/$ROUX_BB/boot.json names no known kind" ;;
 		esac
 		rm -rf "$ROUX_BB_OUT/work"

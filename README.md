@@ -154,6 +154,12 @@ changes nothing.
 - Before a build, Roux makes a faster check that the needed programs exist and
   the folders are usable.
 - Only a missing or broken needed program, or an unusable folder, stops a build.
+- Builds for a 32-bit architecture, such as armhf or mipsel, also need a host
+  compiler that makes 32-bit programs.
+  - `ROUX_HOST_NEEDS=32bit` in `config/arch/<arch>.host` asks for it.
+  - Packages: `gcc-multilib` on Debian, `glibc-devel.i686 libgcc.i686` on
+    Fedora, `lib32-glibc lib32-gcc-libs` on Arch and
+    `glibc-devel-32bit libgcc_s1-32bit` on openSUSE.
   Roux works offline and never installs packages or runs `sudo`.
 
 ## Usage

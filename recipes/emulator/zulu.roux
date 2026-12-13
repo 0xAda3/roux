@@ -3,12 +3,14 @@ url = https://cdn.azul.com/zulu/bin/zulu{version}-linux_aarch64.tar.gz
 sha256 = bf8a41fb9d469e6d645cd64d9bd4726a35d496ff821e812c42046e6fe77b4587
 style = custom
 extra = zulu-jdk-x64@host
+extra@armhf = zulu-jdk-armhf@armhf
 upstream = release-monitoring zulu
 
 [build]
 case "$ROUX_ARCH" in
 	aarch64) modules=$SRC/jmods ;;
 	x86_64) modules=$SRC/host/jmods ;;
+	armhf) modules=$SRC/armhf/jmods ;;
 	*) ROUX_DIE "Zulu has no pinned JDK for $ROUX_ARCH" ;;
 esac
 case "$(uname -m)" in
@@ -17,7 +19,8 @@ case "$(uname -m)" in
 	*) ROUX_DIE "Zulu has no pinned jlink for this build host" ;;
 esac
 rm -rf "$OBJ/zulu"
-"$jlink" --module-path "$modules" \
+mkdir -p "$OBJ"
+"$jlink" -J-Djava.io.tmpdir="$OBJ" --module-path "$modules" \
 	--add-modules java.base,java.datatransfer,java.xml,java.prefs,java.desktop,jdk.unsupported,jdk.zipfs \
 	--strip-debug --no-header-files --no-man-pages --compress=2 --output "$OBJ/zulu"
 rm -f "$OBJ/zulu/lib/libawt_xawt.so" "$OBJ/zulu/lib/libsplashscreen.so" "$OBJ/zulu/lib/libjawt.so"

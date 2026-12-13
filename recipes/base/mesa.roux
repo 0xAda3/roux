@@ -1,0 +1,57 @@
+version = 26.3.2
+url = https://archive.mesa3d.org/mesa-{version}.tar.xz
+sha256 = a517285df253e605b5f5cb3ed600c2b2d44540e32ce46aa118d244bec89b103d
+style = meson
+per_platform = yes
+optimise = speed
+sysroot = no
+host_depends = host-meson host-ninja host-bison host-flex host-pkgconf host-python-mako host-python-packaging host-python-pyyaml host-python-pycparser
+depends = toolchain libdrm zlib zstd
+
+[options]
+-Dplatforms=
+-Dgallium-drivers=
+-Dvulkan-drivers=
+-Dglx=disabled
+-Degl=enabled
+-Dgbm=enabled
+-Dgles1=disabled
+-Dgles2=enabled
+-Dopengl=true
+-Dglvnd=disabled
+-Dllvm=disabled
+-Dvalgrind=disabled
+-Dlibunwind=disabled
+-Dlmsensors=disabled
+-Dzstd=enabled
+-Dxmlconfig=disabled
+-Dexpat=disabled
+-Dmicrosoft-clc=disabled
+-Dspirv-tools=disabled
+-Ddisplay-info=disabled
+-Dvideo-codecs=
+-Dgallium-va=disabled
+-Dselinux=false
+-Dbuild-tests=false
+
+[options@jz4770]
+-Dgallium-drivers=etnaviv
+
+[configure]
+ROUX_MESA_DRIVERS=
+eval "set -- $OPTS"
+for ROUX_MESA_OPT; do
+	case "$ROUX_MESA_OPT" in
+		-Dgallium-drivers=*) ROUX_MESA_DRIVERS=${ROUX_MESA_OPT#*=} ;;
+	esac
+done
+[ -n "$ROUX_MESA_DRIVERS" ] || return 0
+default_configure
+
+[build]
+[ ! -f "$OBJ/build.ninja" ] || default_build
+
+[install]
+mkdir -p "$PKG"
+[ ! -f "$OBJ/build.ninja" ] || default_install
+rm -rf "$PKG/usr/include" "$PKG$ROUX_LIBDIR/pkgconfig"

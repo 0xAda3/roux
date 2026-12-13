@@ -88,7 +88,11 @@ def read_roux(path):
             if sha_for:
                 hashes[sha_for.group(1)] = value
                 continue
-            if key not in KEYS:
+            if key.startswith("extra@"):
+                scope = key.partition("@")[2]
+                if not re.fullmatch(r"[a-z0-9_-]+", scope) or not (Path(os.environ.get("ROUX_ROOT", ".")) / "config" / "arch" / (scope + ".conf")).is_file():
+                    fail(path, f"line {number}: {key} names an unknown architecture")
+            elif key not in KEYS:
                 fail(path, f"line {number}: unknown key {key}")
             if key in fields:
                 fail(path, f"line {number}: {key} appears twice")
@@ -104,6 +108,9 @@ def read_roux(path):
     for key in ("depends", "host_depends", "extra", "outputs"):
         if key in fields:
             recipe[key] = fields[key].split()
+    for key, value in fields.items():
+        if key.startswith("extra@"):
+            recipe[key] = value.split()
     source = {key: fields[key] for key in ("url", "file", "sha256") if key in fields}
     if hashes:
         if "sha256" in source:
@@ -177,6 +184,7 @@ def parse(path):
         fail(path, f"no sha256 for {file}")
 
     arch = os.environ.get("ROUX_ARCH", "")
+    extra = words(path, recipe.get("extra"), "extra") + words(path, recipe.get(f"extra@{arch}"), f"extra@{arch}")
     platform = os.environ.get("ROUX_PLATFORM", "")
     board = os.environ.get("ROUX_BOARD", "")
     options = words(path, recipe.get("options"), "options")
@@ -197,7 +205,7 @@ def parse(path):
         "STYLE": style,
         "DEPENDS": " ".join(words(path, recipe.get("depends"), "depends")),
         "HOST_DEPENDS": " ".join(words(path, recipe.get("host_depends"), "host_depends")),
-        "EXTRA": " ".join(words(path, recipe.get("extra"), "extra")),
+        "EXTRA": " ".join(extra),
         "OPTS": " ".join(expandable(word) for word in options),
         "PLATFORM_OPTIONS": "1" if platform and (f"options@{platform}" in recipe or recipe.get("per_platform") == "yes") else "0",
     }
@@ -241,7 +249,7 @@ def parse(path):
             fail(path, "a libretro recipe lists its outputs")
     elif any(key in recipe for key in ("makefile", "target", "outputs")):
         fail(path, "makefile, target and outputs belong to libretro recipes")
-    for word in words(path, recipe.get("extra"), "extra"):
+    for word in extra:
         if "@" in word and not re.fullmatch(r"[A-Za-z0-9._+-]+@[A-Za-z0-9._/+-]+", word):
             fail(path, f"extra {word} must be recipe@path")
         if "@" in word and (".." in word.split("@", 1)[1].split("/") or word.split("@", 1)[1].startswith("/")):

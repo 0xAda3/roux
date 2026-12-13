@@ -35,6 +35,7 @@ fuse2fs | optional | - | ./roux verify without root | fuse2fs | e2fsprogs | e2fs
 unsquashfs | optional | - | ./roux base rip | squashfs-tools | squashfs-tools | squashfs-tools | squashfs-tools
 setfacl | optional | - | ./roux base rip from a card | acl | acl | acl | acl
 ssh | optional | - | ./roux frontend push | openssh-client | openssh-clients | openssh | openssh-clients
+cc32 | 32bit | - | 32-bit targets, whose builds run 32-bit host tools such as LuaJIT's buildvm | gcc-multilib | glibc-devel.i686 libgcc.i686 | lib32-glibc lib32-gcc-libs | glibc-devel-32bit libgcc_s1-32bit
 
 [built]
 # program in output/host/usr/bin | recipe | arguments that make it print its version

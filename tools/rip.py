@@ -342,7 +342,7 @@ def unpack_tree(image, fstype, tree):
         os.makedirs(tree, exist_ok=True)
         subprocess.run(["debugfs", "-R", "rdump / .", os.path.abspath(image)], cwd=tree, stdout=subprocess.DEVNULL, check=True)
     elif fstype == "squashfs":
-        subprocess.run(["unsquashfs", "-q", "-n", "-d", tree, image], stdout=subprocess.DEVNULL, check=True)
+        subprocess.run(["unsquashfs", "-q", "-n", "-no-exit-code", "-d", tree, image], stdout=subprocess.DEVNULL, check=True)
     else:
         return False
     return True

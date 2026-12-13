@@ -8,7 +8,9 @@ upstream = https://github.com/LuaJIT/LuaJIT branch:v2.1
 [build]
 # GitHub archives omit the commit timestamp used by LuaJIT's rolling version.
 printf '%s\n' 1795687819 > "$SRC/.relver"
-make -C "$SRC" $ROUX_MAKE_J PREFIX=/usr BUILDMODE=dynamic HOST_CC=cc \
+ROUX_LUAJIT_HOST=cc
+[ "$($CC -dM -E - </dev/null | sed -n 's/^#define __SIZEOF_POINTER__ //p')" != 4 ] || ROUX_LUAJIT_HOST="cc -m32"
+make -C "$SRC" $ROUX_MAKE_J PREFIX=/usr BUILDMODE=dynamic HOST_CC="$ROUX_LUAJIT_HOST" \
 	STATIC_CC="$CC" DYNAMIC_CC="$CC -fPIC" TARGET_LD="$CC" TARGET_AR="$AR rcus" TARGET_STRIP=true \
 	CFLAGS= LDFLAGS= TARGET_CFLAGS="$CFLAGS" TARGET_LDFLAGS="$LDFLAGS"
 

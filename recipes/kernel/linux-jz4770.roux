@@ -1,0 +1,34 @@
+version = 06db57d3417b492a338aae77c96e285d88467d6a
+url = https://codeload.github.com/OpenDingux/linux/tar.gz/{version}
+file = linux-jz4770-06db57d3417b.tar.gz
+sha256 = 399cfa2a903a5308220a782c704ed69418d098be78861efa9f8d516ee684dc6a
+style = custom
+host_depends = host-bc host-flex host-bison host-openssl3 host-pkgconf host-dtc
+depends = toolchain
+sysroot = no
+rootfs = no
+
+[configure]
+mkdir -p "$OBJ"
+kernel_make gcw0_defconfig
+(cd "$SRC" && sh scripts/kconfig/merge_config.sh -m -O "$OBJ" "$OBJ/.config" "$FILES/fragment.config")
+kernel_make olddefconfig
+gzip -dc "$FILES/logo.ppm.gz" > "$SRC/drivers/video/logo/logo_linux_clut224.ppm"
+
+[build]
+kernel_make vmlinuz.bin modules
+SHIM_DEST=$(sed -n 's/^CONFIG_ZBOOT_LOAD_ADDRESS=//p' "$OBJ/.config")
+"$ROUX_TOOLCHAIN/bin/$ROUX_TARGET-gcc" -nostdlib -c -DSHIM_DEST="$SHIM_DEST" -DSHIM_SIZE=0x800000 "$FILES/ubiboot-shim.S" -o "$OBJ/ubiboot-shim.o"
+"$ROUX_TOOLCHAIN/bin/$ROUX_TARGET-objcopy" -O binary -j .text "$OBJ/ubiboot-shim.o" "$OBJ/ubiboot-shim.bin"
+for DTS in "$SRC"/arch/mips/boot/dts/ingenic/*.dts; do
+	grep -q 'ingenic,jz4770' "$DTS" || continue
+	kernel_make "ingenic/$(basename "$DTS" .dts).dtb"
+done
+
+[install]
+mkdir -p "$PKG/boot/dtbs"
+cp "$OBJ/arch/mips/boot/vmlinuz.bin" "$PKG/boot/vmlinuz.bin"
+cp "$OBJ/ubiboot-shim.bin" "$PKG/boot/ubiboot-shim.bin"
+find "$OBJ/arch/mips/boot/dts/ingenic" -name '*.dtb' -exec cp {} "$PKG/boot/dtbs/" \;
+kernel_make INSTALL_MOD_PATH="$PKG" INSTALL_MOD_STRIP=1 modules_install
+rm -f "$PKG"/lib/modules/*/build "$PKG"/lib/modules/*/source

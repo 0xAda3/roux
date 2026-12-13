@@ -9,6 +9,7 @@ case "$ROUX_ARCH" in
 	aarch64) ROUX_OPENSSL_TARGET=linux-aarch64 ;;
 	x86_64) ROUX_OPENSSL_TARGET=linux-x86_64 ;;
 	armhf) ROUX_OPENSSL_TARGET=linux-armv4 ;;
+	mipsel) ROUX_OPENSSL_TARGET=linux-mips32 ;;
 	*) ROUX_DIE "OpenSSL has no target for $ROUX_ARCH" ;;
 esac
 mkdir -p "$OBJ"

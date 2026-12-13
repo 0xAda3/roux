@@ -22,3 +22,6 @@ depends = toolchain
 -Dvalgrind=disabled
 -Dtests=false
 -Dinstall-test-programs=false
+
+[options@jz4770]
+-Detnaviv=enabled

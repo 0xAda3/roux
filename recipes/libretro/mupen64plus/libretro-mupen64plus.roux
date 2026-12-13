@@ -10,7 +10,7 @@ outputs = mupen64plus_libretro.so
 
 [options]
 FORCE_GLES=1
-WITH_DYNAREC=aarch64
+WITH_DYNAREC=$LIBRETRO_DYNAREC
 
 [install]
 set +u

@@ -11,6 +11,7 @@ case "$ROUX_ARCH" in
 	aarch64) ROUX_VPX_TARGET=arm64-linux-gcc ;;
 	armhf) ROUX_VPX_TARGET=armv7-linux-gcc ;;
 	x86_64) ROUX_VPX_TARGET=x86_64-linux-gcc ;;
+	mipsel) ROUX_VPX_TARGET=mips32-linux-gcc ;;
 esac
 mkdir -p "$OBJ"
 cd "$OBJ" && CROSS="$ROUX_TARGET-" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" "$SRC/configure" --target="$ROUX_VPX_TARGET" --prefix=/usr 	--enable-shared --disable-static --enable-pic --disable-examples --disable-tools --disable-docs --disable-unit-tests 	--enable-vp8 --enable-vp9 --enable-runtime-cpu-detect

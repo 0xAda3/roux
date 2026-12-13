@@ -161,7 +161,7 @@ HEAD_LIST
 		printf '\t- Drew the boot logo from the image theme into the FAT %s partition\n' "$DEVICE_BOOT_PARTITION"
 	fi
 
-	for PACKAGE_DTB in "$HEAD_PACKAGE"/$DEVICE_RESOURCE_DTB; do
+	for PACKAGE_DTB in ${DEVICE_RESOURCE_DTB:+"$HEAD_PACKAGE"/$DEVICE_RESOURCE_DTB}; do
 		if [ ! -f "$PACKAGE_DTB" ]; then
 			case "$DEVICE_RESOURCE_DTB" in
 				*'*'*) continue ;;

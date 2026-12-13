@@ -1,0 +1,27 @@
+--- a/drivers/usb/musb/jz4740.c
++++ b/drivers/usb/musb/jz4740.c
+@@ -13,6 +13,7 @@
+ #include <linux/of.h>
+ #include <linux/phy/phy.h>
+ #include <linux/platform_device.h>
++#include <linux/pm_runtime.h>
+ #include <linux/usb/role.h>
+ #include <linux/usb/usb_phy_generic.h>
+ 
+@@ -167,6 +168,8 @@
+ 
+ 	musb->isr = jz4740_musb_interrupt;
+ 
++	pm_runtime_forbid(musb->controller);
++
+ 	return 0;
+ 
+ err_phy_power_down:
+@@ -182,6 +185,7 @@
+ {
+ 	struct jz4740_glue *glue = dev_get_drvdata(musb->controller->parent);
+ 
++	pm_runtime_allow(musb->controller);
+ 	usb_role_switch_unregister(glue->role_sw);
+ 	if (musb->phy) {
+ 		phy_power_off(musb->phy);

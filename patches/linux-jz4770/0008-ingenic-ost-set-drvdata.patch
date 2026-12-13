@@ -1,0 +1,10 @@
+--- a/drivers/clocksource/ingenic-ost.c
++++ b/drivers/clocksource/ingenic-ost.c
+@@ -82,6 +82,7 @@
+ 		return -ENOMEM;
+ 
+ 	ingenic_ost = ost;
++	platform_set_drvdata(pdev, ost);
+ 
+ 	ost->regs = devm_platform_ioremap_resource(pdev, 0);
+ 	if (IS_ERR(ost->regs))

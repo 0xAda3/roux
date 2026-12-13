@@ -1,0 +1,11 @@
+--- a/src/gallium/drivers/etnaviv/etnaviv_rs.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_rs.c
+@@ -623,7 +623,7 @@
+    etna_bo_cpu_prep(dst->bo, DRM_ETNA_PREP_WRITE);
+ 
+    for (int y = 0; y < blit_info->src.box.height; y += 4) {
+-      memcpy(drow, srow, tile_size * blit_info->src.box.width);
++      memcpy(drow, srow, tile_size * DIV_ROUND_UP(blit_info->src.box.width, 4));
+       srow += src_lev->stride * 4;
+       drow += dst_lev->stride * 4;
+    }

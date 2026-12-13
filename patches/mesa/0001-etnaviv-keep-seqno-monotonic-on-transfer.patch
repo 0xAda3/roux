@@ -1,0 +1,29 @@
+--- a/src/gallium/drivers/etnaviv/etnaviv_clear_blit.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_clear_blit.c
+@@ -466,7 +466,8 @@
+ 
+    if (src == dst)
+       etna_resource_level_mark_flushed(&dst_priv->levels[dst_level]);
+-   else
++   else if (etna_resource_level_older(&dst_priv->levels[dst_level],
++                                      &src_priv->levels[src_level]))
+       etna_resource_level_copy_seqno(&dst_priv->levels[dst_level],
+                                      &src_priv->levels[src_level]);
+ 
+--- a/src/gallium/drivers/etnaviv/etnaviv_transfer.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_transfer.c
+@@ -306,6 +306,14 @@
+          }
+       }
+ 
++      if (trans->rsc && rsc->render) {
++         struct etna_resource_level *render_level =
++            &etna_resource(rsc->render)->levels[ptrans->level];
++
++         if (etna_resource_level_older(res_level, render_level))
++            etna_resource_level_copy_seqno(res_level, render_level);
++      }
++
+       etna_resource_level_ts_mark_invalid(res_level);
+       etna_resource_level_mark_changed(res_level);
+ 
