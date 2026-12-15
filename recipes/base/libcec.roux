@@ -1,6 +1,8 @@
 version = 8.1.7
-url = https://github.com/Pulse-Eight/libcec/archive/libcec-{version}/libcec-{version}.tar.gz
-sha256 = e4ac4d1dd3559cf83189d29ab40fc5537b5a2beceb82916ef173dac7e50dbfa0
+commit = d68c4b2c7b1e657be827856ec5d9ca90d8d988c7
+url = https://codeload.github.com/Pulse-Eight/libcec/tar.gz/{commit}
+file = libcec-{version}.tar.gz
+sha256 = 1c25f1b8404949790fc06477bfb710a5ccb32eddef10e12bfe09a974fcd133e4
 style = cmake
 depends = toolchain eudev
 host_depends = host-ninja

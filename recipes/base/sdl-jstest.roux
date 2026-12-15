@@ -1,7 +1,8 @@
 version = 0.2.2
-url = https://github.com/Grumbel/sdl-jstest/archive/v{version}.tar.gz
+commit = fbfb4ddc26d6758d27703d02e8e944de93b2b8d5
+url = https://codeload.github.com/Grumbel/sdl-jstest/tar.gz/{commit}
 file = sdl-jstest-{version}.tar.gz
-sha256 = 62c32e2fc645c548ddedf23452796b93a0ce3196833d8ec89ec689217030ade6
+sha256 = cf4e271f80e2255a3d8f3421e43871806aa89ff5d503077e35d1f5f006c83bd3
 style = custom
 depends = toolchain sdl2 ncurses
 

@@ -1,7 +1,8 @@
 version = 4432
-url = https://codeload.github.com/DCurrent/openbor/tar.gz/v{version}
+commit = 887d3dde58ce3894a02d3a97eddbb98b9e01ef8a
+url = https://codeload.github.com/DCurrent/openbor/tar.gz/{commit}
 file = openbor-v{version}.tar.gz
-sha256 = 7434f2317b8044a3378777fd3ea86a97a66dcd4e4b0411443fd5abeaff40f60f
+sha256 = d81d72ace8d8c299c1561100507fe119ae9c45c63b96912ea951b5b694678f61
 style = custom
 depends = toolchain sdl2 sdl2-gfx libpng zlib libvorbis libogg libvpx
 upstream = none

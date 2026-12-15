@@ -19,3 +19,7 @@ platform=armv7-neon-hardfloat
 
 [options@x86_64]
 platform=unix
+
+[options@mipsel]
+LIBM=-lm -lc -lgcc
+platform=mips32

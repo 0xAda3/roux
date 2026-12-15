@@ -6,6 +6,10 @@ ROUX_CHECK_SOURCE() {
 	ROUX_ACTUAL_SHA=$(sha256sum <"$1") || return 1
 	ROUX_ACTUAL_SHA=${ROUX_ACTUAL_SHA%% *}
 	[ "$ROUX_ACTUAL_SHA" = "$SHA256" ] && return 0
+	if python3 -I "$ROUX_ROOT/lib/sources.py" verify "$1" "$SHA256" 2>/dev/null; then
+		ROUX_LOG "$FILE from $2 was packed again upstream, and its files match the recipe's, so Roux uses it"
+		return 0
+	fi
 	printf 'Checksum mismatch for %s from %s\n  Expected: %s\n  Received: %s\n' "$FILE" "$2" "$SHA256" "$ROUX_ACTUAL_SHA" >&2
 	return 1
 }
@@ -20,7 +24,7 @@ ROUX_DOWNLOAD() (
 		[ ! -e "$ROUX_DL_CURL" ] || ROUX_WARN "Roux's curl no longer runs, so the workstation curl downloads $FILE; ./roux rebuild host-curl"
 		ROUX_DL_CURL=curl
 	fi
-	"$ROUX_DL_CURL" --silent --show-error --fail --location --max-redirs 10 --proto-redir =http,https --retry 3 --retry-delay 5 \
+	"$ROUX_DL_CURL" --silent --show-error --fail --location --max-redirs 10 --proto =https --proto-redir =https --retry 3 --retry-delay 5 \
 		--connect-timeout 20 --speed-limit 1024 --speed-time 60 -o "$ROUX_DL_PART" "$ROUX_DL_URL" || return 1
 	ROUX_CHECK_SOURCE "$ROUX_DL_PART" "$ROUX_DL_URL" || return 1
 	mv -f "$ROUX_DL_PART" "$ROUX_SOURCES/$FILE"

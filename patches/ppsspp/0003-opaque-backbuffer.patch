@@ -1,0 +1,54 @@
+Keep the backbuffer opaque.
+
+The backbuffer was cleared to alpha 0 and the UI and game output wrote their own alpha,
+so display planes that blend per-pixel alpha showed the game and menus as black. The
+backbuffer is now cleared to opaque black and those passes no longer write alpha.
+
+diff -ruN a/Common/UI/Screen.cpp b/Common/UI/Screen.cpp
+--- a/Common/UI/Screen.cpp
++++ b/Common/UI/Screen.cpp
+@@ -239,7 +239,7 @@
+ 	}
+ 
+ 	// Now, start the final render pass. This is now the ONLY place where binding the null fb is allowed.
+-	draw_->BindFramebufferAsRenderTarget(nullptr, {RPAction::CLEAR, RPAction::CLEAR, RPAction::CLEAR}, "BackBuffer");
++	draw_->BindFramebufferAsRenderTarget(nullptr, {RPAction::CLEAR, RPAction::CLEAR, RPAction::CLEAR, 0xFF000000}, "BackBuffer");
+ 	getUIContext()->BeginFrame();
+ 
+ 	const Draw::Viewport viewport{0.0f, 0.0f, (float)g_display.pixel_xres, (float)g_display.pixel_yres, 0.0f, 1.0f};
+diff -ruN a/GPU/Common/PresentationCommon.cpp b/GPU/Common/PresentationCommon.cpp
+--- a/GPU/Common/PresentationCommon.cpp
++++ b/GPU/Common/PresentationCommon.cpp
+@@ -514,7 +514,7 @@
+ 
+ 	InputLayout *inputLayout = draw_->CreateInputLayout(inputDesc);
+ 	DepthStencilState *depth = draw_->CreateDepthStencilState({ false, false, Comparison::LESS });
+-	BlendState *blendstateOff = draw_->CreateBlendState({ false, 0xF });
++	BlendState *blendstateOff = draw_->CreateBlendState({ false, 0x7 });
+ 	RasterState *rasterNoCull = draw_->CreateRasterState({});
+ 
+ 	PipelineDesc pipelineDesc{ Primitive::TRIANGLE_STRIP, shaders, inputLayout, depth, blendstateOff, rasterNoCull, uniformDesc };
+diff -ruN a/UI/EmuScreen.cpp b/UI/EmuScreen.cpp
+--- a/UI/EmuScreen.cpp
++++ b/UI/EmuScreen.cpp
+@@ -1818,7 +1818,7 @@
+ 			// The right time to run this
+ 			if (ScreenshotNotifyPostGameRender(draw) && skipBufferEffects) {
+ 				// Need to restore the backbuffer render pass, it probably got destroyed.
+-				draw->BindFramebufferAsRenderTarget(nullptr, {RPAction::CLEAR, RPAction::CLEAR, RPAction::CLEAR}, "BackBuffer");
++				draw->BindFramebufferAsRenderTarget(nullptr, {RPAction::CLEAR, RPAction::CLEAR, RPAction::CLEAR, 0xFF000000}, "BackBuffer");
+ 			}
+ 		}
+ 
+diff -ruN a/UI/NativeApp.cpp b/UI/NativeApp.cpp
+--- a/UI/NativeApp.cpp
++++ b/UI/NativeApp.cpp
+@@ -878,7 +878,7 @@
+ 	}
+ 
+ 	InputLayout *inputLayout = ui_draw2d.CreateInputLayout(g_draw);
+-	BlendState *blendNormal = g_draw->CreateBlendState({ true, 0xF, BlendFactor::ONE, BlendFactor::ONE_MINUS_SRC_ALPHA });
++	BlendState *blendNormal = g_draw->CreateBlendState({ true, 0x7, BlendFactor::ONE, BlendFactor::ONE_MINUS_SRC_ALPHA });
+ 	DepthStencilState *depth = g_draw->CreateDepthStencilState({ false, false, Comparison::LESS });
+ 	RasterState *rasterNoCull = g_draw->CreateRasterState({});
+ 

@@ -4,14 +4,16 @@ file = linux-jz4770-06db57d3417b.tar.gz
 sha256 = 399cfa2a903a5308220a782c704ed69418d098be78861efa9f8d516ee684dc6a
 style = custom
 host_depends = host-bc host-flex host-bison host-openssl3 host-pkgconf host-dtc
-depends = toolchain
+depends = toolchain rootcheck
 sysroot = no
 rootfs = no
 
 [configure]
 mkdir -p "$OBJ"
+cp "$FILES"/dts/ingenic/*.dts "$SRC/arch/mips/boot/dts/ingenic/"
 kernel_make gcw0_defconfig
 (cd "$SRC" && sh scripts/kconfig/merge_config.sh -m -O "$OBJ" "$OBJ/.config" "$FILES/fragment.config")
+"$SRC/scripts/config" --file "$OBJ/.config" --set-str INITRAMFS_SOURCE "$ROUX_OUT/pkg/rootcheck/rootcheck/initramfs.list"
 kernel_make olddefconfig
 gzip -dc "$FILES/logo.ppm.gz" > "$SRC/drivers/video/logo/logo_linux_clut224.ppm"
 

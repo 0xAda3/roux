@@ -1,7 +1,8 @@
 version = 1.17.0
-url = https://github.com/webmproject/libvpx/archive/v{version}.tar.gz
+commit = 6df3ec34557879fff673706f4a1d9fbd0f3a6f0e
+url = https://codeload.github.com/webmproject/libvpx/tar.gz/{commit}
 file = libvpx-{version}.tar.gz
-sha256 = 1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a
+sha256 = 073bd6202e4c55c8cb759abbb123aecd4cc8d99f52ba27af790178cfb1108423
 style = custom
 optimise = speed
 depends = toolchain

@@ -60,13 +60,3 @@
  
  	if (of_device_is_system_power_controller(np)) {
  		dev_for_power_off = dev;
---- a/arch/mips/boot/dts/ingenic/rg300x.dts
-+++ b/arch/mips/boot/dts/ingenic/rg300x.dts
-@@ -65,3 +65,7 @@
- 
- 	pinctrl-0 = <&gpios_i2c0>;
- };
-+
-+&rtc {
-+	ingenic,no-alarm;
-+};

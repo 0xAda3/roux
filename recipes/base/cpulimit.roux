@@ -1,6 +1,8 @@
 version = 0.2
-url = https://github.com/opsengine/cpulimit/archive/v{version}/cpulimit-{version}.tar.gz
-sha256 = 64312f9ac569ddcadb615593cd002c94b76e93a0d4625d3ce1abb49e08e2c2da
+commit = f4d2682804931e7aea02a869137344bb5452a3cd
+url = https://codeload.github.com/opsengine/cpulimit/tar.gz/{commit}
+file = cpulimit-{version}.tar.gz
+sha256 = bae11f5703c0bbe35437f39348bb388d719413bc3135ffc3d1b06bb9bbcf5963
 depends = toolchain
 
 [build]

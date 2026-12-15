@@ -1,6 +1,8 @@
 version = 1.2.2
-url = https://gitlab.xiph.org/xiph/libao/-/archive/{version}/libao-{version}.tar.gz
-sha256 = df8a6d0e238feeccb26a783e778716fb41a801536fe7b6fce068e313c0e2bf4d
+commit = 3f4b02f046550aca54d7f11a5d9c56ac421f0b66
+url = https://gitlab.xiph.org/xiph/libao/-/archive/{commit}/libao-{commit}.tar.gz
+file = libao-{version}.tar.gz
+sha256 = e16cb8bde34ff29059e913ea2d70a72635fd9db9cfe5fd3865aa50772bb92e97
 style = autotools
 host_depends = host-automake host-libtool
 depends = toolchain alsa-lib

@@ -1,7 +1,8 @@
 version = 0.19-20260627
-url = https://github.com/json-c/json-c/archive/json-c-{version}.tar.gz
+commit = aa716cd8d663c976b99b0f30f102ee1d8ef63146
+url = https://codeload.github.com/json-c/json-c/tar.gz/{commit}
 file = json-c-{version}.tar.gz
-sha256 = f17a6d7d265cf840dfd8f0f46a606d98c6b5b26dc7cfe27275d1546a213086c8
+sha256 = c1bd272eada097536379081c6a49041b58fbedb742dcd4479e6063784595ad59
 style = cmake
 host_depends = host-ninja
 depends = toolchain

@@ -1,7 +1,8 @@
 version = 1.9.27
-url = https://github.com/jirka-h/haveged/archive/v{version}.tar.gz
+commit = 54d8dd95f90c2af87d1b778f0469fae4cc225aa6
+url = https://codeload.github.com/jirka-h/haveged/tar.gz/{commit}
 file = haveged-{version}.tar.gz
-sha256 = 098ec77c32bbb185f81eeabec93d67139c50573fe671286cba8a3d9dc865f310
+sha256 = 6a9de3c0ed9e58f8818d245d13d16fe659512cacbb8cba4bc023a4e123c4a40b
 depends = toolchain
 
 [options]

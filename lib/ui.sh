@@ -103,9 +103,13 @@ UI_RUN_ACTION() {
 	{
 		printf '%s\n' "$UI_ACTION_TITLE"
 		printf 'Started: %s\n' "$(date)"
-		printf 'Command:'
-		printf ' %s' "$@"
-		printf '\n\n'
+		if [ -n "${UI_ACTION_COMMAND:-}" ]; then
+			printf 'Command: %s\n\n' "$UI_ACTION_COMMAND"
+		else
+			printf 'Command:'
+			printf ' %s' "$@"
+			printf '\n\n'
+		fi
 	} >"$UI_ACTION_LOG"
 	: >"$UI_ACTION_STATUS"
 

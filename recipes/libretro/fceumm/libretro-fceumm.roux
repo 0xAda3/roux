@@ -7,3 +7,6 @@ depends = toolchain
 sysroot = no
 makefile = Makefile.libretro
 outputs = fceumm_libretro.so
+
+[options@mipsel]
+WANT_32BPP=0

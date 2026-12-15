@@ -1,4 +1,4 @@
 version = 12.2.0
-url = https://github.com/harfbuzz/harfbuzz/archive/{version}/harfbuzz-{version}.tar.gz
-sha256 = f63fc519f150465bd0bdafcdf3d0e9c23474f4c474171cd515ea1b3a72c081fb
+url = https://github.com/harfbuzz/harfbuzz/releases/download/{version}/harfbuzz-{version}.tar.xz
+sha256 = ecb603aa426a8b24665718667bda64a84c1504db7454ee4cadbd362eea64e545
 kind = source

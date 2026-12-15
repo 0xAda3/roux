@@ -37,7 +37,9 @@ with [Base images](#base-images).
 For a first package build, open **Packages → Recipes**, choose a package and
 select **plan** to see its dependencies and estimated build time. To choose the
 target first, open **Settings → Architecture and platform** and look for your
-device in the platform list.
+device in the platform list. The menu keeps that choice the next time it
+opens. Commands run outside the menu still build for `aarch64` unless given
+`-a` or `-p`.
 
 ## Flashing a card
 
@@ -313,6 +315,8 @@ Or run commands directly:
 - Allwinner: device tree, boot package and boot image around the vendor kernel.
 - Rockchip: the kernel built from source (`recipes/kernel/`), its modules, and
   the vendor bootloader.
+- Ingenic: the kernel built from source with its device tree attached. Its
+  built-in `rootcheck` repairs the root partition before the system starts.
 
 ## Upkeep
 
@@ -332,6 +336,10 @@ Or run commands directly:
 # packages failing now (also: recent, slow)
 ./roux history failed
 ```
+
+**Information → Disk use and cleanup** shows the last measurement. When it is
+older than `ROUX_DISK_REPORT_DAYS` (3 days, set in Builder settings), the menu
+offers to measure again first.
 
 ## Base images
 
@@ -469,11 +477,17 @@ A cookbook picks which emulators, applications, cores an image carries.
 ./roux cookbook make gb-only libretro-gambatte   # cookbooks/gb-only.list
 ./roux cookbook make no-cores --except 'libretro-*'
 ./roux image --cookbook gb-only RG35XX-H
+
+# a different Game Boy core on one platform, and back again
+./roux cookbook platform gb-only jz4770 -libretro-gambatte libretro-tgbdual
+./roux cookbook platform gb-only jz4770 --reset
 ```
 
 - What the picked packages need is added, such as zulu for libretro-freej2me.
-- A cookbook is one file, `cookbooks/<name>.list`. Packages come first:
+- A cookbook starts with `cookbooks/<name>.list`. Packages come first:
   - `-name` lines leave a package out of what a `@set` brings in.
+  - A `[packages@PLATFORM]` section changes the packages for one platform, such
+    as `[packages@jz4770]`. A name adds a package and `-name` leaves it out.
   - An optional `[image]` section sets `lib32 = no` to leave out the 32-bit
     library pack.
   - `libpack = no` leaves out the compressed library preload pack, which the
@@ -492,6 +506,7 @@ A cookbook picks which emulators, applications, cores an image carries.
       Track Change Notice, and `stage_overlay` turns the stage overlay off.
     - `extra_cores = no` shows every core and hides the Additional Cores option,
       and `hook = no` turns user hook scripts off.
+    - `chime = no` stops the startup chime and hides its option.
   - `[prune]` lists paths to take out of the image.
   - `[link]` points a link in the image somewhere else, as `PATH = TARGET` with
     a target relative to the link.
@@ -501,10 +516,21 @@ A cookbook picks which emulators, applications, cores an image carries.
   `cookbooks/low-fat-mustard/`, holds files for the image.
   - Its paths mirror the image root, and its files are copied in after `[prune]`
     and `[link]`, replacing what is there.
+  - A top-level `init@PLATFORM/` folder inside the cookbook supplies initial
+    user files for just that platform. The image builder copies its contents
+    into the staged `init/` tree after the `[init]` exclusions. Keep paths
+    relative to that tree, for example `init@jz4770/MUOS/pickles/settings/core/gpsp.ini`.
   - `./roux cookbook remove NAME` removes the folder with the cookbook.
 - `cookbooks/low-fat-mustard.list` is a complete example
   - Pickles as the only emulator, the plain No Frills theme in place of the
     standard one (from `cookbooks/low-fat-mustard/`).
+  - JZ4770 uses Snes9x 2005 and gpSP. The gpSP preset uses sharp bilinear
+    scaling to avoid vertical rolling on the RG-300X. PCSX-ReARMed uses
+    Unai on MIPS, with high-resolution output reduced to 320×240 and audio
+    processing on the emulation thread for this single-core device.
+    PSX CPU Clock Speed stays on Auto so the core can apply its game-specific
+    timing adjustments. When Pickles reports less than 15% audio buffer
+    occupancy, PCSX-ReARMed can skip one frame at a time to reduce crackling.
   - Three applications (muSudoku, 2048 Plus and vTree Gold), plus the built-in
     Archive Manager, Terminal and Task Toolkit.
   - No networking, Bluetooth, HDMI, PortMaster, 32-bit libraries.
@@ -520,8 +546,8 @@ A cookbook picks which emulators, applications, cores an image carries.
   - `verify` and `shrink` take the same `--cookbook` to find them.
 - `./roux cookbook list` and `show NAME` say what each holds. `mustardos` is the
   everything bagel.
-- The Cookbook entry ticks packages from a list, and image builds ask which
-  cookbook to use.
+- The Cookbooks menu ticks packages from a list, for every platform or for just
+  one, and image builds ask which cookbook to use.
 - The core catalogue lists only the installed cores and emulators.
 
 ## Libretro cores
@@ -543,6 +569,15 @@ A cookbook picks which emulators, applications, cores an image carries.
     same checkout.
 - Set `ROUX_SELF_UPDATE=no` in `config/local.conf` (or Settings > Builder
   settings) to turn it off.
+- Opening the menu runs a startup check with a progress bar and a log in
+  `workspace/log/roux`. It then lists, before you press OK:
+  - what changed in Roux, if it just updated itself
+  - anything the host is missing, with the command to install it
+  - how many of the hosts serving recipe sources are online, and which are not
+  - sources still to download, cached ones that no longer match their recipe,
+    and any that upstream no longer serves
+  - package updates found by the last check
+- Set `ROUX_STARTUP_CHECK=no` to go straight to the menu.
 
 ## Moving the builder
 
@@ -580,6 +615,8 @@ A cookbook picks which emulators, applications, cores an image carries.
     and `{version_compact}` expands to `1920`.
 - Roux looks in `sources/`, then the mirror in `ROUX_MIRROR`, then upstream
   (`ROUX_UPSTREAM`, on by default).
+- Source URLs must use https, and downloads refuse redirects to http. A mirror
+  in `ROUX_MIRROR` needs https too.
 - SHA256 covers the downloaded archive, including its top level directory
   and compression.
   - For commit pins, use the exact expanded recipe URL.
@@ -587,6 +624,27 @@ A cookbook picks which emulators, applications, cores an image carries.
     same commit.
 - If a cached archive fails verification, Roux tries the configured download
   locations and replaces the cache file only after the replacement passes.
+- When a download's bytes differ but its files match the content hash in
+  `config/sources.tree`, Roux accepts it. This covers forges that compress or
+  tar an archive again. Changed files still fail.
+- Use a release file the project uploads, or pin the commit of the release
+  tag, since a project can move a tag. GNU sources use `ftpmirror.gnu.org`,
+  which picks a nearby mirror.
+  - A pinned recipe keeps `version` as the release and adds
+    `commit = HASH`. Its `url` uses `{commit}`, and its `file` uses
+    `{version}`.
+  - Update checks still compare `version` with release tags, and
+    `./roux bump` changes the version, commit and sha256 together.
+- `./roux check-sources` checks that the hosts serving sources answer, then
+  checks `sources/` against the recipes and that missing sources still
+  download. `--upstream` downloads every source, or the named
+  packages', and compares it with its recipe. Run it before a release.
+- `./roux sources-index` records the content hashes of cached sources. Run it
+  after changing a recipe's source.
+- When a recipe only moves its source, to a new address or a download with the
+  same files, add a line to `config/source-moves.list` with the old `SOURCE=`,
+  `FILE=` and `SHA256=` lines. Packages built from the old source then stay
+  built instead of rebuilding with everything that needs them.
 - `./roux mirror` lists files to publish on a mirror, `./roux fetch-all` fills
   `sources/` for an offline build.
 

@@ -1,7 +1,8 @@
 version = 1.4.8
-url = https://github.com/aristocratos/btop/archive/refs/tags/v{version}.tar.gz
+commit = cf1da5900b1e9eaa1c20fd7148dd812b43340b8a
+url = https://codeload.github.com/aristocratos/btop/tar.gz/{commit}
 file = btop-{version}.tar.gz
-sha256 = 67e07c21b770a6d884c5e50ba1d2cfc90732ea57459367d8732ec7ecbeb3be5f
+sha256 = 84f8e744785eb29fe5e5c13936dbf9f39bdb3c1c5cc28ec994ddb74529d91190
 style = cmake
 depends = toolchain
 host_depends = host-ninja

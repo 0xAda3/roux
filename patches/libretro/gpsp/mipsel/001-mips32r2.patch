@@ -1,0 +1,11 @@
+--- a/Makefile
++++ b/Makefile
+@@ -427,7 +427,7 @@
+ 	TARGET := $(TARGET_NAME)_libretro.so
+ 	SHARED := -shared -nostdlib -Wl,--version-script=link.T
+ 	fpic := -fPIC -DPIC
+-	CFLAGS += -fomit-frame-pointer -ffast-math -march=mips32 -mtune=mips32r2 -mhard-float
++	CFLAGS += -fomit-frame-pointer -ffast-math -march=mips32r2 -mtune=mips32r2 -mhard-float
+ 	CFLAGS += -DMIPS_HAS_R2_INSTS
+ 	HAVE_DYNAREC := 1
+ 	CPU_ARCH := mips

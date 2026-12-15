@@ -1,7 +1,8 @@
 version = 3.18.3
-url = https://github.com/libfuse/libfuse/archive/fuse-{version}.tar.gz
+commit = 3dbcfce64ba0dd529cec7b94305662e7901a991b
+url = https://codeload.github.com/libfuse/libfuse/tar.gz/{commit}
 file = libfuse3-{version}.tar.gz
-sha256 = a26f46edc8db4e2cbf1b46d36d3e18ea208871671e56434d9ceb8f7887a690d2
+sha256 = 01aca88b5265adfd6ad600538ed447a1458b1ef1b9f9b691d950c7de507bd7c5
 style = meson
 host_depends = host-meson host-ninja
 depends = toolchain

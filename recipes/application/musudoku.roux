@@ -1,7 +1,8 @@
 version = 1.4
-url = https://codeload.github.com/ctanas/musudoku/tar.gz/v{version}
+commit = 87fae1ae77d8753a20b865e1cddd616ceb4c95a5
+url = https://codeload.github.com/ctanas/musudoku/tar.gz/{commit}
 file = musudoku-{version}.tar.gz
-sha256 = a9fc56b3b41e64e4f8cae57909c57f2b01784046550e1463cd342a1389b76e2b
+sha256 = c5c883be31ec9c9b4f211abeb7304776aec6ccdaf26a60dc7dd1d15d2959715d
 style = custom
 depends = love
 sysroot = no

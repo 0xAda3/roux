@@ -1,6 +1,8 @@
 version = 0.5.19
-url = https://gitlab.freedesktop.org/pipewire/wireplumber/-/archive/{version}/wireplumber-{version}.tar.bz2
-sha256 = e743070200e3788b8a46b5cd35438170dea4458302cfa3bb04ab4a9495ad14a4
+commit = 4ab992fa2931ae2b17ef73508b1370030b7878c3
+url = https://gitlab.freedesktop.org/pipewire/wireplumber/-/archive/{commit}/wireplumber-{commit}.tar.bz2
+file = wireplumber-{version}.tar.bz2
+sha256 = 213bf26b273008f33eaf53cf3d772fa3c208bdd168f00f83613419937093cf79
 style = meson
 host_depends = host-meson host-ninja host-glib2
 depends = toolchain glib2 lua pipewire

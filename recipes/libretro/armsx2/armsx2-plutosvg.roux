@@ -1,4 +1,6 @@
 version = 0.0.7
-url = https://github.com/sammycage/plutosvg/archive/v{version}/plutosvg-{version}.tar.gz
-sha256 = 78561b571ac224030cdc450ca2986b4de915c2ba7616004a6d71a379bffd15f3
+commit = 31f7d2675416cd777c8e86220b035364873b2a8b
+url = https://codeload.github.com/sammycage/plutosvg/tar.gz/{commit}
+file = plutosvg-{version}.tar.gz
+sha256 = 8778460051658dfb9ab10b89c193abbcf6c097c321fd6f054927eafca2772822
 kind = source

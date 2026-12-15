@@ -1,6 +1,8 @@
 version = 2.55
-url = https://gitlab.com/DavidGriffith/frotz/-/archive/{version}/frotz-{version}.tar.gz
-sha256 = a8c4c4d79a2aa9b39e0efbbd3e0803f1dc5ef36f75f2c2945e295d190575eb09
+commit = acf205585a9472d27c07c0fe62da4b8bc89d1ec7
+url = https://gitlab.com/DavidGriffith/frotz/-/archive/{commit}/frotz-{commit}.tar.gz
+file = frotz-{version}.tar.gz
+sha256 = da62f93472551866276f105fd2868672b89947c586e62bdf03a731631a35214e
 style = custom
 depends = toolchain
 

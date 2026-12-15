@@ -69,9 +69,10 @@ def fit(text, width):
 def wrap(text, width):
     lines = []
     for paragraph in unescape(text).split("\n"):
-        label = re.match(r"\S+\s{2,}", paragraph)
+        label = re.match(r"\S+(?: \S+){0,2}\s{2,}", paragraph)
         indent = " " * len(label.group(0)) if label and len(label.group(0)) < width // 2 else ""
-        lines.extend(textwrap.wrap(paragraph, max(10, width), subsequent_indent=indent) or [""])
+        kept = re.sub(r"(\d) (B|KiB|MiB|GiB|TiB|min|s)\b", "\\1\u00a0\\2", paragraph)
+        lines.extend(line.replace("\u00a0", " ") for line in textwrap.wrap(kept, max(10, width), subsequent_indent=indent) or [""])
     return lines
 
 
@@ -665,6 +666,7 @@ def label_width(items):
 
 def item_text(tag, desc, width, number=0, colour=False):
     lead = f"{number} " if number else ""
+    tag = "" if tag.startswith(":") else tag
     if tag == desc or not width:
         return lead + desc
     if not colour:
@@ -770,6 +772,8 @@ def menu_detail(context, title, tag, desc):
         name = title[len("Cookbook "):]
         if tag in ("show", "remove"):
             args = ["cookbook", tag, name]
+        elif tag == "platform":
+            args, example = ["cookbook", "platform", name, "PLATFORM", "PACKAGE"], True
         elif tag == "image":
             args, example = ["image", "--cookbook", name, "DEVICE"], True
     elif context == "updates" and tag in ("check", "retry"):
@@ -1405,7 +1409,7 @@ def progress_line(text):
 
 
 BUILD_PHASE = re.compile(r"^(?:\d\d:\d\d:\d\d  )?>>> Phase: (\S+) \| (.+)$")
-BUILDING = re.compile(r"^(\d\d:\d\d:\d\d  )?>>> Building (\S+)( .*)?$")
+BUILDING = re.compile(r"^(\d\d:\d\d:\d\d  )?>>> Building (?!the )([a-z0-9][a-z0-9.+_-]*)( .*\))$")
 BUILT = re.compile(r"^(\d\d:\d\d:\d\d  )?>>> Built (\S+) in (\S+)$")
 FAILED = re.compile(r"^(\d\d:\d\d:\d\d  )?Error: (\S+) failed, the full log is (.*)$")
 

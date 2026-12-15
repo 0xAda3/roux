@@ -29,17 +29,15 @@ ROUX_MENU_SHOW() {
 ROUX_MENU_PICK_DEVICES() {
 	ROUX_MPD_TITLE=$1
 	set --
-	ROUX_MPD_ROWS=$(ROUX_DEVICE_ROWS)
+	ROUX_MPD_ROWS=$(ROUX_INFO device-rows | awk -F '\t' '{ n = split($2, f, /  +/); d = f[1]; for (i = 2; i <= n; i++) d = d ", " f[i]; print $1 "\t" d }')
 	ROUX_MPD_IFS=$IFS
 	IFS='
 '
 	for ROUX_MPD_ROW in $ROUX_MPD_ROWS; do
-		ROUX_MPD_PLATFORM=$(printf '%s' "${ROUX_MPD_ROW%%|*}" | tr '[:upper:]' '[:lower:]')
-		ROUX_MPD_REST=${ROUX_MPD_ROW#*|}
-		set -- "$@" "${ROUX_MPD_REST%%|*}" "$ROUX_MPD_PLATFORM, rootfs on partition ${ROUX_MPD_REST#*|}" off
+		set -- "$@" "${ROUX_MPD_ROW%%	*}" "${ROUX_MPD_ROW#*	}" off
 	done
 	IFS=$ROUX_MPD_IFS
-	UI_CHECKLIST "$ROUX_MPD_TITLE" "Space ticks a device, p ticks its whole platform, a ticks them all, Enter carries on." "$@" | tr '\n' ' '
+	UI_CHECKLIST "$ROUX_MPD_TITLE" "Each ticked device gets its own image. Devices on one platform share their packages, so ticking more of them adds little time." "$@" | tr '\n' ' '
 }
 
 ROUX_MENU_TOAST() {
@@ -106,7 +104,8 @@ ROUX_MENU_PACKAGE_UPDATES() {
 ROUX_MENU_COOKBOOK_ROWS() {
 	ROUX_MCR_MODE=$2
 	ROUX_MCR_NAME=$3
-	ROUX_MCR_ROWS=$(ROUX_COOKBOOK rows "$1") || return 1
+	ROUX_MCR_ON=${4:-}
+	ROUX_MCR_ROWS=$(ROUX_COOKBOOK rows "$1" ${ROUX_MCR_ON:+"$ROUX_MCR_ON"}) || return 1
 	set --
 	ROUX_MCR_IFS=$IFS
 	IFS='
@@ -119,7 +118,7 @@ ROUX_MENU_COOKBOOK_ROWS() {
 		set -- "$@" "${ROUX_MCR_REST%%	*}" "$ROUX_MCR_GROUP" "$ROUX_MCR_STATE"
 	done
 	IFS=$ROUX_MCR_IFS
-	ROUX_MCR_SELECTION=$(UI_CHECKLIST "Cookbook $ROUX_MCR_NAME" "Tick the emulators, applications and libretro cores to build. The MustardOS system is always included, and what the ticked packages need is added. / filters, such as gambatte." "$@") || return 1
+	ROUX_MCR_SELECTION=$(UI_CHECKLIST "Cookbook $ROUX_MCR_NAME${ROUX_MCR_ON:+ on $ROUX_MCR_ON}" "Tick the emulators, applications and libretro cores to build${ROUX_MCR_ON:+ for $ROUX_MCR_ON only}. The MustardOS system is always included, and what the ticked packages need is added. / filters, such as gambatte." "$@") || return 1
 	printf '%s' "$ROUX_MCR_SELECTION" | tr '\n' ' '
 }
 
@@ -131,6 +130,43 @@ ROUX_MENU_COOKBOOK_SAVE() {
 	fi
 	# shellcheck disable=SC2086
 	ROUX_MENU_SHOW "Cookbook $1" ROUX_COOKBOOK make "$1" $ROUX_MCS_PICKS
+}
+
+ROUX_MENU_COOKBOOK_PLATFORMS() {
+	while :; do
+		set --
+		ROUX_MCF_ROWS=$(ROUX_COOKBOOK platforms "$ROUX_MC") || return 0
+		ROUX_MCF_IFS=$IFS
+		IFS='
+'
+		for ROUX_MCF_ROW in $ROUX_MCF_ROWS; do
+			ROUX_MCF_NAME=${ROUX_MCF_ROW%%	*}
+			ROUX_MCF_DEVICES=$(ROUX_PLATFORM_DEVICES "$ROUX_MCF_NAME")
+			set -- "$@" "$ROUX_MCF_NAME" "${ROUX_MCF_ROW##*	}${ROUX_MCF_DEVICES:+ · $ROUX_MCF_DEVICES}"
+		done
+		IFS=$ROUX_MCF_IFS
+		ROUX_MCF=$(UI_MENU "Platforms of $ROUX_MC" "Which platform gets different packages? The others keep the cookbook's own." "$@") || return 0
+		ROUX_MCF_DO=edit
+		case "$(printf '%s\n' "$ROUX_MCF_ROWS" | sed -n "s/^$ROUX_MCF	//p")" in
+			changed*)
+				ROUX_MCF_DO=$(UI_MENU "$ROUX_MC on $ROUX_MCF" "$(ROUX_COOKBOOK platform "$ROUX_MC" "$ROUX_MCF" | sed 1d | sed 's/^ *//' | paste -sd ',' | sed 's/,/, /g')" \
+					edit "Change its packages" \
+					reset "Use the cookbook's own packages") || continue
+				;;
+		esac
+		case "$ROUX_MCF_DO" in
+			edit)
+				ROUX_MCF_PICKS=$(ROUX_MENU_COOKBOOK_ROWS "$ROUX_MC" kept "$ROUX_MC" "$ROUX_MCF") || continue
+				if [ -z "${ROUX_MCF_PICKS% }" ]; then
+					UI_MESSAGE "$ROUX_MC on $ROUX_MCF" "Nothing was ticked, so the cookbook was not saved."
+					continue
+				fi
+				# shellcheck disable=SC2086
+				ROUX_MENU_SHOW "$ROUX_MC on $ROUX_MCF" ROUX_COOKBOOK platform "$ROUX_MC" "$ROUX_MCF" --only $ROUX_MCF_PICKS
+				;;
+			reset) ROUX_MENU_SHOW "$ROUX_MC on $ROUX_MCF" ROUX_COOKBOOK platform "$ROUX_MC" "$ROUX_MCF" --reset ;;
+		esac
+	done
 }
 
 ROUX_MENU_COOKBOOK_PICK() {
@@ -169,11 +205,13 @@ ROUX_MENU_COOKBOOKS() {
 			ROUX_MCA=$(UI_MENU_CONTEXT=cookbook UI_MENU "Cookbook $ROUX_MC" "$(ROUX_COOKBOOK summary | sed -n "s/^$ROUX_MC	//p")." \
 				show "What it includes" \
 				edit "Change its packages" \
+				platform "Change its packages for one platform" \
 				image "Build device images from it" \
 				remove "Delete it") || break
 			case "$ROUX_MCA" in
 				show) ROUX_MENU_SHOW "Cookbook $ROUX_MC" ROUX_COOKBOOK show "$ROUX_MC" ;;
 				edit) ROUX_MENU_COOKBOOK_SAVE "$ROUX_MC" "$ROUX_MC" kept || : ;;
+				platform) ROUX_MENU_COOKBOOK_PLATFORMS ;;
 				image)
 					ROUX_MC_DEVICES=$(ROUX_MENU_PICK_DEVICES "Which devices?")
 					[ -z "${ROUX_MC_DEVICES% }" ] || ROUX_MENU_RUN "Building $ROUX_MC images" image --cookbook "$ROUX_MC" $ROUX_MC_DEVICES
@@ -199,15 +237,24 @@ ROUX_MENU_SET() {
 	UI_MENU "$1" "Sets live in sets/*.list." "$@"
 }
 
+ROUX_PLATFORM_DEVICES() {
+	ROUX_DEVICE_ROWS | awk -F '|' -v p="$1" 'tolower($1)==p {printf "%s%s", sep,$2; sep=", "}'
+}
+
 ROUX_MENU_TARGET() {
 	set --
 	for ROUX_MT_FILE in "$ROUX_ROOT"/config/platform/*.conf; do
 		ROUX_MT_NAME=$(basename "$ROUX_MT_FILE" .conf)
-		set -- "$@" "$ROUX_MT_NAME" "$(sed -n 's/^ROUX_ARCH=//p' "$ROUX_MT_FILE") · $(ROUX_DEVICE_ROWS | awk -F '|' -v p="$ROUX_MT_NAME" 'tolower($1)==p {printf "%s%s", sep,$2; sep=", "}')"
+		ROUX_MT_DEVICES=$(ROUX_PLATFORM_DEVICES "$ROUX_MT_NAME")
+		ROUX_MT_DESC="$(sed -n 's/^ROUX_ARCH=//p' "$ROUX_MT_FILE")${ROUX_MT_DEVICES:+ · $ROUX_MT_DEVICES}"
+		[ "$ROUX_MT_NAME" != "$ROUX_PLATFORM" ] || ROUX_MT_DESC="in use · $ROUX_MT_DESC"
+		set -- "$@" "$ROUX_MT_NAME" "$ROUX_MT_DESC"
 	done
 	for ROUX_MT_FILE in "$ROUX_ROOT"/config/arch/*.conf; do
 		ROUX_MT_NAME=$(basename "$ROUX_MT_FILE" .conf)
-		set -- "$@" "$ROUX_MT_NAME" "architecture only, no platform"
+		ROUX_MT_DESC="architecture only, no platform"
+		[ -n "$ROUX_PLATFORM" ] || [ "$ROUX_MT_NAME" != "$ROUX_ARCH" ] || ROUX_MT_DESC="in use · $ROUX_MT_DESC"
+		set -- "$@" "$ROUX_MT_NAME" "$ROUX_MT_DESC"
 	done
 	ROUX_MT_PICK=$(UI_MENU "Architecture and platform" "Choose the platform listed beside your device. Choose an architecture alone for a generic package build." "$@") || return 0
 	if [ -f "$ROUX_ROOT/config/platform/$ROUX_MT_PICK.conf" ]; then
@@ -217,6 +264,8 @@ ROUX_MENU_TARGET() {
 		ROUX_ARCH=$ROUX_MT_PICK
 		ROUX_PLATFORM=
 	fi
+	ROUX_LOCAL_SET ROUX_MENU_ARCH "$ROUX_ARCH"
+	ROUX_LOCAL_SET ROUX_MENU_PLATFORM "$ROUX_PLATFORM"
 }
 
 ROUX_LOCAL_SET() {
@@ -238,6 +287,8 @@ ROUX_MENU_SETTINGS() {
 		ROUX_CCACHE_SIZE "ccache size" "$ROUX_CCACHE_SIZE" '' \
 		ROUX_RELEASE_TOOLCHAIN "Old builder toolchain" "$ROUX_RELEASE_TOOLCHAIN" 'roux:Roux|builder:Release builder' \
 		ROUX_SELF_UPDATE "Update Roux on launch" "$ROUX_SELF_UPDATE" 'yes:Yes|no:No' \
+		ROUX_STARTUP_CHECK "Startup check" "$ROUX_STARTUP_CHECK" 'yes:Yes|no:No' \
+		ROUX_DISK_REPORT_DAYS "Disk report valid for (days)" "$ROUX_DISK_REPORT_DAYS" '#' \
 		ROUX_RELEASE_VERSION "Release version" "$ROUX_RELEASE_VERSION" '' \
 		ROUX_RELEASE_CODENAME "Release name" "$ROUX_RELEASE_CODENAME" '') || return 0
 	ROUX_MS_IFS=$IFS
@@ -425,7 +476,12 @@ ROUX_MENU_BOOT() {
 }
 
 ROUX_MENU_DISK_MEASURE() {
-	UI_RUN_ACTION "Measuring disk use" sh -c '"$1" -a "$2" disk >"$3"' sh "$ROUX_ROOT/roux" "$ROUX_ARCH" "$1"
+	UI_RUN_ACTION "Measuring disk use" "$ROUX_ROOT/roux" -a "$ROUX_ARCH" disk && ROUX_INFO disk --cached >"$1" 2>/dev/null
+}
+
+ROUX_MENU_DISK_TIDY() {
+	ROUX_MDT_ROW=$(awk -v k="$1" '$1 == k && $2 > 0 { print $3, $4 }' "$ROUX_DK_TEXT")
+	[ -z "$ROUX_MDT_ROW" ] || printf '%s\t%s: %s\n' "$1" "$2" "$ROUX_MDT_ROW"
 }
 
 ROUX_MENU_DISK() {
@@ -433,14 +489,17 @@ ROUX_MENU_DISK() {
 	ROUX_DK_TEXT=$ROUX_WORKSPACE/var/disk.txt
 	if ! ROUX_INFO disk --cached >"$ROUX_DK_TEXT" 2>/dev/null; then
 		ROUX_MENU_DISK_MEASURE "$ROUX_DK_TEXT" || return 0
+	elif [ -n "$(find "$ROUX_OUT_ROOT/disk.json" -mmin +$((${ROUX_DISK_REPORT_DAYS:-3} * 1440)) 2>/dev/null)" ] &&
+		UI_CONFIRM "Disk use and cleanup" "$(sed -n 1p "$ROUX_DK_TEXT"). Measure again now?"; then
+		ROUX_MENU_DISK_MEASURE "$ROUX_DK_TEXT" || return 0
 	fi
 	while :; do
-		ROUX_DK_PICK=$(UI_MENU "Disk use and cleanup" "$(sed -n '/^Measured/p;/^WHERE/,/^Free space/p' "$ROUX_DK_TEXT" | grep -v '^-')" \
-			measure "Measure again" \
-			sources "Remove unused sources: $(awk '$1 == "sources" { print $3, $4 }' "$ROUX_DK_TEXT")" \
-			builds "Remove finished build trees: $(awk '$1 == "builds" { print $3, $4 }' "$ROUX_DK_TEXT")" \
-			orphans "Remove leftovers of removed recipes: $(awk '$1 == "orphans" { print $3, $4 }' "$ROUX_DK_TEXT")" \
-			base "Remove joined base images: $(awk '$1 == "base" { print $3, $4 }' "$ROUX_DK_TEXT")") || break
+		ROUX_DK_ROWS=$(printf 'measure\tMeasure again\n'
+			ROUX_MENU_DISK_TIDY sources "Remove unused sources"
+			ROUX_MENU_DISK_TIDY builds "Remove finished build trees"
+			ROUX_MENU_DISK_TIDY orphans "Remove leftovers of removed recipes"
+			ROUX_MENU_DISK_TIDY base "Remove joined base images")
+		ROUX_DK_PICK=$(ROUX_MENU_PICK_ROWS "$ROUX_DK_ROWS" "Disk use and cleanup" "$(sed -n '/^Measured/p;/^WHERE/,/^Free space/p' "$ROUX_DK_TEXT" | grep -v '^-')") || break
 		case "$ROUX_DK_PICK" in
 			measure)
 				ROUX_MENU_DISK_MEASURE "$ROUX_DK_TEXT" || break
@@ -589,6 +648,7 @@ ROUX_MENU_DO() {
 			ROUX_MENU_RUN "Updating the repositories" repos
 			;;
 		setup)
+			! ROUX_MENU_READY || UI_CONFIRM "Set up this workstation" "This workstation is already set up. Check it again, rebuild any of Roux's tools that changed and fetch the MustardOS repositories?" || return 0
 			ROUX_MENU_REPO_FOLDER || return 0
 			ROUX_MENU_LOGS
 			if UI_RUN_ACTION "Setting up this workstation" "$ROUX_ROOT/roux" -a "$ROUX_ARCH" setup; then
@@ -686,10 +746,10 @@ ROUX_MENU() {
 				;;
 			settings)
 				ROUX_MENU_GROUP "Settings" "How and for what Roux builds." \
-					setup "Set up this workstation" \
 					settings "Builder settings" \
 					target "Architecture and platform" \
-					repos "Update the MustardOS repositories"
+					repos "Update the MustardOS repositories" \
+					setup "Set up this workstation"
 				;;
 			quit) return 0 ;;
 			*) ROUX_MENU_DO "$ROUX_MN" ;;

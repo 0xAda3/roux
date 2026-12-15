@@ -1,6 +1,8 @@
 version = 1.13.2
-url = https://github.com/ninja-build/ninja/archive/v{version}/ninja-{version}.tar.gz
-sha256 = 974d6b2f4eeefa25625d34da3cb36bdcebe7fbce40f4c16ac0835fd1c0cbae17
+commit = 3441b633c2fe2c494e958780ba0f4227b1327634
+url = https://codeload.github.com/ninja-build/ninja/tar.gz/{commit}
+file = ninja-{version}.tar.gz
+sha256 = bccc6197cd8c3ac2a439e26d6bf41506fe49c430cf3d593269a15379f24266ee
 kind = host
 
 [build]

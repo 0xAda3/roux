@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-2.0
+/dts-v1/;
+
+#include "rg350m.dts"
+
+#include <dt-bindings/interrupt-controller/irq.h>
+
+/ {
+	compatible = "ylm,rg300x", "ingenic,jz4770";
+	model = "Anbernic RG-300X";
+};
+
+&panel {
+	compatible = "focaltech,gpt3";
+};
+
+&backlight {
+	brightness-levels = <0 255>;
+	num-interpolated-steps = <255>;
+	default-brightness-level = <90>;
+};
+
+&btn17 {
+	status = "disabled";
+};
+
+&btn18 {
+	status = "disabled";
+};
+
+&joystick {
+	status = "disabled";
+};
+
+&pinctrl {
+	pins_power_led: power-led {
+		pin = "PB30";
+		input-enable;
+		bias-pull-up;
+	};
+
+	gpios_i2c0: gpios-i2c0 {
+		pins = "PD30", "PD31";
+		bias-pull-up;
+	};
+};
+
+&power_led {
+	gpios = <&gpb 30 (GPIO_ACTIVE_LOW | GPIO_OPEN_SOURCE)>;
+};
+
+&leds {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pins_power_led>;
+};
+
+/*
+ * For some reason, the IT66121 present in the RG-300X handheld does not appear
+ * if the I2C bus is handled by the i2c-jz4780 driver. Until this issue is
+ * resolved, bitbang the bus with the i2c-gpio driver.
+ */
+&i2c0 {
+	compatible = "i2c-gpio";
+	sda-gpios = <&gpd 30 GPIO_ACTIVE_HIGH>;
+	scl-gpios = <&gpd 31 GPIO_ACTIVE_HIGH>;
+
+	pinctrl-0 = <&gpios_i2c0>;
+};
+
+&rtc {
+	ingenic,no-alarm;
+};
+
+&gpu {
+	assigned-clocks = <&cgu JZ4770_CLK_GPU>;
+	assigned-clock-parents = <&cgu JZ4770_CLK_PLL1>;
+	assigned-clock-rates = <216000000>;
+};
+
+/ {
+	rg300x_cpu_opp: opp-table-rg300x {
+		compatible = "operating-points-v2";
+
+		opp-996000000 { opp-hz = /bits/ 64 <996000000>; };
+	};
+};
+
+&cpu0 {
+	operating-points-v2 = <&rg300x_cpu_opp>;
+	clocks = <&cgu JZ4770_CLK_CCLK>;
+};
+
+/ {
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		ramoops@fe00000 {
+			compatible = "ramoops";
+			reg = <0x0fe00000 0x100000>;
+			record-size = <0x20000>;
+			console-size = <0x40000>;
+			ecc-size = <16>;
+		};
+	};
+};
+
+/ {
+	aliases {
+		mmc0 = &mmc0;
+		mmc1 = &mmc1;
+	};
+};

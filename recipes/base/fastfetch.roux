@@ -1,7 +1,8 @@
 version = 2.72.0
-url = https://github.com/fastfetch-cli/fastfetch/archive/{version}.tar.gz
+commit = 27b8f8bb21f19241b7b68f79af49f35ad61f4edc
+url = https://codeload.github.com/fastfetch-cli/fastfetch/tar.gz/{commit}
 file = fastfetch-{version}.tar.gz
-sha256 = 7d5964e7e91a2bc04725cf8fb7f4b0481d528e797dbf2ef60a095cc1b82123e7
+sha256 = 2c598e42b96b05a6914c8e80dce9e6227453c0978561f08b26fbb1752a63e53a
 style = cmake
 host_depends = host-ninja
 depends = toolchain zlib

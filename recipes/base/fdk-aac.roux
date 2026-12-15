@@ -1,5 +1,5 @@
 version = 3.0.0
-url = http://downloads.sourceforge.net/project/opencore-amr/fdk-aac/fdk-aac-{version}.tar.gz
+url = https://downloads.sourceforge.net/project/opencore-amr/fdk-aac/fdk-aac-{version}.tar.gz
 sha256 = 70b95857b958fb8f794489307a87845dde4cc1fcea060f3f29f40e4b2fe16c82
 optimise = speed
 depends = toolchain

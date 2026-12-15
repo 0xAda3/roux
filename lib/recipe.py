@@ -11,7 +11,7 @@ KINDS = {"target", "host", "toolchain", "source", "meta"}
 STYLES = {"autotools", "meson", "cmake", "make", "custom", "libretro"}
 STEPS = ["configure", "build", "install", "post_install"]
 SECTIONS = set(STEPS) | {"options"}
-KEYS = {"version", "version_from", "url", "file", "sha256", "kind", "style", "depends", "host_depends", "extra", "optimise", "lto", "per_platform", "strip", "rootfs", "repo", "sysroot", "makefile", "target", "outputs", "upstream", "hold", "optional"}
+KEYS = {"version", "version_from", "commit", "url", "file", "sha256", "kind", "style", "depends", "host_depends", "extra", "optimise", "lto", "per_platform", "strip", "rootfs", "repo", "sysroot", "makefile", "target", "outputs", "upstream", "hold", "optional"}
 OPTIMISE = {"default", "speed"}
 SECTION = re.compile(r"^\[([a-z_]+)(?:@([a-z0-9_-]+))?\]$")
 SHA_FOR = re.compile(r"^sha256@([0-9A-Za-z.+_-]+)$")
@@ -111,7 +111,7 @@ def read_roux(path):
     for key, value in fields.items():
         if key.startswith("extra@"):
             recipe[key] = value.split()
-    source = {key: fields[key] for key in ("url", "file", "sha256") if key in fields}
+    source = {key: fields[key] for key in ("url", "file", "sha256", "commit") if key in fields}
     if hashes:
         if "sha256" in source:
             fail(path, "use either sha256 or sha256@VERSION, not both")
@@ -146,12 +146,30 @@ def words(path, value, field):
     return value
 
 
-def source_name(template, version):
+def source_name(template, version, commit=""):
     return (template.replace("{version}", version)
+            .replace("{commit}", commit)
             .replace("{version_underscore}", version.replace(".", "_"))
             .replace("{version_compact}", version.replace(".", ""))
             .replace("{major}", version.split(".")[0])
             .replace("{series}", ".".join(version.split(".")[:2])))
+
+
+def recipe_sources(path):
+    name = os.path.splitext(os.path.basename(path))[0]
+    recipe = read_json(path) if path.endswith(".json") else read_roux(path)
+    source = recipe.get("source") or {}
+    template = source.get("url", "")
+    sha256 = source.get("sha256", "")
+    versions = list(sha256) if isinstance(sha256, dict) else [recipe.get("version", "")]
+    found = []
+    commit = source.get("commit", "")
+    for version in versions:
+        url = source_name(template, version, commit)
+        file = source_name(source.get("file", url.rsplit("/", 1)[-1]), version, commit)
+        if file:
+            found.append((name, url, file, sha256.get(version, "") if isinstance(sha256, dict) else sha256))
+    return found
 
 
 def parse(path):
@@ -175,8 +193,15 @@ def parse(path):
         fail(path, f"style must be one of {', '.join(sorted(STYLES))}")
 
     source = recipe.get("source") or {}
-    url = source_name(source.get("url", ""), version)
-    file = source_name(source.get("file", url.rsplit("/", 1)[-1]), version)
+    commit = source.get("commit", "")
+    if commit and not re.fullmatch(r"[0-9a-f]{40}", commit):
+        fail(path, "commit must be a full 40 character commit hash")
+    if "{commit}" in source.get("url", "") + source.get("file", "") and not commit:
+        fail(path, "the source uses {commit} but the recipe has no commit")
+    url = source_name(source.get("url", ""), version, commit)
+    if url and not url.startswith("https://"):
+        fail(path, "the source url must use https")
+    file = source_name(source.get("file", url.rsplit("/", 1)[-1]), version, commit)
     sha256 = source.get("sha256", "")
     if isinstance(sha256, dict):
         sha256 = sha256.get(version, "")
@@ -332,8 +357,8 @@ def create(root, fields):
     if any(recipes.rglob(name + ".roux")):
         raise RecipeError(f"A recipe named {name} already exists")
     url = urlsplit(fields["url"])
-    if url.scheme not in ("http", "https") or not url.hostname:
-        raise RecipeError("Enter an HTTP or HTTPS source archive URL")
+    if url.scheme != "https" or not url.hostname:
+        raise RecipeError("Enter an HTTPS source archive URL")
     if not re.fullmatch(r"[0-9a-fA-F]{64}", fields["sha256"]):
         raise RecipeError("Enter the source archive's 64-digit SHA256")
     fields["sha256"] = fields["sha256"].lower()

@@ -23,6 +23,7 @@ export ROUX_ROOT
 . "$ROUX_ROOT/lib/frontend.sh"
 . "$ROUX_ROOT/lib/lib32.sh"
 . "$ROUX_ROOT/lib/self.sh"
+. "$ROUX_ROOT/lib/startup.sh"
 
 USAGE() {
 	cat <<USAGE_TEXT
@@ -60,6 +61,9 @@ Release images:
                         Save a cookbook of the named packages (globs such as libretro-gambatte or 'libretro-*'),
                         or with --except everything but them; what they need is added. The system itself is
                         always included. Build with ./roux image --cookbook NAME DEVICE
+  cookbook platform NAME [PLATFORM [[-]PACKAGE...|--only PACKAGE...|--reset]]
+                        Show or change what one platform gets: PACKAGE adds and -PACKAGE leaves out,
+                        --only names everything it gets, --reset goes back to the cookbook's own packages
   cookbook remove NAME  Delete a cookbook
   update [--since DATE|last] [--name NAME] [--script FILE] [PACKAGE]...
                         Make a .muxupd for the selected platform (-p) from the named packages and those built
@@ -88,6 +92,12 @@ Building:
   fetch PACKAGE...      Download and check the sources of packages
   fetch-all             Download and check every source the recipes name
   mirror                List the source files to publish on the mirror
+  check-sources [--upstream [PACKAGE]...]
+                        Check that the hosts serving sources are online, that cached sources match their
+                        recipes and that missing ones still download;
+                        --upstream downloads every source (or the named packages') and compares it with its recipe
+  sources-index         Record the content hashes of cached sources in config/sources.tree, so a source that
+                        upstream packs again with the same files is still accepted
   package NAME          Pack an installable runtime tarball for the selected platform or architecture
   lib32                 With -a armhf -p PLATFORM: build sets/lib32.list and pack it as the platform's 32-bit
                         library squashfs, which images mount at /usr/lib32
@@ -156,7 +166,8 @@ ROUX_MAIN() {
 			-p)
 				[ $# -ge 2 ] || USAGE
 				ROUX_PLATFORM=$2
-				export ROUX_PLATFORM
+				ROUX_PLATFORM_GIVEN=$2
+				export ROUX_PLATFORM ROUX_PLATFORM_GIVEN
 				shift 2
 				;;
 			-b)
@@ -209,13 +220,16 @@ ROUX_MAIN() {
 
 	if [ $# -eq 0 ]; then
 		[ -t 0 ] && [ -t 1 ] || USAGE
+		if [ -z "${ROUX_ARCH_GIVEN:-}${ROUX_PLATFORM_GIVEN:-}" ] && [ -n "${ROUX_MENU_ARCH:-}" ] &&
+			[ "$ROUX_MENU_ARCH/${ROUX_MENU_PLATFORM:-}" != "$ROUX_ARCH/$ROUX_PLATFORM" ]; then
+			rm -rf "$ROUX_SESSION"
+			unset ROUX_SESSION
+			exec "$ROUX_ROOT/roux" -a "$ROUX_MENU_ARCH" ${ROUX_MENU_PLATFORM:+-p "$ROUX_MENU_PLATFORM"}
+		fi
 		UI_HOLD
 		trap 'UI_RELEASE; rm -rf "$ROUX_SESSION"' EXIT
 		trap 'exit 130' INT TERM
-		if [ -n "${ROUX_UPDATED:-}" ]; then
-			UI_MESSAGE "Roux updated" "$ROUX_UPDATED"
-			unset ROUX_UPDATED
-		fi
+		ROUX_STARTUP_CHECK
 		ROUX_MENU
 		exit 0
 	fi
@@ -269,6 +283,8 @@ ROUX_MAIN() {
 		fetch) [ $# -gt 0 ] || USAGE; for P in "$@"; do ROUX_LOAD_RECIPE "$P"; ROUX_FETCH; done ;;
 		fetch-all) ROUX_FETCH_ALL ;;
 		mirror) ROUX_MIRROR_LIST ;;
+		check-sources) ROUX_CHECK_SOURCES "$@" ;;
+		sources-index) [ $# -eq 0 ] || USAGE; ROUX_SOURCES_TOOL index "$ROUX_SOURCES" ;;
 		package) [ $# -eq 1 ] || USAGE; ROUX_PACKAGE "$1" ;;
 		rootfs) [ $# -eq 1 ] || USAGE; ROUX_ROOTFS "$1" ;;
 		board-rootfs) [ $# -eq 1 ] || USAGE; ROUX_BOARD_ROOTFS "$1" ;;

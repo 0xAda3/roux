@@ -1,6 +1,8 @@
 version = 3.2.0
-url = https://github.com/icculus/physfs/archive/release-{version}/physfs-{version}.tar.gz
-sha256 = 1991500eaeb8d5325e3a8361847ff3bf8e03ec89252b7915e1f25b3f8ab5d560
+commit = eb3383b532c5f74bfeb42ec306ba2cf80eed988c
+url = https://codeload.github.com/icculus/physfs/tar.gz/{commit}
+file = physfs-{version}.tar.gz
+sha256 = 148b6a1b48e73f29e304cb44d2c9192c0a6fc746211671b31327521988948ca7
 style = cmake
 depends = toolchain
 host_depends = host-ninja

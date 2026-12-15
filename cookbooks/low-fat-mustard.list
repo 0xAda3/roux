@@ -132,6 +132,12 @@ libretro-handy
 libretro-stella2014
 libretro-km_fbneo_xtreme_amped
 
+[packages@jz4770]
+-libretro-arqgba
+-libretro-snes9x
+libretro-gpsp
+libretro-snes9x2005
+
 [image]
 # No 32-bit library pack: nothing in Low Fat Mustard runs 32-bit programs
 lib32 = no
@@ -159,6 +165,7 @@ background_play = no
 stage_overlay = no
 extra_cores = no
 hook = no
+chime = no
 
 [prune]
 # Paths taken out of the image, relative to its root.

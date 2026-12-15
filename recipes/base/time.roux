@@ -1,4 +1,4 @@
 version = 1.10
-url = https://ftp.gnu.org/gnu/time/time-{version}.tar.gz
+url = https://ftpmirror.gnu.org/gnu/time/time-{version}.tar.gz
 sha256 = e8c29fb4ab599d8478e41e8618f50db8aede9c90af27d0d2ef28ae50d5de09c3
 depends = toolchain

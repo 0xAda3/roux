@@ -1,7 +1,8 @@
 version = 4.0
-url = https://codeload.github.com/joyrider3774/crisp-game-lib-portable-sdl/tar.gz/v{version}
+commit = 15d462e11c576aa7aed337db03b6b27176494bb4
+url = https://codeload.github.com/joyrider3774/crisp-game-lib-portable-sdl/tar.gz/{commit}
 file = crisp-game-lib-portable-sdl-{version}.tar.gz
-sha256 = 54a5a1c609ab3a35413ad88183ab7d8863eb9a8d69095207d2cb68515d535171
+sha256 = 246ab3ecc6dac41a503067c00183ff2f7c0f4143336665285a5dd4d503b92384
 style = custom
 depends = toolchain sdl2
 

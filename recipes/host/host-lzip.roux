@@ -1,5 +1,5 @@
 version = 1.26
-url = http://download.savannah.gnu.org/releases/lzip/lzip-{version}.tar.gz
+url = https://download.savannah.gnu.org/releases/lzip/lzip-{version}.tar.gz
 sha256 = 641cf30961525cbe3b340cc883436c8854e9f5032f459f444de4782b621e6572
 kind = host
 style = custom

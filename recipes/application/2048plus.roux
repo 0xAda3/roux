@@ -1,7 +1,8 @@
 version = 9.0.2
-url = https://codeload.github.com/saitamasahil/2048plus/tar.gz/v{version}
+commit = fa8ce993c2852c59b7b864258beb04b6c2806d9e
+url = https://codeload.github.com/saitamasahil/2048plus/tar.gz/{commit}
 file = 2048plus-{version}.tar.gz
-sha256 = c8e00420de3c8a34aa893ab3f65c0a9ac802dca847498a3bc1d2e2b9b99a327f
+sha256 = 7faedc522a1b0b997738e8253cbf081cf7d00fa351f98fe605a3ce7324fdac14
 style = custom
 depends = love
 sysroot = no

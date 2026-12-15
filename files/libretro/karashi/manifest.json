@@ -26,12 +26,7 @@
             "name": "Karashi",
             "core": "karashi_libretro.so",
             "config": "Karashi",
-            "extra": 1,
-            "require": {
-              "arch": [
-                "aarch64"
-              ]
-            }
+            "extra": 1
           }
         }
       },
@@ -60,12 +55,7 @@
             "name": "Karashi",
             "core": "karashi_libretro.so",
             "config": "Karashi",
-            "extra": 1,
-            "require": {
-              "arch": [
-                "aarch64"
-              ]
-            }
+            "extra": 1
           }
         }
       },
@@ -109,12 +99,7 @@
             "name": "Karashi",
             "core": "karashi_libretro.so",
             "config": "Karashi",
-            "extra": 1,
-            "require": {
-              "arch": [
-                "aarch64"
-              ]
-            }
+            "extra": 1
           }
         }
       },
@@ -153,12 +138,7 @@
             "name": "Karashi",
             "core": "karashi_libretro.so",
             "config": "Karashi",
-            "extra": 1,
-            "require": {
-              "arch": [
-                "aarch64"
-              ]
-            }
+            "extra": 1
           }
         }
       },
@@ -178,12 +158,7 @@
             "name": "Karashi",
             "core": "karashi_libretro.so",
             "config": "Karashi",
-            "extra": 1,
-            "require": {
-              "arch": [
-                "aarch64"
-              ]
-            }
+            "extra": 1
           }
         }
       }

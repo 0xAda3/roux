@@ -1,6 +1,8 @@
 version = 1.4.370
-url = https://github.com/KhronosGroup/Vulkan-Headers/archive/v{version}/vulkan-headers-{version}.tar.gz
-sha256 = 7d26bdd22ada1173c8c537d6bea68e31a2bad9a019419d4572f24a1614d98e87
+commit = ca4ece43971296ea761ab4d80425b2bdc142db71
+url = https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/{commit}
+file = vulkan-headers-{version}.tar.gz
+sha256 = f8824478c88810ab1430de1a603874158fdcf45ab9784dc4d0c30b693ccede13
 style = cmake
 rootfs = no
 host_depends = host-ninja

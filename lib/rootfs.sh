@@ -1,8 +1,23 @@
 #!/bin/sh
 
 ROUX_SET_PACKAGES() {
-	ROUX_SET_EXPAND "$1" | awk '/^-/ { drop[substr($0, 2)] = 1; next } { order[++n] = $0 } END { for (i = 1; i <= n; i++) if (!drop[order[i]] && !seen[order[i]]++) print order[i] }'
+	{
+		ROUX_SET_EXPAND "$1"
+		[ -z "$ROUX_PLATFORM" ] || ROUX_SET_SECTION "$1" "[packages@$ROUX_PLATFORM]" | sed 's/^/@/'
+	} | awk '
+		/^@-/ { gone[substr($0, 3)] = 1; next }
+		/^@/ { name = substr($0, 2); order[++n] = name; kept[name] = 1; next }
+		/^-/ { drop[substr($0, 2)] = 1; next }
+		{ order[++n] = $0 }
+		END { for (i = 1; i <= n; i++) if (!gone[order[i]] && (kept[order[i]] || !drop[order[i]]) && !seen[order[i]]++) print order[i] }'
 }
+
+ROUX_SET_SECTION() (
+	ROUX_SET_FILE=$ROUX_ROOT/sets/$1.list
+	[ -r "$ROUX_SET_FILE" ] || ROUX_SET_FILE=$ROUX_ROOT/cookbooks/$1.list
+	[ -r "$ROUX_SET_FILE" ] || exit 0
+	sed -e 's/#.*//' -e 's/[[:space:]]//g' "$ROUX_SET_FILE" | awk -v want="$2" '/^\[/ { on = $0 == want; next } on && $0 != ""'
+)
 
 ROUX_SET_EXPAND() {
 	ROUX_SET_FILE=$ROUX_ROOT/sets/$1.list
@@ -105,6 +120,7 @@ ROUX_ROOTFS() {
 	ROUX_RF_SET=$1
 	ROUX_RF_ROOT=$(ROUX_ROOTFS_DIR "$ROUX_RF_SET")
 
+	ROUX_COOKBOOK check "$ROUX_RF_SET" || ROUX_DIE "Fix cookbooks/$ROUX_RF_SET.list first"
 	ROUX_CHECK_SET "$ROUX_RF_SET"
 	if ROUX_SET_PACKAGES "$ROUX_RF_SET" | grep -q '^libretro-'; then
 		python3 -I "$ROUX_ROOT/tools/check-cores.py" "$ROUX_ROOT" "${ROUX_REPO_ROOT:-}" || ROUX_DIE "Fix the libretro cores above first"

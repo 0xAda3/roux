@@ -1,6 +1,7 @@
 version = 2.1
-url = http://g33rt.be/migrated/Linux/fbdev/fbset-{version}.tar.gz
-sha256 = 40ff4ab0247b75138a0887ed40f81c1a6184f340b77126c16d074b1075b41c20
+url = https://snapshot.debian.org/archive/debian/20100101T000000Z/pool/main/f/fbset/fbset_{version}.orig.tar.gz
+file = fbset-{version}.tar.gz
+sha256 = 517fa062d7b2d367f931a1c6ebb2bef84907077f0ce3f0c899e34490bbea9338
 depends = toolchain
 
 [build]

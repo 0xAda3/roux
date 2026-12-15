@@ -8,3 +8,6 @@ sysroot = no
 makefile = Makefile.libretro
 outputs = pcsx_rearmed_libretro.so
 extra = pcsx_rearmed-libpicofe@frontend/libpicofe
+
+[options@mipsel]
+BUILTIN_GPU=unai

@@ -1,0 +1,38 @@
+version = 1.47.4
+url = https://www.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v{version}/e2fsprogs-{version}.tar.xz
+sha256 = fd5bf388cbdbe006a3d3b318d983b2948382440acc85a87f1e7d108653e8db0b
+style = custom
+depends = toolchain
+sysroot = no
+rootfs = no
+
+[configure]
+mkdir -p "$OBJ"
+cd "$OBJ" && "$SRC/configure" --host="$ROUX_TARGET" --prefix=/usr --sysconfdir=/etc \
+	--enable-libblkid --enable-libuuid --disable-nls --disable-uuidd --disable-fuse2fs --disable-defrag --disable-debugfs --disable-imager \
+	--disable-resizer --disable-tdb --disable-mmp --disable-e2initrd-helper --without-libarchive \
+	--with-systemd-unit-dir=no --with-udev-rules-dir=no --with-crond-dir=no
+
+[build]
+make -C "$OBJ" $ROUX_MAKE_J libs
+make -C "$OBJ/e2fsck" $ROUX_MAKE_J e2fsck.static
+$CC $CFLAGS -std=gnu11 -Wall -Wextra -static -o "$OBJ/rootcheck" "$FILES/init.c"
+
+[install]
+mkdir -p "$PKG/rootcheck"
+cp "$OBJ/rootcheck" "$PKG/rootcheck/init"
+cp "$OBJ/e2fsck/e2fsck.static" "$PKG/rootcheck/e2fsck"
+cp "$FILES/e2fsck.conf" "$PKG/rootcheck/e2fsck.conf"
+$STRIP "$PKG/rootcheck/init" "$PKG/rootcheck/e2fsck"
+cat >"$PKG/rootcheck/initramfs.list" <<LIST
+dir /dev 0755 0 0
+nod /dev/console 0600 0 0 c 5 1
+dir /etc 0755 0 0
+dir /proc 0755 0 0
+dir /sys 0755 0 0
+dir /root 0755 0 0
+dir /sbin 0755 0 0
+file /etc/e2fsck.conf $PKG/rootcheck/e2fsck.conf 0644 0 0
+file /init $PKG/rootcheck/init 0755 0 0
+file /sbin/e2fsck $PKG/rootcheck/e2fsck 0755 0 0
+LIST

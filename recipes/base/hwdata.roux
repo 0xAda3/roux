@@ -1,7 +1,8 @@
 version = 0.414
-url = https://github.com/vcrhonek/hwdata/archive/v{version}.tar.gz
+commit = bd71208464bc968670687bfd0fa1b70eaa833dae
+url = https://codeload.github.com/vcrhonek/hwdata/tar.gz/{commit}
 file = hwdata-{version}.tar.gz
-sha256 = 553944a95d4ffedab13745a16a9fa552394f05b273b4a8318b11b0d456b23159
+sha256 = 3370c0243ace1bd76d45732e0d486736d414d507d6482c7bfd9113e2dbe34e72
 style = custom
 strip = no
 

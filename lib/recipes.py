@@ -148,7 +148,7 @@ def open_request(request, timeout):
 
     # The Roux curl has a pinned CA bundle. Bootstrap Python can also lack _ssl.
     args = [curl or "curl", "--disable", "--fail", "--silent", "--show-error", "--location",
-            "--proto", "=http,https", "--proto-redir", "=https", "--connect-timeout", str(timeout),
+            "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", str(timeout),
             "--speed-limit", "1", "--speed-time", str(timeout)]
     for name, value in request.header_items():
         args.extend(["--header", f"{name}: {value}"])
@@ -244,7 +244,7 @@ def newest_tag(refs, current, only=""):
     if not candidates:
         return None
     number, tag = max(candidates)
-    return number, re.sub(r"^\D*", "", tag).replace("_", ".")
+    return number, re.sub(r"^\D*", "", tag).replace("_", "."), tag
 
 
 def anitya(name, source):
@@ -314,7 +314,7 @@ def check_upstream(recipe):
                 return {**base, "status": "update", "latest": head, "commits": True, "via": repo}
             found = newest_tag(refs, version, only)
             if found:
-                return {**base, "status": compare(version_of(version)[1], found[0]), "latest": found[1], "via": repo}
+                return {**base, "status": compare(version_of(version)[1], found[0]), "latest": found[1], "tag": found[2], "via": repo}
             if upstream:
                 return {**base, "status": "unknown", "why": "no matching release tag"}
         project = upstream[1] if upstream and upstream[0] == "release-monitoring" else re.sub(r"^host-", "", name)
@@ -373,7 +373,7 @@ def report(chosen, results):
         rows = [[r["GROUP"], r["NAME"], short(r["VERSION"]), short(results[r["NAME"]]["latest"]),
                  "new commits" if results[r["NAME"]].get("commits") else "release"] for r in updates]
         print(table(rows, ["GROUP", "NAME", "RECIPE", "UPSTREAM", "KIND"]))
-        print("\nChange version and sha256 in the recipe, then rebuild it.")
+        print("\nRun ./roux bump NAME to update a recipe, then rebuild it.")
     elif current and len(current) == len(chosen):
         print("All checked recipes are current.")
     if majors:
@@ -464,7 +464,7 @@ def show(cache, state_path, name):
         result = None
     lines = [
         f"Version   {recipe.get('VERSION') or '-'}",
-        f"Group     {recipe['GROUP']}, {recipe.get('KIND', 'target')}",
+        f"Group     {recipe['GROUP']}" + ("" if recipe.get("KIND", "target") == recipe["GROUP"] else f", {recipe.get('KIND', 'target')}"),
         f"Recipe    {os.path.relpath(path, ROOT)}",
     ]
     if recipe.get("SOURCE"):
@@ -536,7 +536,13 @@ def bump(cache, state_path, name, sources):
     print(f"Rebuild with ./roux build {' '.join(changed)}")
 
 
-def prepare_update(recipe, old_expected, new, sources):
+def tag_commit(url, tag):
+    repo = git_repo(url)
+    refs = git_refs(repo) if repo and tag else {}
+    return refs.get(f"refs/tags/{tag}^{{}}") or refs.get(f"refs/tags/{tag}")
+
+
+def prepare_update(recipe, old_expected, new, sources, tag=""):
     name = recipe["NAME"]
     path, text = roux_text(recipe)
     old = top_value(text, "version")
@@ -545,7 +551,14 @@ def prepare_update(recipe, old_expected, new, sources):
     url = top_value(text, "url")
     if not old or not url:
         raise ValueError(f"{name} has no version and url to change")
-    if source_name(url, new) == source_name(url, old):
+    old_commit = top_value(text, "commit")
+    new_commit = ""
+    if old_commit:
+        new_commit = tag_commit(source_name(url, old, old_commit), tag) or ""
+        if not new_commit:
+            raise ValueError(f"{name}: cannot find the commit of release tag {tag or new}; run ./roux updates {name} again")
+        url = url.replace("{commit}", "{__commit__}")
+    if source_name(url, new) == source_name(url, old) and not new_commit:
         raise ValueError(f"{name}'s source URL is identical for both versions; review the recipe")
     file_template = top_value(text, "file") or url.rsplit("/", 1)[1]
     old_file = source_name(file_template, old)
@@ -562,7 +575,8 @@ def prepare_update(recipe, old_expected, new, sources):
     if old_file == new_file:
         raise ValueError(f"{name}: both versions use the cache file {old_file}; give each version its own filename")
     target = os.path.join(sources, new_file)
-    sha = download(source_name(url, new), target, name, old, new)
+    link = source_name(url, new).replace("{__commit__}", new_commit) if new_commit else source_name(url, new)
+    sha = download(link, target, name, old, new)
     if sha == top_value(text, "sha256"):
         raise ValueError(f"{name}: {new} has the same source checksum as {old}; verify the upstream release")
     lines = text.split("\n")
@@ -572,6 +586,8 @@ def prepare_update(recipe, old_expected, new, sources):
         key = line.partition("=")[0].strip()
         if key == "version":
             lines[index] = f"version = {new}"
+        elif key == "commit" and new_commit:
+            lines[index] = f"commit = {new_commit}"
         elif key == "file":
             lines[index] = f"file = {file_template}"
         elif key == "sha256":
@@ -626,7 +642,7 @@ def write_update(prepared):
 
 
 def apply_update(recipe, result, sources):
-    write_update(prepare_update(recipe, result["current"], result["latest"], sources))
+    write_update(prepare_update(recipe, result["current"], result["latest"], sources, result.get("tag", "")))
 
 
 def submodule_changes(recipe, commit, packages):
@@ -718,20 +734,20 @@ def sync(packages, names, sources):
 
 def update_together(recipe, result, packages, sources):
     new = result["latest"]
-    plan = [(sub, sub["VERSION"], pin) for sub, pin in (submodule_changes(recipe, new, packages) if recipe["CORE"] and recipe.get("EXTRA") else [])]
-    plan.append((recipe, result["current"], new))
+    plan = [(sub, sub["VERSION"], pin, "") for sub, pin in (submodule_changes(recipe, new, packages) if recipe["CORE"] and recipe.get("EXTRA") else [])]
+    plan.append((recipe, result["current"], new, result.get("tag", "")))
     for other in followers(recipe, packages) if recipe["CORE"] else []:
         if other.get("HOLD"):
             print(f"Leaving {other['NAME']} at {short(other['VERSION'])}, which is held: {other['HOLD']}", flush=True)
         elif other["VERSION"] != new:
-            planned = {item["NAME"] for item, _, _ in plan}
+            planned = {item["NAME"] for item, _, _, _ in plan}
             if other.get("EXTRA"):
                 for sub, pin in submodule_changes({**other, "VERSION": other["VERSION"]}, new, packages):
                     if sub["NAME"] not in planned:
-                        plan.insert(0, (sub, sub["VERSION"], pin))
+                        plan.insert(0, (sub, sub["VERSION"], pin, ""))
                         planned.add(sub["NAME"])
-            plan.append((other, other["VERSION"], new))
-    prepared = [prepare_update(item, old, pin, sources) for item, old, pin in plan]
+            plan.append((other, other["VERSION"], new, ""))
+    prepared = [prepare_update(item, old, pin, sources, tag) for item, old, pin, tag in plan]
     for item in prepared:
         write_update(item)
     return [item["name"] for item in prepared]

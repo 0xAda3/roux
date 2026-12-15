@@ -30,6 +30,15 @@ class Roux:
         self.recipes, self.variants, self.hashes, self.fresh = {}, {}, {}, {}
         self.board_variants = {}
         self.texts = {}
+        self.moves = {}
+        try:
+            with open(os.path.join(self.root, "config", "source-moves.list"), encoding="utf-8") as handle:
+                for line in handle:
+                    fields = line.rstrip("\n").split("\t")
+                    if len(fields) == 5:
+                        self.moves.setdefault(fields[0], []).append(fields[1:])
+        except FileNotFoundError:
+            pass
 
     def text(self, path):
         if path not in self.texts:
@@ -133,28 +142,51 @@ class Roux:
 
     def hash(self, name):
         if name not in self.hashes:
-            recipe = self.recipe(name)
-            host = self.kind(name) == "host"
-            digest = hashlib.sha256()
-            if not host:
-                digest.update(self.text(self.arch_conf))
-            if recipe.get("STYLE") == "libretro":
-                digest.update(self.text(os.path.join(self.root, "config", "arch", self.arch + ".libretro")))
-            board = self.board_variant(name)
-            if self.variant(name) or board:
-                digest.update(self.text(self.platform_conf))
-            if board:
-                digest.update(f"board {self.board}\n".encode())
-            if not host:
-                digest.update(self.flags)
-            digest.update(recipe["body"])
-            for path in self.patch_files(recipe):
-                digest.update(self.text(path))
-            for relative, path in self.support_files(recipe):
-                digest.update(relative.encode() + b"\n")
-                digest.update(self.text(path))
-            self.hashes[name] = digest.hexdigest()
+            self.hashes[name] = self.hash_body(name, self.recipe(name)["body"])
         return self.hashes[name]
+
+    def hash_body(self, name, body):
+        recipe = self.recipe(name)
+        host = self.kind(name) == "host"
+        digest = hashlib.sha256()
+        if not host:
+            digest.update(self.text(self.arch_conf))
+        if recipe.get("STYLE") == "libretro":
+            digest.update(self.text(os.path.join(self.root, "config", "arch", self.arch + ".libretro")))
+        board = self.board_variant(name)
+        if self.variant(name) or board:
+            digest.update(self.text(self.platform_conf))
+        if board:
+            digest.update(f"board {self.board}\n".encode())
+        if not host:
+            digest.update(self.flags)
+        digest.update(body)
+        for path in self.patch_files(recipe):
+            digest.update(self.text(path))
+        for relative, path in self.support_files(recipe):
+            digest.update(relative.encode() + b"\n")
+            digest.update(self.text(path))
+        return digest.hexdigest()
+
+    def moved(self, name, stamped):
+        """A stamp made before the recipe's source moved, to a download with the same files, stays valid."""
+        lines = self.recipe(name)["body"].decode().split("\n")
+        current = next((line for line in lines if line.startswith("SHA256=")), "")
+        for new_sha, *old in self.moves.get(name, []):
+            if current.removeprefix("SHA256=").strip("'") != new_sha:
+                continue
+            replaced = []
+            for line in lines:
+                key = next((field for field in old if line.startswith(field.split("=", 1)[0] + "=")), None)
+                replaced.append(key if key is not None else line)
+            if self.hash_body(name, "\n".join(replaced).encode()) == stamped:
+                stamp = self.stamp(name)
+                info = os.stat(stamp)
+                with open(stamp, "w", encoding="utf-8") as handle:
+                    handle.write(self.hash(name) + "\n")
+                os.utime(stamp, ns=(info.st_atime_ns, info.st_mtime_ns))
+                return True
+        return False
 
     def stale_reason(self, name):
         recipe = self.recipe(name)
@@ -163,8 +195,9 @@ class Roux:
         stamp = self.stamp(name)
         try:
             with open(stamp, encoding="utf-8") as handle:
-                if handle.read().rstrip("\n") != self.hash(name):
-                    return "recipe, patches, files or settings changed"
+                stamped = handle.read().rstrip("\n")
+            if stamped != self.hash(name) and not self.moved(name, stamped):
+                return "recipe, patches, files or settings changed"
             mine = os.stat(stamp).st_mtime_ns
         except OSError:
             return "never built"
@@ -299,8 +332,8 @@ class Roux:
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("mark", "check-set", "plan", "runtime", "board", "hash", "stamp"):
-        sys.exit("Usage: fresh.py mark|check-set|plan|runtime|board|hash|stamp NAME...")
+    if len(sys.argv) < 2 or sys.argv[1] not in ("mark", "check-set", "plan", "runtime", "board", "hash", "stamp", "moved"):
+        sys.exit("Usage: fresh.py mark|check-set|plan|runtime|board|hash|stamp|moved NAME...")
     roux = Roux(os.environ)
     command, names = sys.argv[1], sys.argv[2:]
     if command == "mark":
@@ -339,6 +372,16 @@ def main():
     elif command == "hash":
         for name in names:
             print(name, roux.hash(name))
+    elif command == "moved":
+        for name in names:
+            stamp = roux.stamp(name)
+            try:
+                with open(stamp, encoding="utf-8") as handle:
+                    stamped = handle.read().rstrip("\n")
+            except OSError:
+                sys.exit(1)
+            if stamped != roux.hash(name) and not roux.moved(name, stamped):
+                sys.exit(1)
     else:
         for name in names:
             print(name, roux.stamp(name))

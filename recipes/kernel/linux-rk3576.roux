@@ -4,12 +4,14 @@ file = linux-rk3576-c9f4d49b8594.tar.gz
 sha256 = 52498dfa56679aeb15dd0a57f37f7e119b50a5c6a7208f423ce3bae8e738604f
 style = custom
 host_depends = host-bc host-flex host-bison host-openssl3 host-pkgconf host-dtc
-depends = toolchain
+depends = toolchain rootcheck
 sysroot = no
 rootfs = no
 
 [configure]
 kernel_configure
+"$SRC/scripts/config" --file "$OBJ/.config" --set-str INITRAMFS_SOURCE "$ROUX_OUT/pkg/rootcheck/rootcheck/initramfs.list"
+kernel_make olddefconfig
 
 [build]
 kernel_make Image dtbs modules

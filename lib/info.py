@@ -10,6 +10,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 import host
+import recipes
 
 
 def platforms():
@@ -317,12 +318,16 @@ def disk(out_root, workspace, cached=False):
         except OSError:
             pass
     print(f"Measured {time.strftime('%Y-%m-%d %H:%M', time.localtime(when))} ({ago(when)})\n")
-    rows = [[label, human(SIZES.get(path, 0)) if cached else human(size_of(path))] for label, path in places if os.path.exists(path)]
+    def sized(path):
+        if os.path.isfile(path):
+            return os.path.getsize(path)
+        return SIZES.get(path, 0) if cached else size_of(path)
+    rows = [[label, human(size)] for label, path in places if os.path.exists(path) for size in [sized(path)] if size]
     print(table(rows, ["WHERE", "SIZE"]))
     total, free = shutil.disk_usage(out_root)[0], shutil.disk_usage(out_root)[2]
     print(f"\nFree space where output/ lives: {human(free)} of {human(total)}")
     print("\nCould be removed (./roux tidy KIND --yes, or the menu):\n")
-    rows = [[kind, str(len(paths)), human(sum(SIZES.get(p, 0) if cached else size_of(p) for p in paths)), WHAT[kind]]
+    rows = [[kind, str(len(paths)), human(sum(sized(p) for p in paths)), WHAT[kind]]
             for kind, paths in found.items()]
     print(table(rows, ["KIND", "ITEMS", "SIZE", "WHAT"]))
 
@@ -513,16 +518,16 @@ def health(out_root, workspace, repo_root):
     if os.path.exists(updates):
         with open(updates, encoding="utf-8") as handle:
             data = json.load(handle)
-        versions = {}
+        versions, held = {}, set()
         for path in glob.glob(os.path.join(out_root, "*", ".recipes", "all", "*.sh")):
-            with open(path, encoding="utf-8") as handle:
-                for line in handle:
-                    if line.startswith("VERSION="):
-                        versions[os.path.basename(path)[:-3]] = line[8:].strip().strip("'")
-                        break
+            fields = recipes.read_recipe(path)
+            versions[fields["NAME"]] = fields.get("VERSION", "")
+            if fields.get("HOLD"):
+                held.add(fields["NAME"])
         # As the update notice counts: a recipe already moved since the check is not counted.
         count = sum(1 for name, r in data.get("results", {}).items()
-                    if r.get("status") in ("update", "major") and r.get("current") == versions.get(name, r.get("current")))
+                    if r.get("status") in ("update", "major") and name in versions and name not in held
+                    and r.get("current") == versions[name])
         age = (time.time() - os.stat(updates).st_mtime) / 86400
         when = "today" if age < 1 else "1 day ago" if age < 2 else f"{age:.0f} days ago"
         check(results, "ok" if age < 14 else "warn", "Upstream check",

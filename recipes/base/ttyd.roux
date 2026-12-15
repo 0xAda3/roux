@@ -1,7 +1,8 @@
 version = 1.7.7
-url = https://github.com/tsl0922/ttyd/archive/{version}.tar.gz
+commit = 40e79c706be14029b391f369bee6613c31667abb
+url = https://codeload.github.com/tsl0922/ttyd/tar.gz/{commit}
 file = ttyd-{version}.tar.gz
-sha256 = 039dd995229377caee919898b7bd54484accec3bba49c118e2d5cd6ec51e3650
+sha256 = 1f6f53a5021a2cee4af9b975f3dc7a3185bd261c23a84f7b680285f6c1a50341
 style = cmake
 host_depends = host-ninja
 depends = toolchain libwebsockets json-c libuv zlib openssl

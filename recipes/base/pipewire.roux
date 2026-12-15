@@ -1,6 +1,8 @@
 version = 1.6.12
-url = https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/{version}/pipewire-{version}.tar.bz2
-sha256 = 21f8e48f8cd0eaf9ade514c5088c267317d2e99c947277841a8480e721147e23
+commit = d3069f761fe7d6e54980d55d59de22ce8cdf6bb4
+url = https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/{commit}/pipewire-{commit}.tar.bz2
+file = pipewire-{version}.tar.bz2
+sha256 = 55775b5737e021a36af91fe834eba04ce40a759fbc6e224bad90f3794554c2c2
 style = meson
 host_depends = host-meson host-ninja
 depends = toolchain alsa-lib dbus eudev libsndfile sbc opus bluez5 fdk-aac liblc3 ldacbt libfreeaptx

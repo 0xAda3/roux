@@ -1,7 +1,8 @@
 version = 7.387.0
-url = https://code.videolan.org/videolan/libplacebo/-/archive/v{version}/libplacebo-v{version}.tar.gz
+commit = 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+url = https://code.videolan.org/videolan/libplacebo/-/archive/{commit}/libplacebo-{commit}.tar.gz
 file = libplacebo-{version}.tar.gz
-sha256 = 3bf5d72786682c194387c33d563872f6bfe202a9816f9dde6535a31a9b2e0d74
+sha256 = adbca47395410ada01414bc527e0103c716b9b758be857464c40e5ff0ec695be
 style = meson
 optimise = speed
 host_depends = host-meson host-ninja

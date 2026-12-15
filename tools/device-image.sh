@@ -69,7 +69,7 @@ if [ -n "${ROUX_IMAGE_COOKBOOK:-}" ] && [ -d "$INTERNAL_REPO/init" ]; then
 	INIT_SOURCE=$STAGE/init-source
 	mkdir -p "$INIT_SOURCE"
 	cp -a --reflink=auto "$INTERNAL_REPO/init" "$INIT_SOURCE/init"
-	python3 -I "$ROUX_ROOT/lib/cookbook.py" "${ROUX_RECIPE_CACHE:-}" init "$ROUX_IMAGE_COOKBOOK" "$INIT_SOURCE/init"
+	python3 -I "$ROUX_ROOT/lib/cookbook.py" "${ROUX_RECIPE_CACHE:-}" init "$ROUX_IMAGE_COOKBOOK" "$INIT_SOURCE/init" "$ROOTFS_PLATFORM"
 fi
 CREATE_ARCHIVE 'initial user data' init "$INIT_SOURCE" "$OPT/share/archive/muos.init.zip"
 CREATE_ARCHIVE 'RetroArch configuration' config "$OPT/share/info" "$OPT/share/archive/ra.config.zip"

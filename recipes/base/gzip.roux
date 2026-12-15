@@ -1,5 +1,5 @@
 version = 1.15
-url = https://ftp.gnu.org/gnu/gzip/gzip-{version}.tar.xz
+url = https://ftpmirror.gnu.org/gnu/gzip/gzip-{version}.tar.xz
 sha256 = 9aa0cc780dec156b8282844833b342ab7cb08c25d2cd9a1869cdd0df31deff48
 depends = toolchain
 

@@ -3,7 +3,7 @@
 ROUX_STAMP_CURRENT() {
 	[ -z "${REPO:-}" ] || return 1
 	[ -r "$STAMP" ] || return 1
-	[ "$(cat "$STAMP")" = "$(ROUX_RECIPE_HASH)" ] || return 1
+	[ "$(cat "$STAMP")" = "$(ROUX_RECIPE_HASH)" ] || ROUX_FRESH moved "$NAME" 2>/dev/null || return 1
 	for ROUX_SC_DEP in $DEPENDS $HOST_DEPENDS $EXTRA; do
 		ROUX_SC_DEP=${ROUX_SC_DEP%%@*}
 		[ ! "$(ROUX_STAMP_OF "$ROUX_SC_DEP")" -nt "$STAMP" ] || return 1

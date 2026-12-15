@@ -1,6 +1,8 @@
 version = 1.36
-url = https://gitlab.freedesktop.org/libevdev/evtest/-/archive/evtest-{version}/evtest-evtest-{version}.tar.gz
-sha256 = 3b9a66c92e48b0cd13b689530b5729c031bc1bcbfe9d19c258f9245e2f8d2a0f
+commit = 96e6cb5ae90726883be095a3e467e847c06225f7
+url = https://gitlab.freedesktop.org/libevdev/evtest/-/archive/{commit}/evtest-{commit}.tar.gz
+file = evtest-evtest-{version}.tar.gz
+sha256 = f1bdbe4ba28c42013fe9eff1188a84bbf0096c16b95d102a24c45e07c30e41bb
 style = autotools
 host_depends = host-automake
 depends = toolchain

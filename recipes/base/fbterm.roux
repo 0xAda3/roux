@@ -1,7 +1,8 @@
 version = 1.8
-url = https://github.com/sfzhi/fbterm/archive/refs/tags/{version}.tar.gz
+commit = ef9a13146e24c059fa44151e2a0a22b9762853bc
+url = https://codeload.github.com/sfzhi/fbterm/tar.gz/{commit}
 file = fbterm-{version}.tar.gz
-sha256 = 8d39ce050a37ff214e3f63557adfbcfa590e26b49e7b5eef2542953a05b089c7
+sha256 = 149c9fd243b6f93a0e907c8adf281e6e308d15be6a30fc0b1081755c0bc44dbc
 style = autotools
 depends = toolchain fontconfig freetype
 
