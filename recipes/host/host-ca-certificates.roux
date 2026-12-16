@@ -8,3 +8,4 @@ upstream = none
 
 [install]
 install -Dm644 "$ROUX_SOURCES/$FILE" "$ROUX_HOST/etc/ssl/cacert.pem"
+ln -sfn cacert.pem "$ROUX_HOST/etc/ssl/cert.pem"
