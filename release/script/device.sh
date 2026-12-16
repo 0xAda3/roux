@@ -18,6 +18,7 @@ PLATFORM_OF() {
 }
 
 EMULATOR_VARIANT() {
+	[ -n "$1" ] && [ -r "$DEVICE_CONF_ROOT/../platform/$1.conf" ] || return 0
 	sed -n 's/^ROUX_EMU_VARIANT=//p' "$DEVICE_CONF_ROOT/../platform/$1.conf" 2>/dev/null
 }
 
