@@ -1,0 +1,96 @@
+--- a/frontend/cspace.c
++++ b/frontend/cspace.c
+@@ -220,6 +220,43 @@
+ 		dst[x] = bgr555_to_rgb565_pair(LE16TOHx2(src[x]));
+ }
+ 
++void bgr555_fill(void *dst_, unsigned short value, int pixels)
++{
++	uint16_t *d16 = dst_;
++	uint32_t *dst;
++	uint32_t pair = value | ((uint32_t)value << 16);
++	unsigned int line = data_cache_line();
++
++	if (pixels > 0 && ((uintptr_t)d16 & 2)) {
++		*d16++ = value;
++		pixels--;
++	}
++	dst = (uint32_t *)d16;
++
++	if (line && pixels >= 2 * (int)line) {
++		while ((uintptr_t)dst & (line - 1)) {
++			*dst++ = pair;
++			pixels -= 2;
++		}
++		for (; pixels >= (int)line / 2; pixels -= line / 2) {
++			unsigned int w;
++			__asm__ volatile("pref 30, 0(%0)" : : "r"(dst) : "memory");
++			for (w = 0; w < line / 4; w += 4) {
++				dst[w] = pair;
++				dst[w + 1] = pair;
++				dst[w + 2] = pair;
++				dst[w + 3] = pair;
++			}
++			dst += line / 4;
++		}
++	}
++
++	for (; pixels >= 2; pixels -= 2)
++		*dst++ = pair;
++	if (pixels)
++		*(uint16_t *)dst = value;
++}
++
+ #else
+ 
+ void bgr555_to_rgb565(void * __restrict__ dst_, const void * __restrict__ src_,
+--- a/frontend/cspace.h
++++ b/frontend/cspace.h
+@@ -28,6 +28,10 @@
+ void bgr555_to_xrgb8888_512_to_320(void *dst, const void *src, int dst_pixels);
+ void bgr888_to_xrgb8888_512_to_320(void *dst, const void *src, int dst_pixels);
+ 
++#ifdef __mips__
++void bgr555_fill(void *dst, unsigned short value, int pixels);
++#endif
++
+ void bgr_to_uyvy_init(void);
+ void rgb565_to_uyvy(void *d, const void *s, int pixels);
+ void bgr555_to_uyvy(void *d, const void *s, int pixels, int x2);
+--- a/plugins/gpu_unai/gpu_inner.h
++++ b/plugins/gpu_unai/gpu_inner.h
+@@ -39,6 +39,9 @@
+ #include "gpu_inner_blend.h"
+ #include "gpu_inner_quantization.h"
+ #include "gpu_inner_light.h"
++#ifdef __mips__
++#include "../../frontend/cspace.h"
++#endif
+ 
+ #include "arm_features.h"
+ #include "compiler_features.h"
+@@ -265,7 +268,11 @@
+ 			ldata = u16_to_le16(data | 0x8000);
+ 		else
+ 			ldata = u16_to_le16(data);
++#ifdef __mips__
++		bgr555_fill(pDst, le16_raw(ldata), count);
++#else
+ 		do { *pDst++ = ldata; } while (--count);
++#endif
+ 	} else if (CF_MASKCHECK && !CF_BLEND) {
+ 		if (CF_MASKSET)
+ 			ldata = u16_to_le16(data | 0x8000);
+@@ -642,6 +649,12 @@
+ 		{
+ 			// UNTEXTURED, NO GOURAUD
+ 			const u16 pix15 = gpu_unai.inn.PixelData;
++#ifdef __mips__
++			if (!CF_BLEND && !CF_MASKCHECK) {
++				bgr555_fill(pDst, le16_raw(u16_to_le16(CF_MASKSET ? (pix15 | 0x8000) : pix15)), count);
++				return;
++			}
++#endif
+ 			do {
+ 				uint_fast16_t uSrc, uDst;
+ 

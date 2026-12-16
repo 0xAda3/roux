@@ -1,0 +1,191 @@
+--- a/arch/mips/generic/board-ingenic.c
++++ b/arch/mips/generic/board-ingenic.c
+@@ -19,6 +19,7 @@
+ #include <asm/bootinfo.h>
+ #include <asm/io.h>
+ #include <asm/machine.h>
++#include <asm/mxu.h>
+ #include <asm/reboot.h>
+ 
+ static __init char *ingenic_get_system_type(unsigned long machtype)
+@@ -198,3 +199,22 @@
+ 
+ }
+ late_initcall(ingenic_pm_init);
++
++bool mips_mxu1_present;
++
++static int __init ingenic_mxu_init(void)
++{
++	struct device_node *cpu = of_get_cpu_node(0, NULL);
++
++	if (!cpu)
++		return 0;
++
++	mips_mxu1_present = of_device_is_compatible(cpu, "ingenic,xburst-mxu1.0") ||
++			    of_device_is_compatible(cpu, "ingenic,xburst-fpu1.0-mxu1.1");
++	of_node_put(cpu);
++
++	if (mips_mxu1_present)
++		pr_info("MXU1 registers saved on task switch\n");
++	return 0;
++}
++early_initcall(ingenic_mxu_init);
+--- a/arch/mips/include/asm/mxu.h
++++ b/arch/mips/include/asm/mxu.h
+@@ -0,0 +1,73 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef _ASM_MXU_H
++#define _ASM_MXU_H
++
++#include <asm/processor.h>
++
++#ifdef CONFIG_MACH_INGENIC
++
++extern bool mips_mxu1_present;
++#define cpu_has_mxu1 mips_mxu1_present
++
++#define MXU_S32I2M(xr, rb) (0x7000002f | ((rb) << 16) | ((xr) << 6))
++#define MXU_S32M2I(xr, rb) (0x7000002e | ((rb) << 16) | ((xr) << 6))
++
++#define MXU_GET(xr, dst) \
++	__asm__ __volatile__(".word %1\n\tmove %0, $8" : "=r"(dst) : "i"(MXU_S32M2I(xr, 8)) : "$8")
++#define MXU_SET(xr, src) \
++	__asm__ __volatile__("move $8, %0\n\t.word %1" : : "r"(src), "i"(MXU_S32I2M(xr, 8)) : "$8")
++
++#define MXU_EACH(op, t) \
++	do { \
++		op(1, (t)->xr[0]); op(2, (t)->xr[1]); op(3, (t)->xr[2]); \
++		op(4, (t)->xr[3]); op(5, (t)->xr[4]); op(6, (t)->xr[5]); \
++		op(7, (t)->xr[6]); op(8, (t)->xr[7]); op(9, (t)->xr[8]); \
++		op(10, (t)->xr[9]); op(11, (t)->xr[10]); op(12, (t)->xr[11]); \
++		op(13, (t)->xr[12]); op(14, (t)->xr[13]); op(15, (t)->xr[14]); \
++	} while (0)
++
++#define __save_mxu(tsk)							\
++do {									\
++	struct mips_mxu_state *__t = &(tsk)->thread.mxu;		\
++									\
++	MXU_GET(16, __t->cr);						\
++	if (__t->cr & 1)						\
++		MXU_EACH(MXU_GET, __t);					\
++} while (0)
++
++#define __restore_mxu(tsk)						\
++do {									\
++	struct mips_mxu_state *__t = &(tsk)->thread.mxu;		\
++									\
++	if (__t->cr & 1) {						\
++		MXU_SET(16, 1UL);					\
++		MXU_EACH(MXU_SET, __t);					\
++	}								\
++	MXU_SET(16, __t->cr);						\
++} while (0)
++
++#define save_mxu(tsk)							\
++do {									\
++	if (cpu_has_mxu1)						\
++		__save_mxu(tsk);					\
++} while (0)
++
++#define init_mxu()							\
++do {									\
++	if (cpu_has_mxu1) {						\
++		current->thread.mxu.cr = 0;				\
++		MXU_SET(16, 0UL);					\
++	}								\
++} while (0)
++
++#else
++
++#define cpu_has_mxu1 0
++#define __save_mxu(tsk) do { } while (0)
++#define __restore_mxu(tsk) do { } while (0)
++#define save_mxu(tsk) do { } while (0)
++#define init_mxu() do { } while (0)
++
++#endif
++
++#endif
+--- a/arch/mips/include/asm/processor.h
++++ b/arch/mips/include/asm/processor.h
+@@ -223,6 +223,11 @@
+ 
+ struct mips_abi;
+ 
++struct mips_mxu_state {
++	unsigned long xr[15];
++	unsigned long cr;
++};
++
+ /*
+  * If you change thread_struct remember to change the #defines below too!
+  */
+@@ -255,6 +260,9 @@
+ 	/* Saved state of the DSP ASE, if available. */
+ 	struct mips_dsp_state dsp;
+ 
++	/* Saved state of the Ingenic MXU, if available. */
++	struct mips_mxu_state mxu;
++
+ 	/* Saved watch register state, if available. */
+ 	union mips_watch_reg_state watch;
+ 
+@@ -330,6 +338,10 @@
+ 		.dspr		= {0, },			\
+ 		.dspcontrol	= 0,				\
+ 	},							\
++	.mxu			= {				\
++		.xr		= {0, },			\
++		.cr		= 0,				\
++	},							\
+ 	/*							\
+ 	 * saved watch register stuff				\
+ 	 */							\
+--- a/arch/mips/include/asm/switch_to.h
++++ b/arch/mips/include/asm/switch_to.h
+@@ -15,6 +15,7 @@
+ #include <asm/cpu-features.h>
+ #include <asm/watch.h>
+ #include <asm/dsp.h>
++#include <asm/mxu.h>
+ #include <asm/cop2.h>
+ #include <asm/fpu.h>
+ 
+@@ -116,6 +117,10 @@
+ 		__save_dsp(prev);					\
+ 		__restore_dsp(next);					\
+ 	}								\
++	if (cpu_has_mxu1) {						\
++		__save_mxu(prev);					\
++		__restore_mxu(next);					\
++	}								\
+ 	if (cop2_present) {						\
+ 		u32 status = read_c0_status();				\
+ 									\
+--- a/arch/mips/kernel/process.c
++++ b/arch/mips/kernel/process.c
+@@ -26,6 +26,7 @@
+ #include <asm/asm.h>
+ #include <asm/dsemul.h>
+ #include <asm/dsp.h>
++#include <asm/mxu.h>
+ #include <asm/exec.h>
+ #include <asm/fpu.h>
+ #include <asm/inst.h>
+@@ -64,6 +65,7 @@
+ 	atomic_set(&current->thread.bd_emu_frame, BD_EMUFRAME_NONE);
+ #endif
+ 	init_dsp();
++	init_mxu();
+ 	regs->cp0_epc = pc;
+ 	regs->regs[29] = sp;
+ }
+@@ -95,6 +97,7 @@
+ 		_save_fp(current);
+ 
+ 	save_dsp(current);
++	save_mxu(current);
+ 
+ 	preempt_enable();
+ 

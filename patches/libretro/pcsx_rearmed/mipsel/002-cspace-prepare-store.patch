@@ -1,0 +1,102 @@
+--- a/frontend/cspace.c
++++ b/frontend/cspace.c
+@@ -127,6 +127,99 @@
+ #undef do_one
+ #undef do_one_simd
+ 
++#elif defined(__mips__)
++
++#include <dirent.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++static unsigned int cache_line;
++static int cache_line_read;
++
++static int read_cache_value(const char *dir, const char *name, char *out, int size)
++{
++	char path[320];
++	FILE *f;
++	int ok;
++
++	snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu0/cache/%s/%s", dir, name);
++	f = fopen(path, "r");
++	if (!f)
++		return 0;
++	ok = fgets(out, size, f) != NULL;
++	fclose(f);
++	return ok;
++}
++
++static unsigned int data_cache_line(void)
++{
++	struct dirent *e;
++	DIR *d;
++
++	if (cache_line_read)
++		return cache_line;
++	cache_line_read = 1;
++
++	d = opendir("/sys/devices/system/cpu/cpu0/cache");
++	if (!d)
++		return 0;
++	while ((e = readdir(d))) {
++		char level[16], type[32], size[16];
++		long v;
++
++		if (strncmp(e->d_name, "index", 5) != 0)
++			continue;
++		if (!read_cache_value(e->d_name, "level", level, sizeof(level))
++		    || !read_cache_value(e->d_name, "type", type, sizeof(type))
++		    || !read_cache_value(e->d_name, "coherency_line_size", size, sizeof(size)))
++			continue;
++		if (level[0] != '1' || strncmp(type, "Data", 4) != 0)
++			continue;
++		v = strtol(size, NULL, 10);
++		if (v >= 32 && v <= 128 && !(v & (v - 1)))
++			cache_line = (unsigned int)v;
++		break;
++	}
++	closedir(d);
++	return cache_line;
++}
++
++void bgr555_to_rgb565(void * __restrict__ dst_, const void * __restrict__ src_,
++	int pixels)
++{
++	// source can be misaligned, but it's very rare, so just force
++	const uint32_t * __restrict__ src = (const void *)((intptr_t)src_ & ~3);
++	uint32_t x = 0, * __restrict__ dst = dst_;
++	unsigned int line = data_cache_line();
++	unsigned int pairs = pixels / 2;
++
++	if (line && !((uintptr_t)dst & 3)) {
++		unsigned int words = line / 4;
++		unsigned int head = ((line - ((uintptr_t)dst & (line - 1))) & (line - 1)) / 4;
++
++		if (pairs >= head + words) {
++			for (; x < head; x++)
++				dst[x] = bgr555_to_rgb565_pair(LE16TOHx2(src[x]));
++			for (; x + words <= pairs; x += words) {
++				unsigned int w;
++				__asm__ volatile("pref 30, 0(%0)" : : "r"(dst + x) : "memory");
++				for (w = 0; w < words; w += 4) {
++					uint32_t a = src[x + w], b = src[x + w + 1];
++					uint32_t c = src[x + w + 2], d = src[x + w + 3];
++					dst[x + w] = bgr555_to_rgb565_pair(LE16TOHx2(a));
++					dst[x + w + 1] = bgr555_to_rgb565_pair(LE16TOHx2(b));
++					dst[x + w + 2] = bgr555_to_rgb565_pair(LE16TOHx2(c));
++					dst[x + w + 3] = bgr555_to_rgb565_pair(LE16TOHx2(d));
++				}
++			}
++		}
++	}
++
++	for (; x < pairs; x++)
++		dst[x] = bgr555_to_rgb565_pair(LE16TOHx2(src[x]));
++}
++
+ #else
+ 
+ void bgr555_to_rgb565(void * __restrict__ dst_, const void * __restrict__ src_,

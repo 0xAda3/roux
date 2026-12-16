@@ -11,7 +11,9 @@ FULL = "mustardos"
 GROUPS = ("emulator", "application", "libretro")
 PLATFORM_SECTION = "packages@"
 CAPABILITIES = ("network", "bluetooth", "hdmi", "portmaster", "theme", "application", "external", "retroarch", "pipewire", "device",
-                "catalogue", "wallpaper", "background_play", "stage_overlay", "extra_cores", "hook", "chime")
+                "catalogue", "wallpaper", "background_play", "stage_overlay", "extra_cores", "hook", "chime",
+                "colour_filter", "shader", "overlay", "extra_processing", "udev",
+                "onscreen", "notification", "level_bar", "loading", "power_effect")
 # Settings for the image itself, in a cookbook's [image] section, with their defaults
 IMAGE_OPTIONS = {"lib32": "yes", "libpack": "yes"}
 TITLES = {"emulator": "Emulators", "application": "Applications", "libretro": "Libretro cores"}

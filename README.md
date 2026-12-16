@@ -507,6 +507,26 @@ A cookbook picks which emulators, applications, cores an image carries.
     - `extra_cores = no` shows every core and hides the Additional Cores option,
       and `hook = no` turns user hook scripts off.
     - `chime = no` stops the startup chime and hides its option.
+    - `colour_filter`, `shader` and `overlay` turn those effects off in
+      Pickles, Wasabi and Chutney; `colour_filter` also covers brightness,
+      contrast, saturation, hue and gamma.
+    - `extra_processing = no` turns off and hides options that cost CPU or GPU
+      time on every frame: Pickles run-ahead, GPU hard sync, anti-flicker,
+      vignette, timeline, audio filter, Atmosphere borders and the scaling
+      texture filters, the same effects in Wasabi with its visualiser,
+      equaliser, crossfade, CRT and seek effects, and Chutney's sharpening and
+      page transitions.
+    - `udev = no` runs no udev daemon: boot loads the drivers for the devices
+      already present and SDL watches `/dev/input` itself, so hotplugged
+      devices that need a driver or a udev rule are not handled.
+    - These keep Pickles, Wasabi and Chutney from drawing over content, and
+      hide their options and hotkeys:
+      - `onscreen`: the clock, battery, FPS, playtime, page number, read time,
+        speed, pause and shuffle indicators and the seek timeline.
+      - `notification`: pop-up messages, including achievement unlocks.
+      - `level_bar`: the volume and brightness bars. The levels still change.
+      - `loading`: loading and start-up messages.
+      - `power_effect`: the CRT power on, power off and degauss animations.
   - `[prune]` lists paths to take out of the image.
   - `[link]` points a link in the image somewhere else, as `PATH = TARGET` with
     a target relative to the link.

@@ -166,6 +166,16 @@ stage_overlay = no
 extra_cores = no
 hook = no
 chime = no
+colour_filter = no
+shader = no
+overlay = no
+extra_processing = no
+udev = no
+onscreen = no
+notification = no
+level_bar = no
+loading = no
+power_effect = no
 
 [prune]
 # Paths taken out of the image, relative to its root.

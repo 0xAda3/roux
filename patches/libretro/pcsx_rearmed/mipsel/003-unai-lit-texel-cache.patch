@@ -1,0 +1,69 @@
+--- a/plugins/gpu_unai/gpu_inner.h
++++ b/plugins/gpu_unai/gpu_inner.h
+@@ -722,6 +722,29 @@
+ 		gcol_t l_gInc, l_gCol;
+ 		int pcounter = count - 1; // "repeat while positive" counter
+ 
++		const bool lit_cache = CF_TEXTMODE == 1 && CF_LIGHT && !CF_GOURAUD && CF_DITHER;
++		static u32 lit_tab[16 * 16];
++		static u32 lit_gen;
++		static const le16_t *lit_cba;
++		static u32 lit_bgr;
++		static le16_t lit_clut[16];
++		u32 lit_tag = 0;
++		u32 lit_row = 0;
++		if (lit_cache) {
++			const u32 bgr = gpu_unai.inn.bgr0888;
++			if (!lit_gen || CBA_ != lit_cba || bgr != lit_bgr || memcmp(lit_clut, CBA_, sizeof(lit_clut))) {
++				if (++lit_gen > 0xffff) {
++					memset(lit_tab, 0, sizeof(lit_tab));
++					lit_gen = 1;
++				}
++				lit_cba = CBA_;
++				lit_bgr = bgr;
++				memcpy(lit_clut, CBA_, sizeof(lit_clut));
++			}
++			lit_tag = lit_gen << 16;
++			lit_row = (y & 3) << 6;
++		}
++
+ 		if (CF_LIGHT) {
+ 			if (CF_GOURAUD) {
+ 				l_gInc = gpu_unai.inn.gInc;
+@@ -746,8 +769,18 @@
+ 				u32 tu = (l_u >> 10) & mask_v00u;
+ 				u32 tv =  l_v & (mask_v00u >> 13);
+ 				u8 rgb=((u8*)TBA_)[tv+(tu>>1)];
+-				uSrc=le16_to_u16(CBA_[(rgb>>((tu&1)<<2))&0xf]);
++				u32 nib = (rgb>>((tu&1)<<2))&0xf;
++				uSrc=le16_to_u16(CBA_[nib]);
+ 				if (!uSrc) goto endpolytext;
++				if (lit_cache) {
++					u32 *slot = &lit_tab[lit_row | (((uintptr_t)pDst & 6) << 3) | nib];
++					u32 entry = *slot;
++					if ((entry & 0xffff0000) != lit_tag) {
++						entry = lit_tag | gpuLightingTXTDither(uSrc, bgr0888, DITHER_LKUP(DitherLut16, pDst));
++						*slot = entry;
++					}
++					uSrc = (u16)entry;
++				}
+ 			}
+ 			if (CF_TEXTMODE==2) {  //  8bpp (CLUT)
+ 				u32 tu = (l_u >> 10) & mask_v00u;
+@@ -768,14 +801,14 @@
+ 			//!LIGHT &&  BLEND => no dither
+ 			//!LIGHT && !BLEND => no dither
+ 
+-			if (CF_DITHER && CF_LIGHT) {
++			if (CF_DITHER && CF_LIGHT && !lit_cache) {
+ 				int_fast16_t dv = DITHER_LKUP(DitherLut16, pDst);
+ 				if (CF_GOURAUD)
+ 					uSrc = gpuLightingTXTGouraudDither(uSrc, l_gCol, dv);
+ 				else
+ 					uSrc = gpuLightingTXTDither(uSrc, bgr0888, dv);
+ 			}
+-			else
++			else if (!lit_cache)
+ 			{
+ 				if (CF_LIGHT) {
+ 					if (CF_GOURAUD)

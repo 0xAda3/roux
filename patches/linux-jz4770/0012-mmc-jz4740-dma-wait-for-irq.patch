@@ -1,0 +1,47 @@
+--- a/drivers/mmc/host/jz4740_mmc.c
++++ b/drivers/mmc/host/jz4740_mmc.c
+@@ -475,6 +475,16 @@
+ 	mmc_request_done(host->mmc, req);
+ }
+ 
++static unsigned int jz4740_mmc_wait_irq(struct jz4740_mmc_host *host,
++	unsigned int irq)
++{
++	set_bit(0, &host->waiting);
++	mod_timer(&host->timeout_timer,
++		  jiffies + msecs_to_jiffies(JZ_MMC_REQ_TIMEOUT_MS));
++	jz4740_mmc_set_irq_enabled(host, irq, true);
++	return true;
++}
++
+ static unsigned int jz4740_mmc_poll_irq(struct jz4740_mmc_host *host,
+ 	unsigned int irq)
+ {
+@@ -485,13 +495,8 @@
+ 		status = jz4740_mmc_read_irq_reg(host);
+ 	} while (!(status & irq) && --timeout);
+ 
+-	if (timeout == 0) {
+-		set_bit(0, &host->waiting);
+-		mod_timer(&host->timeout_timer,
+-			  jiffies + msecs_to_jiffies(JZ_MMC_REQ_TIMEOUT_MS));
+-		jz4740_mmc_set_irq_enabled(host, irq, true);
+-		return true;
+-	}
++	if (timeout == 0)
++		return jz4740_mmc_wait_irq(host, irq);
+ 
+ 	return false;
+ }
+@@ -810,7 +815,10 @@
+ 
+ 		jz4740_mmc_transfer_check_state(host, data);
+ 
+-		timeout = jz4740_mmc_poll_irq(host, JZ_MMC_IRQ_DATA_TRAN_DONE);
++		if (host->use_dma)
++			timeout = jz4740_mmc_wait_irq(host, JZ_MMC_IRQ_DATA_TRAN_DONE);
++		else
++			timeout = jz4740_mmc_poll_irq(host, JZ_MMC_IRQ_DATA_TRAN_DONE);
+ 		if (unlikely(timeout)) {
+ 			host->state = JZ4740_MMC_STATE_SEND_STOP;
+ 			break;

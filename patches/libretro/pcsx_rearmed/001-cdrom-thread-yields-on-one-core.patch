@@ -1,0 +1,26 @@
+--- a/libpcsxcore/cdrom-async.c
++++ b/libpcsxcore/cdrom-async.c
+@@ -44,6 +44,11 @@
+ #endif
+ 
+ #include "../frontend/pcsxr-threads.h"
++#ifdef __linux__
++#include <sys/resource.h>
++#include <sys/syscall.h>
++#include <unistd.h>
++#endif
+ #ifdef HAVE_LIBRETRO
+ #include "retro_timers.h"
+ #endif
+@@ -140,6 +145,11 @@
+ {
+    u32 buf_cnt, cdda_bit, lba, lba_to;
+ 
++#ifdef __linux__
++   if (pcsxr_sthread_core_count == 1)
++      setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
++#endif
++
+    slock_lock(acdrom.buf_lock);
+    while (!acdrom.thread_exit)
+    {
