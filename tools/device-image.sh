@@ -103,6 +103,8 @@ if [ -n "${ROUX_IMAGE_KERNEL_DIR:-}" ]; then
 	rm -f "$DEVICE_PACKAGE_DIR/SHA256SUMS.sig"
 	(cd "$DEVICE_PACKAGE_DIR" && find . -maxdepth 1 -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | xargs sha256sum >SHA256SUMS)
 	export DEVICE_PACKAGE_DIR
+	rm -rf "$OPT/device/package"
+	cp -a "$DEVICE_PACKAGE_DIR" "$OPT/device/package"
 	rm -rf "$MOUNT_POINT/lib/modules"
 	cp -a "$ROUX_IMAGE_KERNEL_DIR/lib/modules" "$MOUNT_POINT/lib/modules"
 	printf '\t- Using the Roux-built kernel %s and its modules\n' "$(ls "$MOUNT_POINT/lib/modules")"
@@ -112,6 +114,20 @@ if [ -n "${ROUX_IMAGE_KERNEL_DIR:-}" ]; then
 fi
 PREPARE_KERNEL_MODULES
 UPDATE_DEVICE_HEAD
+MEDIA_FIT_LIST=$ROUX_ROOT/config/release/media-fit.list
+SCREEN_W=$(cat "$OPT/device/config/screen/width" 2>/dev/null) || SCREEN_W=
+SCREEN_H=$(cat "$OPT/device/config/screen/height" 2>/dev/null) || SCREEN_H=
+if [ -f "$MEDIA_FIT_LIST" ] && [ -n "$SCREEN_W" ] && [ -n "$SCREEN_H" ]; then
+	[ -x "$ROUX_HOST/bin/pngfit" ] || { echo "pngfit is missing, so run ./roux build host-pngfit" >&2; exit 1; }
+	sed -e 's/#.*//' "$MEDIA_FIT_LIST" | while read -r FIT_PATTERN FIT_ZOOM; do
+		[ -n "$FIT_PATTERN" ] || continue
+		for FIT_FILE in "$OPT/share/media/"$FIT_PATTERN; do
+			[ -f "$FIT_FILE" ] || continue
+			"$ROUX_HOST/bin/pngfit" "$SCREEN_W" "$SCREEN_H" "${FIT_ZOOM:-1}" "$FIT_FILE" >/dev/null || exit 1
+		done
+	done || { echo "Could not fit the media to ${SCREEN_W}x$SCREEN_H" >&2; exit 1; }
+	printf '\t- Fitted backgrounds to the %sx%s screen\n' "$SCREEN_W" "$SCREEN_H"
+fi
 python3 "$IMAGE_TOOL" resize "$DEVICE_IMAGE" "$((SIZE * 1048576))" >/dev/null
 sh "$SCRIPT_ROOT/stamp.sh" "$DEVICE_IMAGE" "$MOUNT_POINT" "$DEVICE_PACKAGE"
 
