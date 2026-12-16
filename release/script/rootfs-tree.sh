@@ -66,21 +66,27 @@ INSTALL_DEVICE_TREE() {
 	DEVICE_ROOT=$MOUNT_POINT/opt/muos/device
 	DEVICE_SOURCE=$DEVICE_ROOT/$DEVICE_PACKAGE
 	DEVICE_COMMON=$DEVICE_ROOT/common
+	DEVICE_PLATFORMS=$DEVICE_ROOT/platform
+	DEVICE_PLATFORM=$(PLATFORM_OF "$DEVICE_PACKAGE")
 	[ -d "$DEVICE_SOURCE" ] || { printf "Error: device package is absent from rootfs: %s\n" "$DEVICE_PACKAGE" >&2; return 1; }
 
 	for DEVICE_DIRECTORY in "$DEVICE_ROOT"/*/; do
 		[ -d "$DEVICE_DIRECTORY" ] || continue
 		[ "${DEVICE_DIRECTORY%/}" = "$DEVICE_SOURCE" ] && continue
 		[ "${DEVICE_DIRECTORY%/}" = "$DEVICE_COMMON" ] && continue
+		[ "${DEVICE_DIRECTORY%/}" = "$DEVICE_PLATFORMS" ] && continue
 		rm -rf "$DEVICE_DIRECTORY"
 	done
-	# The common layer is source-only. Flatten it first, then apply the selected
-	# device so device-specific files take precedence in the production tree.
+	# The common and platform layers are source-only. Flatten common, then the
+	# device's platform, then the device itself so the most specific file wins.
 	if [ -d "$DEVICE_COMMON" ]; then
 		cp -a "$DEVICE_COMMON/." "$DEVICE_ROOT/"
 	fi
+	if [ -n "$DEVICE_PLATFORM" ] && [ -d "$DEVICE_PLATFORMS/$DEVICE_PLATFORM" ]; then
+		cp -a "$DEVICE_PLATFORMS/$DEVICE_PLATFORM/." "$DEVICE_ROOT/"
+	fi
 	cp -a "$DEVICE_SOURCE/." "$DEVICE_ROOT/"
-	rm -rf "$DEVICE_SOURCE" "$DEVICE_COMMON"
+	rm -rf "$DEVICE_SOURCE" "$DEVICE_COMMON" "$DEVICE_PLATFORMS"
 	PRUNE_EMULATORS "$MOUNT_POINT/opt/muos/share" "$DEVICE_ROOT/config/board/name"
 }
 

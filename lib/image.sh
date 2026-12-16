@@ -110,16 +110,15 @@ ROUX_IMAGE() {
 		ROUX_LOG "Building the $ROUX_IM_LOWER board packages ($ROUX_IO_COOKBOOK cookbook)"
 		"$ROUX_ROOT/roux" -a "$ROUX_ARCH" -b "$ROUX_IM_LOWER" board-rootfs "$ROUX_IO_COOKBOOK" || ROUX_DIE "The $ROUX_IM_LOWER board packages did not build"
 	done
-	if [ "$ROUX_IO_KERNEL" = roux ]; then
-		for ROUX_IM_D in $ROUX_IM_DEVICES; do
-			ROUX_IM_LOWER=$(printf '%s' "$ROUX_IM_D" | tr '[:upper:]' '[:lower:]')
-			if [ -n "$(ROUX_BOOT_FIELD "$ROUX_IM_LOWER" kernel 2>/dev/null)" ]; then
-				"$ROUX_ROOT/roux" -b "$ROUX_IM_LOWER" boot build "$ROUX_IM_LOWER" || ROUX_DIE "The $ROUX_IM_LOWER boot files did not build"
-			else
-				ROUX_LOG "$ROUX_IM_D keeps its vendor kernel; Roux builds kernels from source only for devices whose boot.json names one"
-			fi
-		done
-	fi
+	for ROUX_IM_D in $ROUX_IM_DEVICES; do
+		ROUX_IM_LOWER=$(printf '%s' "$ROUX_IM_D" | tr '[:upper:]' '[:lower:]')
+		if ROUX_IMAGE_ROUX_KERNEL "$ROUX_IM_LOWER"; then
+			[ "$ROUX_IO_KERNEL" = roux ] || ROUX_LOG "$ROUX_IM_D has no stock kernel, so its image uses the Roux kernel"
+			"$ROUX_ROOT/roux" -b "$ROUX_IM_LOWER" boot build "$ROUX_IM_LOWER" || ROUX_DIE "The $ROUX_IM_LOWER boot files did not build"
+		elif [ "$ROUX_IO_KERNEL" = roux ]; then
+			ROUX_LOG "$ROUX_IM_D keeps its vendor kernel; Roux builds kernels from source only for devices whose boot.json names one"
+		fi
+	done
 	# Each image is single threaded, so several devices are built side by side, each with its own log.
 	mkdir -p "$ROUX_WORKSPACE/log/image"
 	ROUX_IM_STATUS=$(mktemp -d "$ROUX_WORKSPACE/.images.XXXXXX")
@@ -142,6 +141,13 @@ ROUX_IMAGE() {
 	ROUX_OK "Images are in $ROUX_WORKSPACE/device"
 }
 
+ROUX_IMAGE_ROUX_KERNEL() {
+	[ -n "$(ROUX_BOOT_FIELD "$1" kernel 2>/dev/null)" ] || return 1
+	[ "$ROUX_IO_KERNEL" = roux ] && return 0
+	ROUX_IRK_FILE=$(ROUX_BOOT_FIELD "$1" kernel_file 2>/dev/null)
+	[ ! -f "$ROUX_REPO_ROOT/internal/device/$1/package/${ROUX_IRK_FILE:-Image}" ]
+}
+
 # Platforms listed in config/release/lib32.list get the 32-bit pack, unless the cookbook says lib32 = no.
 ROUX_IMAGE_WANTS_LIB32() {
 	ROUX_LIB32_OPTIONS "$1" >/dev/null || return 1
@@ -156,7 +162,7 @@ ROUX_IMAGE_DEVICE() {
 	ROUX_IMAGE_LOADER=$(sed -n 's/^ROUX_DYNAMIC_LOADER=//p' "$ROUX_ROOT/config/arch/${ROUX_ID_ARCH:-$ROUX_ARCH}.image")
 	ROUX_IMAGE_KERNEL_DIR=
 	ROUX_IMAGE_KERNEL_FILE=
-	if [ "$ROUX_IO_KERNEL" = roux ] && [ -n "$(ROUX_BOOT_FIELD "$ROUX_ID_LOWER" kernel 2>/dev/null)" ]; then
+	if ROUX_IMAGE_ROUX_KERNEL "$ROUX_ID_LOWER"; then
 		ROUX_IMAGE_KERNEL_DIR=$ROUX_WORKSPACE/boot/$ROUX_ID_LOWER
 		ROUX_IMAGE_KERNEL_FILE=$(ROUX_BOOT_FIELD "$ROUX_ID_LOWER" kernel_file)
 	fi
