@@ -1,7 +1,7 @@
-version = 679d6fec04963f6e70a7ec217e3d0ebb1fe472fc
+version = 14629e951febf3ff15d3ecb47cc8b4d010e8f535
 url = https://codeload.github.com/libretro/libretro-o2em/tar.gz/{version}
-file = libretro-o2em-679d6fec0496.tar.gz
-sha256 = d69453c179d1a4b63d3f937060bb255c3f02db904e7b2d22ae79042bce3997f1
+file = libretro-o2em-14629e951feb.tar.gz
+sha256 = 8c2616ec3c6dd8778f6b7f1b17365db1568c5a5836c2c9ada288e2a1a0c2c09f
 style = libretro
 depends = toolchain
 sysroot = no

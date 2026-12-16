@@ -1,7 +1,7 @@
-version = 8926b0c6c347f8c5c755911ddb0ac695420ffbf8
+version = 80f30ebb54f5799b5eab577cef4fffb94c9f5ece
 url = https://codeload.github.com/libretro/yabause/tar.gz/{version}
-file = yabause-8926b0c6c347.tar.gz
-sha256 = a76c92903d9aa0c53548127202760bf28568f16f169c5f26b09a507d1c08ddab
+file = yabause-80f30ebb54f5.tar.gz
+sha256 = 5a48181e42a4c17b214cc48a92f3db5ec7723ce0a192b77c700b55cedbcc5edb
 style = libretro
 depends = toolchain
 sysroot = no

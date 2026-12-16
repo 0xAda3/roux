@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/snes9x",
-  "commit": "f79edacc82d318420d463403b02bd7f4c2582566",
+  "commit": "af870e0e46e02c64818d02db221040cc06d4aafc",
   "outputs": [
     "snes9x_libretro.so"
   ],

@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/cannonball",
-  "commit": "0d83575d920ea4c0a280847a19d7802f673e6a68",
+  "commit": "bd35caef6e4d12013f0e694301537e3f17765815",
   "outputs": [
     "cannonball_libretro.so"
   ],

@@ -1,7 +1,7 @@
-version = 10f50efbbfed745757ce20d34ced7c80f06c68dd
+version = 848ad362e946dee15ff6f9fa66a61366913eda8e
 url = https://codeload.github.com/libretro/yabause/tar.gz/{version}
-file = yabause-10f50efbbfed.tar.gz
-sha256 = 5097d93ee1bd6236c927fa2c51aeab6a829d694e29180cc2c07df0b452b2e67c
+file = yabause-848ad362e946.tar.gz
+sha256 = 7e015adbb6ce4650f69a91005db9d21b6c362876b5868595817bf65fde5e801c
 upstream = https://github.com/libretro/yabause branch:yabasanshiro
 style = libretro
 depends = toolchain libglvnd

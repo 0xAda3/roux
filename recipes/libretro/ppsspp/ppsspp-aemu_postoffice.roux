@@ -1,5 +1,5 @@
-version = 5605688fa5b5c8d44934b726a01e0a4cb938bb50
+version = f9ac614f2962b7096beaf6d86bd00c727ce895a0
 url = https://codeload.github.com/Kethen/aemu_postoffice/tar.gz/{version}
-file = aemu_postoffice-5605688fa5b5.tar.gz
-sha256 = d2e1dbad2b6909df183b2163092509b0f22a94d6e995e8cfa56c07d587a61bdf
+file = aemu_postoffice-f9ac614f2962.tar.gz
+sha256 = 316e4ed0cf631d91036f5ac1b3a766aac9fc684be68033bec1d52546d01b3b21
 kind = source

@@ -1,0 +1,11 @@
+version = 1
+kind = host
+style = custom
+host_depends = host-libpng
+
+[build]
+mkdir -p "$OBJ"
+cc -O2 -Wall -Wextra "$FILES/pngfit.c" -o "$OBJ/pngfit" -I"$ROUX_HOST/include" -L"$ROUX_HOST/lib" -Wl,-rpath,"$ROUX_HOST/lib" -lpng16 -lz -lm
+
+[install]
+install -D -m 0755 "$OBJ/pngfit" "$ROUX_HOST/bin/pngfit"

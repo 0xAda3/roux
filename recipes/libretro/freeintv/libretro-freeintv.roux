@@ -1,7 +1,7 @@
-version = 23fdc03330c31dc7c866ef216a74baf25e4095e5
+version = 73d7dc863e0cadc798c0cdf110901dd0a0ed8c36
 url = https://codeload.github.com/libretro/FreeIntv/tar.gz/{version}
-file = FreeIntv-23fdc03330c3.tar.gz
-sha256 = 190b5463baf3c19099e293f145a8daba50ddd3b17b59d26eeb27a671ef25a3e1
+file = FreeIntv-73d7dc863e0c.tar.gz
+sha256 = 3edccf9dd0892f76fa2caee4877d3dbea102b0f7f6e4a2c502c927b10d4ad796
 style = libretro
 depends = toolchain
 sysroot = no

@@ -1,5 +1,5 @@
-version = a5a546a9960430aab31eb713f65bfe4a46b37c05
+version = 81caad80aba82b024591a572725d5bb0dff21807
 url = https://codeload.github.com/JoeStrout/miniscript2/tar.gz/{version}
-file = miniscript2-a5a546a99604.tar.gz
-sha256 = 9c0daad41859cd3ab086ffaf1feafd85210248b1fce6e3c24dacd7b488fff01d
+file = miniscript2-81caad80aba8.tar.gz
+sha256 = 2c84b8cba52141cfaf498cfb05e4ac38b85c7dc6bbd7f94f269adac22cf5985c
 kind = source

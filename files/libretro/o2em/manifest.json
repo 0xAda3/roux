@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/libretro-o2em",
-  "commit": "679d6fec04963f6e70a7ec217e3d0ebb1fe472fc",
+  "commit": "14629e951febf3ff15d3ecb47cc8b4d010e8f535",
   "outputs": [
     "o2em_libretro.so"
   ],

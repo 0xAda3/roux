@@ -1,7 +1,7 @@
-version = 739260736b4d6ab22921ffd2391762476199c434
+version = e18c57469424764a191275868fa292da5899cb42
 url = https://codeload.github.com/libretro/pcsx_rearmed/tar.gz/{version}
-file = pcsx_rearmed-739260736b4d.tar.gz
-sha256 = 6eaf45f227d4f43a93992e557682042ff1292ac2ca888297a55dfa5ca0c18875
+file = pcsx_rearmed-e18c57469424.tar.gz
+sha256 = cab06e724c17d0b5122dcfa735d548f92fc5debc17a3a726ab792b8572024aff
 style = libretro
 depends = toolchain
 sysroot = no

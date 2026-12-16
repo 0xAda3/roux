@@ -1,7 +1,7 @@
-version = b3636f3acf2f7ba3d0165e39a18a6ed2b913f903
+version = 1564f72f21781af142785efc0dd47118565823eb
 url = https://codeload.github.com/drhelius/Gearboy/tar.gz/{version}
-file = Gearboy-b3636f3acf2f.tar.gz
-sha256 = df11467d1b0b251c2e949a3522427dd1273bcc6ee9dc4989e4067444146b5716
+file = Gearboy-1564f72f2178.tar.gz
+sha256 = 81adddbee79faba41876b8adf2e2f7ba9bdcd1e2aecd628432db8407996d341d
 style = libretro
 depends = toolchain
 sysroot = no

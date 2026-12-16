@@ -1,7 +1,7 @@
-version = 91d599b951e7bfe7e040347f58667cba20074adc
+version = 864cffd1a73acfecc79c9e9daec9f45d71b44efd
 url = https://codeload.github.com/libretro/gw-libretro/tar.gz/{version}
-file = gw-libretro-91d599b951e7.tar.gz
-sha256 = 88f47e3fe2ce7a5cdf42a087386a6cff5379dd2fe7901761c80a9f8d0d2185ad
+file = gw-libretro-864cffd1a73a.tar.gz
+sha256 = b86982c045d75c613d495898a2b23410531aeedb7d498cb88d69590ee7aae8d0
 style = libretro
 depends = toolchain
 sysroot = no

@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/bsnes-jg",
-  "commit": "9cbe675d28bb120c68ead42ab67fa838619ff111",
+  "commit": "acb5afff9c7706e1bdd657c4fbe0106339c514b7",
   "outputs": [
     "bsnes-jg_libretro.so"
   ],

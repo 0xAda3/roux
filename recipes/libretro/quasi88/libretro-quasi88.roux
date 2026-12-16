@@ -1,7 +1,7 @@
-version = 94ff9bbd03090699749e2098bb0d1c281ac4ea06
+version = f1a4c794db12206c8b399e95b3a4285ca3a05443
 url = https://codeload.github.com/libretro/quasi88-libretro/tar.gz/{version}
-file = quasi88-libretro-94ff9bbd0309.tar.gz
-sha256 = b959bb6fc3df193a054727df855a12e26d3b93e5075c75dd79b801b638e134a6
+file = quasi88-libretro-f1a4c794db12.tar.gz
+sha256 = 8ff232d82dd12d44d4e39cd6e334c721f252bdd0011bce65484037aa8ceecde0
 style = libretro
 depends = toolchain
 sysroot = no

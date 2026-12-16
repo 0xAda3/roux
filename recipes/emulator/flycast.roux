@@ -1,7 +1,7 @@
-version = d023ffa83302756f4dcf0c2a7a56caf1c73ce025
+version = 3ca60892cc2d852cec41a49f9398ec0cf22ed15b
 url = https://codeload.github.com/flyinghead/flycast/tar.gz/{version}
-file = flycast-d023ffa83302.tar.gz
-sha256 = 745194d9fabaf3e8b5d7cdf2925be674715f6460e61eae2a727973d494673e02
+file = flycast-3ca60892cc2d.tar.gz
+sha256 = a6a02559d93699628da43f39c06564a7f488065a7645e2fd3d0b2f4791f905b6
 style = custom
 host_depends = host-ninja
 depends = toolchain sdl2 alsa-lib libao curl libzip miniupnpc zlib libglvnd gbm-headers libpng

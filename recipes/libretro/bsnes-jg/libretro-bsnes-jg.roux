@@ -1,7 +1,7 @@
-version = 9cbe675d28bb120c68ead42ab67fa838619ff111
+version = acb5afff9c7706e1bdd657c4fbe0106339c514b7
 url = https://codeload.github.com/libretro/bsnes-jg/tar.gz/{version}
-file = bsnes-jg-9cbe675d28bb.tar.gz
-sha256 = d556f9c6394005a79f533d64ea109678b7436b8ef8b73ed19ebd8388a0bfbeeb
+file = bsnes-jg-acb5afff9c77.tar.gz
+sha256 = bafa5aeab00d29a2f7ece94034f7c85ad488f929a24d17fd355a63d0973b3c24
 style = libretro
 depends = toolchain
 sysroot = no

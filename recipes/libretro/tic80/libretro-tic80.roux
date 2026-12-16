@@ -1,7 +1,7 @@
-version = 7ef43af8ff4f26a71ac963cb60b1026e673d12af
+version = 3f80fb39cdb07e1d4d71ec631edae0b6dc94dd21
 url = https://codeload.github.com/nesbox/TIC-80/tar.gz/{version}
-file = TIC-80-7ef43af8ff4f.tar.gz
-sha256 = 84eaf66179a3fe492c9502d707b305aae18b9cfdba9c67e46edf41c655698a40
+file = TIC-80-3f80fb39cdb0.tar.gz
+sha256 = bc80d9a2237dcd381afe6d9f53efab0fca6416de6eacfa3e22b9b09b48a72d0e
 style = libretro
 host_depends = host-ninja
 depends = toolchain

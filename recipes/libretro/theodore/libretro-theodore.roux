@@ -1,7 +1,7 @@
-version = 4d469ce0f71ee046ceb78cdbf8e9f18364aaa918
+version = d2930a07e87c8c0cf64ce1673f8bd4309600fa6f
 url = https://codeload.github.com/Zlika/theodore/tar.gz/{version}
-file = theodore-4d469ce0f71e.tar.gz
-sha256 = f160c594b0b0c733307f2f334168cbf886e04e733943229c4b5b44b967beae27
+file = theodore-d2930a07e87c.tar.gz
+sha256 = 3e46a984fa15cea94315e0efbb3a4402355befa250530732b932990f3c0dafa5
 style = libretro
 depends = toolchain
 sysroot = no

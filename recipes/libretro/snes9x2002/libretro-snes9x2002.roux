@@ -1,7 +1,7 @@
-version = 6ffbf9ef4f0063e1f1b78a40d10c50fc52f2524c
+version = 42779d0fae5da7cb66a5fef21f504a079078d91a
 url = https://codeload.github.com/libretro/snes9x2002/tar.gz/{version}
-file = snes9x2002-6ffbf9ef4f00.tar.gz
-sha256 = 01c733054f8d02b26c53ab3f89ae0698e1f4edb55999dfa63c9a522fccb6382d
+file = snes9x2002-42779d0fae5d.tar.gz
+sha256 = b108e7d1e1bf2424cf703b03c67c5f96a27e0e6bb9d8128329103b4a963796e4
 style = libretro
 depends = toolchain
 sysroot = no

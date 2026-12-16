@@ -1,7 +1,7 @@
-version = fa7094910d040baa5fd8b11dbf6a1a618330ecd9
+version = 23d3c04f6b0ad608a70a6a958aa2164952a35444
 url = https://codeload.github.com/libretro/81-libretro/tar.gz/{version}
-file = 81-libretro-fa7094910d04.tar.gz
-sha256 = fe8645529ce2140d29d2cad65dc2144bb3a41d858fd23345f85e412081d26aad
+file = 81-libretro-23d3c04f6b0a.tar.gz
+sha256 = 3deda1bb619d98c56d3e96d92408467136694981a0798028287316c66d213205
 style = libretro
 depends = toolchain
 sysroot = no

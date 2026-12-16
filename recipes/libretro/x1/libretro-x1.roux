@@ -1,7 +1,7 @@
-version = 3106aa54ffb244cca4019a6e95dacaa698781bc3
+version = b04001664e6f2620e04bc5408b3decda4a185f54
 url = https://codeload.github.com/libretro/xmil-libretro/tar.gz/{version}
-file = xmil-libretro-3106aa54ffb2.tar.gz
-sha256 = 3b0d4a94d3ba8293dbbe6e1dd7bd1cdd8ad3d70b52dc248299380d86b3e70812
+file = xmil-libretro-b04001664e6f.tar.gz
+sha256 = 1c85534afc4406ef8afa41738ba6d323479ea01165ab9e5f3da4bb8ae8df1768
 style = libretro
 depends = toolchain
 sysroot = no

@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/yabause",
-  "commit": "10f50efbbfed745757ce20d34ced7c80f06c68dd",
+  "commit": "848ad362e946dee15ff6f9fa66a61366913eda8e",
   "outputs": [
     "yabasanshiro_libretro.so"
   ],

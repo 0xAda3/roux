@@ -1,7 +1,7 @@
-version = 5819380c2ffb0900219d700a382ee68c464ebb99
+version = 6d362f608b1ea758062c8a0720f921946229ecf6
 url = https://codeload.github.com/libretro/gpsp/tar.gz/{version}
-file = gpsp-5819380c2ffb.tar.gz
-sha256 = 1dfc919966cd58ce1d8f2580041d9bffe2e313d9442260c713ed0286a048a733
+file = gpsp-6d362f608b1e.tar.gz
+sha256 = d2490f62f170bc2e5bf6861fd2a93ae8a335a6adc34766a626736caabfc6bf74
 style = libretro
 depends = toolchain
 sysroot = no

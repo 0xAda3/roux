@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/vice-libretro",
-  "commit": "9dba3735d988a857a596cabcc0281ad20bcc90e4",
+  "commit": "cd72607de795d70fee50b77b8ada053c7847ef55",
   "outputs": [
     "vice_xscpu64_libretro.so"
   ],

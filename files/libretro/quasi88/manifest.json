@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/quasi88-libretro",
-  "commit": "94ff9bbd03090699749e2098bb0d1c281ac4ea06",
+  "commit": "f1a4c794db12206c8b399e95b3a4285ca3a05443",
   "outputs": [
     "quasi88_libretro.so"
   ],
