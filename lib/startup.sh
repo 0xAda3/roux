@@ -28,6 +28,7 @@ ROUX_STARTUP_RUN() {
 	rm -f "$ROUX_SR_DIR/host.failed"
 	{ ROUX_HOST_CHECK check >"$ROUX_SR_DIR/host.txt" 2>&1 || : >"$ROUX_SR_DIR/host.failed"; } &
 	ROUX_SR_HOST=$!
+	[ -z "${ROUX_UPDATED:-}" ] || printf '%s\n\n' "$ROUX_UPDATED"
 	printf '>>> Checking source hosts\n'
 	ROUX_SOURCES_TOOL hosts "$ROUX_OUT_ROOT" "$ROUX_SR_DIR/hosts.txt" || :
 	printf '\n>>> Checking this machine\n'
@@ -50,37 +51,9 @@ ROUX_STARTUP_CHECK() {
 	ROUX_SC_DIR=$ROUX_SESSION/startup
 	mkdir -p "$ROUX_SC_DIR"
 	UI_ACTION_COMMAND="./roux setup --check; ./roux check-sources"
+	UI_FOLLOW_HOLD=1
+	export UI_FOLLOW_HOLD
 	UI_RUN_ACTION "Startup check" ROUX_STARTUP_RUN "$ROUX_SC_DIR" || :
-	unset UI_ACTION_COMMAND
-
-	if [ -n "${ROUX_UPDATED:-}" ]; then
-		ROUX_SC_TEXT="$ROUX_UPDATED"
-		unset ROUX_UPDATED
-	else
-		ROUX_SC_TEXT="Roux: no new changes since it last started."
-	fi
-	if [ -f "$ROUX_SC_DIR/host.failed" ]; then
-		ROUX_SC_HOST=$(grep -v '^✓' "$ROUX_SC_DIR/host.txt" | grep -v '^Roux builds the rest' | grep -v '^Host: ')
-		ROUX_SC_TEXT="$ROUX_SC_TEXT
-
-Host: this machine is missing what Roux needs to build:
-$ROUX_SC_HOST"
-	else
-		ROUX_SC_TEXT="$ROUX_SC_TEXT
-
-Host: $(sed -n 's/^Host: //p' "$ROUX_SC_DIR/host.txt") has everything Roux needs."
-	fi
-	[ ! -s "$ROUX_SC_DIR/hosts.txt" ] || ROUX_SC_TEXT="$ROUX_SC_TEXT
-
-$(cat "$ROUX_SC_DIR/hosts.txt")"
-	[ ! -s "$ROUX_SC_DIR/sources.txt" ] || ROUX_SC_TEXT="$ROUX_SC_TEXT
-
-$(cat "$ROUX_SC_DIR/sources.txt")"
-	[ ! -s "$ROUX_SC_DIR/updates.txt" ] || ROUX_SC_TEXT="$ROUX_SC_TEXT
-
-Package updates: $(sed -n 2p "$ROUX_SC_DIR/updates.txt") ($(sed -n '3s/^Checked/checked/p' "$ROUX_SC_DIR/updates.txt"))"
-	ROUX_SC_TEXT="$ROUX_SC_TEXT
-
-Full log: ${UI_ACTION_LOG:-$UI_LOG_ROOT/latest.log}"
-	UI_MESSAGE "Startup check" "$ROUX_SC_TEXT"
+	unset UI_ACTION_COMMAND UI_FOLLOW_HOLD
+	unset ROUX_UPDATED
 }

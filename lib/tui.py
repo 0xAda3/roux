@@ -1531,6 +1531,7 @@ def run_follow(screen, title, path, pid, package=False):
             pass
     else:
         signal.signal(signal.SIGINT, lambda *_: cancelling.__setitem__(0, True))
+    hold = not package and os.environ.get("UI_FOLLOW_HOLD") == "1"
     selected = None
     spin = 0
     last_view = None
@@ -1578,6 +1579,9 @@ def run_follow(screen, title, path, pid, package=False):
             if len(names) > limit:
                 out.append(f" {C['dim']}+{len(names) - limit} more active{RESET}")
         height = rows - len(out) - 2
+        confirm = hold and not running
+        if confirm:
+            height -= 2
         if changed or last_view != (columns, height, back):
             view = collections.deque()
             for record in reversed(tail.lines):
@@ -1589,16 +1593,26 @@ def run_follow(screen, title, path, pid, package=False):
             visible = list(view)[max(0, end - height):end]
             last_view = (columns, height, back)
         out += [" " + row for row in visible]
+        ok_row = None
+        if confirm:
+            out.append("")
+            ok_row = len(out)
+            out.append(buttons(["OK"], 0))
         out += [""] * (rows - len(out) - 1)
         where = "following" if back == 0 else f"{back} rows back, End follows"
         controls = "Esc overview" if package else ("Tab package   Enter log" if tail.logs else "Ctrl+C cancel")
+        if hold and not running:
+            controls = "Enter continue"
         out.append(footer(f"{controls}   ↑↓ scroll   ? keys   {where}   Log: {path}", columns))
         screen.draw(out)
         if not running:
             if changed:
                 continue
-            return
+            if not hold:
+                return
         key = screen.key(0.1)
+        if confirm and (key in ("enter", "esc", "q", "space") or button_click(screen, key, ok_row, ["OK"]) == 0):
+            return
         if package and key in ("esc", "q", "left"):
             return
         if tail.logs and key in ("tab", "backtab"):
