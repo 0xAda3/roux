@@ -502,6 +502,9 @@ Read `cookbooks/low-fat-mustard.list` for a complete example:
 - Skips the update when your checkout has local commits or clashing changes,
   or another Roux is running.
 - Set `ROUX_SELF_UPDATE=no` in `config/local.conf` to turn this off.
+- Brings the repositories in `config/repos.list` up to date on the same
+  schedule, but leaves any with uncommitted changes or local commits alone.
+- Set `ROUX_REPO_UPDATE=no` to leave them alone.
 - Opening the menu runs a startup check, logged in `workspace/log/roux`, that
   lists missing host programs, offline source hosts, sources to download and
   package updates.
