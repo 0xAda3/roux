@@ -1,6 +1,6 @@
 #!/bin/sh
 
-ROUX_FLASH_USAGE="Usage: ./roux flash [--cookbook NAME] [--no-verify] [--yes] DEVICE|IMAGE TARGET, with TARGET a card such as /dev/sdd"
+ROUX_FLASH_USAGE="Usage: ./roux flash [-c|--cookbook NAME] [-n|--no-verify] [-y|--yes] DEVICE|IMAGE TARGET, with TARGET a card such as /dev/sdd"
 
 ROUX_FLASH() {
 	ROUX_FL_VERIFY=verify

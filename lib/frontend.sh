@@ -8,7 +8,7 @@ ROUX_FRONTEND() {
 		push) ROUX_FRONTEND_PUSH "$@" ;;
 		database) ROUX_FRONTEND_TOOL database "$@" ;;
 		format) ROUX_FRONTEND_TOOL format "$@" ;;
-		*) ROUX_DIE "Usage: ./roux frontend [build] | push [HOST] [--reboot] | database | format [--check] [FILE]..." ;;
+		*) ROUX_DIE "Usage: ./roux frontend [build] | push [HOST] [-r|--reboot] | database | format [--check] [FILE]..." ;;
 	esac
 }
 
@@ -84,7 +84,7 @@ ROUX_FRONTEND_PUSH() {
 	for ROUX_FP_ARG in "$@"; do
 		case "$ROUX_FP_ARG" in
 			--reboot) ROUX_FP_REBOOT=1 ;;
-			-*) ROUX_DIE "Usage: ./roux frontend push [HOST | adb | adb:SERIAL] [--reboot], not $ROUX_FP_ARG" ;;
+			-*) ROUX_DIE "Usage: ./roux frontend push [HOST | adb | adb:SERIAL] [-r|--reboot], not $ROUX_FP_ARG" ;;
 			*) ROUX_FP_HOST=$ROUX_FP_ARG ;;
 		esac
 	done

@@ -25,10 +25,11 @@ export ROUX_ROOT
 . "$ROUX_ROOT/lib/self.sh"
 . "$ROUX_ROOT/lib/startup.sh"
 
-USAGE() {
+USAGE_TEXT() {
 	cat <<USAGE_TEXT
-Usage: roux [-a ARCH] [-p PLATFORM] [-b BOARD] COMMAND [ARGUMENT]...
+Usage: roux [-a|--arch ARCH] [-p|--platform PLATFORM] [-b|--board BOARD] COMMAND [ARGUMENT]...
        roux                (in a terminal, opens a menu)
+       roux -h|--help      Show the first steps; roux COMMAND -h shows one command
   setup [--check]       Check the host and fetch the MustardOS repositories beside Roux (run this first);
                         --check only checks the host, offline, and changes nothing
 
@@ -40,28 +41,28 @@ Usage: roux [-a ARCH] [-p PLATFORM] [-b BOARD] COMMAND [ARGUMENT]...
 Release images:
   devices               List the devices: platform, chip, base kit, boot sources and last image
   device DEVICE         Everything Roux knows about one device
-  image [--kernel stock|roux] [--cookbook NAME] DEVICE...|all
+  image [-k|--kernel stock|roux] [-c|--cookbook NAME] DEVICE...|all
                         Build complete device images into workspace/device: the Roux userland, internal, the
                         frontend, emulators and libretro cores, sized by config/settings.conf. --kernel roux puts
                         Roux's own kernel and modules in where boot/ builds one (ROUX_IMAGE_KERNEL sets the default).
                         --cookbook builds only that cookbook's emulators and cores (ROUX_IMAGE_COOKBOOK)
-  verify [--cookbook NAME] DEVICE...|all
+  verify [-c|--cookbook NAME] DEVICE...|all
                         Check the checksums in device images
-  shrink [--cookbook NAME] DEVICE...|all
+  shrink [-c|--cookbook NAME] DEVICE...|all
                         Shrink device images into workspace/compress for release
-  flash [--cookbook NAME] [--no-verify] [--yes] DEVICE|IMAGE TARGET
+  flash [-c|--cookbook NAME] [-n|--no-verify] [-y|--yes] DEVICE|IMAGE TARGET
                         Write a device's image (or an .img or .img.xz file) to a card such as /dev/sdd, with
                         progress, then read it back to check it. Only removable, USB or SD disks are accepted, and
                         it asks for the target's name before writing unless --yes is given
-  release [--kernel stock|roux] [--cookbook NAME] DEVICE...|all
+  release [-k|--kernel stock|roux] [-c|--cookbook NAME] DEVICE...|all
                         Build, verify and shrink in one go, stopping at the first failure
   cookbook list         List cookbooks: chosen emulators, applications and libretro cores for an image
   cookbook show NAME    What a cookbook includes (mustardos is everything)
-  cookbook make NAME [--except] PACKAGE...
+  cookbook make NAME [-e|--except] PACKAGE...
                         Save a cookbook of the named packages (globs such as libretro-gambatte or 'libretro-*'),
                         or with --except everything but them; what they need is added. The system itself is
                         always included. Build with ./roux image --cookbook NAME DEVICE
-  cookbook platform NAME [PLATFORM [[-]PACKAGE...|--only PACKAGE...|--reset]]
+  cookbook platform NAME [PLATFORM [[-]PACKAGE...|-o|--only PACKAGE...|--reset]]
                         Show or change what one platform gets: PACKAGE adds and -PACKAGE leaves out,
                         --only names everything it gets, --reset goes back to the cookbook's own packages
   cookbook remove NAME  Delete a cookbook
@@ -70,7 +71,7 @@ Release images:
                         since DATE (or since the last update), into workspace/update; users install it from the
                         Archive Manager. --script adds a script the device runs once after installing
   frontend [build]      Build the frontend from the repository beside Roux (-p picks the platform)
-  frontend push [HOST] [--reboot]
+  frontend push [HOST] [-r|--reboot]
                         Build the frontend and lay it over /opt/muos/frontend on a device over SSH (HOST such as
                         root@192.168.0.10, or ROUX_PUSH_HOST), then restart the frontend, or reboot with --reboot
   frontend database     Write the frontend's compile_commands.json with Roux's toolchain
@@ -92,7 +93,7 @@ Building:
   fetch PACKAGE...      Download and check the sources of packages
   fetch-all             Download and check every source the recipes name
   mirror                List the source files to publish on the mirror
-  check-sources [--upstream [PACKAGE]...]
+  check-sources [-u|--upstream [PACKAGE]...]
                         Check that the hosts serving sources are online, that cached sources match their
                         recipes and that missing ones still download;
                         --upstream downloads every source (or the named packages') and compares it with its recipe
@@ -109,11 +110,11 @@ Building:
   health                Check the host, toolchain, repositories, cores, base kits and boot sources in one report
   disk [--cached]       Show where the space goes, and what tidy could remove; --cached shows the last
                         measurement at once instead of measuring again
-  tidy KIND [--yes]     Remove unused sources, finished build trees, leftovers of removed recipes or joined base
+  tidy KIND [-y|--yes]  Remove unused sources, finished build trees, leftovers of removed recipes or joined base
                         images (KIND is sources, builds, orphans or base); without --yes it only lists them
   history [recent|failed|slow]
                         Package builds Roux has recorded: the latest, those failing now, or the slowest
-  updates --failed      Retry recipes whose last upstream check failed
+  updates -f|--failed   Retry recipes whose last upstream check failed
   updates [PACKAGE]...  Check upstream for newer releases or commits than the recipes pin
   bump PACKAGE          Move a recipe to the newer version the last check found: download it, record its
                         sha256 and change version and sha256 in the recipe. A core's submodule recipes,
@@ -149,28 +150,91 @@ Building:
   boot show DEVICE      What boot/DEVICE holds and when it was last built
   boot unpack DEVICE    Unpack the boot partition of DEVICE's base kit into workspace/boot/DEVICE/kit to compare
 USAGE_TEXT
+}
+
+USAGE_SHORT() {
+	cat <<USAGE_TEXT
+Usage: roux [OPTION]... COMMAND [ARGUMENT]...
+
+Run ./roux on its own in a terminal to open the menu.
+
+First steps:
+  setup                 Check the host and fetch the MustardOS repositories
+  devices               List the supported devices
+  release DEVICE        Build, verify and compress a device image
+  flash DEVICE CARD     Write a device's image to a card such as /dev/sdd
+
+Options:
+  -a, --arch ARCH       Build for another architecture, such as x86_64
+  -p, --platform NAME   Build for one platform, such as h700
+  -b, --board NAME      Build for one device, such as tui-smpro-s
+  -h, --help            Show this help
+
+./roux help all lists every command, and ./roux COMMAND -h shows one.
+USAGE_TEXT
+}
+
+ROUX_COMMAND_TEXT() {
+	[ -n "$1" ] || return 1
+	ROUX_CT_TEXT=$(USAGE_TEXT | awk -v command="$1" '
+		substr($0, 1, 24) == sprintf("%24s", "") { if (keep) print; next }
+		{ keep = index($0, "  " command " ") == 1 || $0 == "  " command; if (keep) print }')
+	[ -n "$ROUX_CT_TEXT" ] || return 1
+	printf 'Usage: roux [OPTION]... COMMAND [ARGUMENT]...\n%s\n\n./roux help all lists every command.\n' "$ROUX_CT_TEXT"
+}
+
+USAGE() {
+	ROUX_COMMAND_TEXT "${COMMAND:-}" >&2 && exit 1
+	[ -z "${COMMAND:-}" ] || printf 'Unknown command: %s\n\n' "$COMMAND" >&2
+	USAGE_SHORT >&2
 	exit 1
+}
+
+ROUX_HELP() {
+	case "${1:-}" in
+		'') USAGE_SHORT ;;
+		all) USAGE_TEXT ;;
+		*) ROUX_COMMAND_TEXT "$1" || USAGE_SHORT ;;
+	esac
+	exit 0
+}
+
+ROUX_LONG_OPTION() {
+	case "$2:$1" in
+		-c:image | -c:release | -c:verify | -c:shrink | -c:flash) echo --cookbook ;;
+		-k:image | -k:release) echo --kernel ;;
+		-n:flash) echo --no-verify ;;
+		-y:flash | -y:tidy) echo --yes ;;
+		-r:frontend) echo --reboot ;;
+		-u:check-sources) echo --upstream ;;
+		-f:updates) echo --failed ;;
+		-e:cookbook) echo --except ;;
+		-o:cookbook) echo --only ;;
+		*) printf '%s\n' "$2" ;;
+	esac
 }
 
 # Parse the command before running it, including when the checkout changes during a build.
 ROUX_MAIN() {
+	COMMAND=
 	while [ $# -gt 0 ]; do
 		case "$1" in
-			-a)
+			-h | --help | help) ROUX_HELP "${2:-}" ;;
+			-a | --arch)
 				[ $# -ge 2 ] || USAGE
 				ROUX_ARCH=$2
 				ROUX_ARCH_GIVEN=$2
 				export ROUX_ARCH ROUX_ARCH_GIVEN
 				shift 2
 				;;
-			-p)
+			-p | --platform)
 				[ $# -ge 2 ] || USAGE
 				ROUX_PLATFORM=$2
 				ROUX_PLATFORM_GIVEN=$2
 				export ROUX_PLATFORM ROUX_PLATFORM_GIVEN
 				shift 2
 				;;
-			-b)
+			-b | --board)
 				[ $# -ge 2 ] || USAGE
 				ROUX_BOARD=$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')
 				export ROUX_BOARD
@@ -180,15 +244,49 @@ ROUX_MAIN() {
 		esac
 	done
 
+	if [ $# -gt 0 ]; then
+		case "$1" in
+			build-one | xtool-one) ;;
+			*) ROUX_COMMAND_TEXT "$1" >/dev/null || { COMMAND=$1; USAGE; } ;;
+		esac
+	fi
+
+	if [ $# -gt 0 ] && ! { [ "$1" = release ] && case "${2:-}" in run | list | help) true ;; *) false ;; esac; }; then
+		ROUX_MC_COMMAND=$1
+		shift
+		ROUX_MC_LEFT=$#
+		while [ "$ROUX_MC_LEFT" -gt 0 ]; do
+			ROUX_MC_ARG=$1
+			shift
+			case "$ROUX_MC_ARG" in
+				-h | --help) ROUX_HELP "$ROUX_MC_COMMAND" ;;
+				-?) ROUX_MC_ARG=$(ROUX_LONG_OPTION "$ROUX_MC_COMMAND" "$ROUX_MC_ARG") ;;
+			esac
+			set -- "$@" "$ROUX_MC_ARG"
+			ROUX_MC_LEFT=$((ROUX_MC_LEFT - 1))
+		done
+		set -- "$ROUX_MC_COMMAND" "$@"
+	fi
+
 	if [ -z "${ROUX_PYTHON_CHECKED:-}" ]; then
 		if [ "${1:-}" = setup ]; then
 			ROUX_HOST_PRECHECK all || exit 1
 		else
 			ROUX_HOST_PRECHECK python3 || exit 1
 		fi
-		python3 -I "$ROUX_ROOT/lib/host.py" python || exit 1
+		ROUX_PC_STAMP=$ROUX_ROOT/config/local/.python-checked
+		ROUX_PC_KEY=$(stat -L -c '%n %Y %s' "$(command -v python3)" "$ROUX_ROOT/config/host.list" "$ROUX_ROOT/lib/host.py" 2>/dev/null) || ROUX_PC_KEY=
+		if [ "${1:-}" = setup ] || [ -z "$ROUX_PC_KEY" ] || [ "$(cat "$ROUX_PC_STAMP" 2>/dev/null)" != "$ROUX_PC_KEY" ]; then
+			python3 -I "$ROUX_ROOT/lib/host.py" python || exit 1
+			mkdir -p "$ROUX_ROOT/config/local"
+			[ -z "$ROUX_PC_KEY" ] || printf '%s\n' "$ROUX_PC_KEY" >"$ROUX_PC_STAMP"
+		fi
 		ROUX_PYTHON_CHECKED=1
 		export ROUX_PYTHON_CHECKED
+	fi
+	case "${1:-}" in devices | device | list | owns | why | compare | plan | disk | history | health | mirror) ;; *) false ;; esac ||
+	if [ -z "${ROUX_SESSION:-}" ]; then
+		ROUX_SWAP_NOTE=$(python3 -I "$ROUX_ROOT/lib/memory.py" noswap $$ 2>&1) || ROUX_WARN "$ROUX_SWAP_NOTE"
 	fi
 
 	if [ "${1:-}" = relocate ]; then
@@ -327,5 +425,4 @@ ROUX_MAIN() {
 	esac
 }
 
-ROUX_SWAP_NOTE=$(python3 -I "$ROUX_ROOT/lib/memory.py" noswap $$ 2>&1) || ROUX_WARN "$ROUX_SWAP_NOTE"
 ROUX_MAIN "$@"; exit $?
