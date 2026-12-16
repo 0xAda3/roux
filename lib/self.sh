@@ -25,15 +25,19 @@ ROUX_SELF_UPDATE() {
 	[ "$ROUX_SELF_UPDATE" = yes ] || return 0
 	[ "$ROUX_UPSTREAM" = 1 ] || return 0
 	[ -d "$ROUX_ROOT/.git" ] && command -v git >/dev/null 2>&1 || return 0
-	ROUX_SELF_ONLINE || return 0
 	ROUX_SELF_GIT() {
 		GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND=${GIT_SSH_COMMAND:-ssh -o BatchMode=yes} git -C "$ROUX_ROOT" "$@"
 	}
 	ROUX_SELF_GIT rev-parse --verify --quiet '@{u}' >/dev/null || return 0
-	if ! timeout 20 env GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}" \
-		git -C "$ROUX_ROOT" fetch --quiet 2>/dev/null; then
-		ROUX_LOG "Could not reach the Roux repository, so Roux carries on without checking for an update"
-		return 0
+	ROUX_SU_STAMP=$ROUX_OUT_ROOT/.self-update-fetched
+	if [ -z "$(find "$ROUX_SU_STAMP" -mmin "-${ROUX_SELF_UPDATE_MINUTES:-60}" 2>/dev/null)" ]; then
+		ROUX_SELF_ONLINE || return 0
+		if ! timeout 20 env GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}" \
+			git -C "$ROUX_ROOT" fetch --quiet 2>/dev/null; then
+			ROUX_LOG "Could not reach the Roux repository, so Roux carries on without checking for an update"
+			return 0
+		fi
+		: >"$ROUX_SU_STAMP"
 	fi
 	ROUX_SU_BEHIND=$(ROUX_SELF_GIT rev-list --count 'HEAD..@{u}')
 	[ "$ROUX_SU_BEHIND" -gt 0 ] || return 0

@@ -10,7 +10,6 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 import host
-import recipes
 
 
 def platforms():
@@ -518,6 +517,7 @@ def health(out_root, workspace, repo_root):
     if os.path.exists(updates):
         with open(updates, encoding="utf-8") as handle:
             data = json.load(handle)
+        import recipes
         versions, held = {}, set()
         for path in glob.glob(os.path.join(out_root, "*", ".recipes", "all", "*.sh")):
             fields = recipes.read_recipe(path)

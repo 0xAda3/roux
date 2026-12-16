@@ -159,7 +159,7 @@ UI_RUN_ACTION() {
 
 	case "$UI_ACTION_RESULT" in
 		0)
-			printf '%s complete in %s. Log: %s\n' "$UI_ACTION_TITLE" "$UI_ELAPSED" "$UI_ACTION_LOG" >&2
+			[ "${UI_FROM_MENU:-0}" -eq 1 ] || printf '%s complete in %s. Log: %s\n' "$UI_ACTION_TITLE" "$UI_ELAPSED" "$UI_ACTION_LOG" >&2
 			return 0
 			;;
 		130)

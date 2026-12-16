@@ -150,7 +150,7 @@ def survey(quick=False):
     if not scratch or not os.path.isdir(scratch) or not runs_programs(scratch):
         scratch = None
     with tempfile.TemporaryDirectory(prefix=".roux-host-", dir=scratch) as work:
-        for program in programs:
+        def check(program):
             path = shutil.which(COMMANDS.get(program["name"], program["name"]))
             if not path:
                 program["problem"] = "missing"
@@ -159,6 +159,13 @@ def survey(quick=False):
             elif not quick:
                 probe = PROBES.get(program["name"])
                 program["problem"] = (probe(path, work) if probe else "") or version_problem(path, program)
+        if quick:
+            for program in programs:
+                check(program)
+        else:
+            import concurrent.futures
+            with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+                list(pool.map(check, programs))
     return programs, built
 
 
@@ -227,14 +234,14 @@ def ccache_state(programs):
 
 def built_problems(built):
     host_out = os.path.join(os.environ.get("ROUX_OUT_ROOT") or os.path.join(ROOT, "output"), "host")
-    broken = []
-    for tool in built:
+    def broken(tool):
         if not os.path.exists(os.path.join(host_out, "stamp", tool["recipe"])):
-            continue
+            return None
         result = run([os.path.join(host_out, "usr", "bin", tool["name"])] + tool["args"])
-        if not result or result.returncode != 0:
-            broken.append(tool["recipe"])
-    return broken
+        return tool["recipe"] if not result or result.returncode != 0 else None
+    import concurrent.futures
+    with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+        return [recipe for recipe in pool.map(broken, built) if recipe]
 
 
 def install_advice(programs, path="/etc/os-release"):

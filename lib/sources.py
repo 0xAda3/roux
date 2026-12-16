@@ -309,11 +309,11 @@ def source_hosts():
     return hosts
 
 
-def host_online(host, port, secure):
+def host_online(host, port, secure, context=None):
     try:
         with socket.create_connection((host, port), timeout=6) as connection:
             if secure:
-                with ssl.create_default_context().wrap_socket(connection, server_hostname=host):
+                with (context or ssl.create_default_context()).wrap_socket(connection, server_hostname=host):
                     pass
         return None
     except (OSError, ssl.SSLError) as error:
@@ -329,8 +329,9 @@ def hosts(state_dir, summary_path):
             handle.write(f"{host} {info['port']} {'https' if info['secure'] else 'http'} {len(info['recipes'])}\n")
     say(f"Checking {len(found)} hosts that serve the recipe sources")
     failed, done = [], 0
-    with concurrent.futures.ThreadPoolExecutor(16) as pool:
-        checks = pool.map(lambda h: host_online(h, found[h]["port"], found[h]["secure"]), found)
+    context = ssl.create_default_context()
+    with concurrent.futures.ThreadPoolExecutor(min(64, max(1, len(found)))) as pool:
+        checks = pool.map(lambda h: host_online(h, found[h]["port"], found[h]["secure"], context), found)
         for host, problem in zip(found, checks):
             done += 1
             if problem:

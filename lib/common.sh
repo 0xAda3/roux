@@ -106,9 +106,18 @@ ROUX_LOAD_CONFIG() {
 	[ -z "$ROUX_BOARD_OUT" ] || mkdir -p "$ROUX_BOARD_OUT/log" "$ROUX_BOARD_OUT/stamp"
 
 	ROUX_RECIPE_CACHE=$ROUX_OUT/.recipes/${ROUX_PLATFORM:-all}${ROUX_BOARD:+@$ROUX_BOARD}
-	python3 "$ROUX_ROOT/lib/recipe.py" --cache "$ROUX_RECIPE_CACHE" "$ROUX_ROOT" \
-		"$ROUX_ROOT/config/roux.conf" "$ROUX_ROOT/config/local.conf" "$ROUX_ARCH_CONF" ${ROUX_PLATFORM_CONF:+"$ROUX_PLATFORM_CONF"} ||
-		ROUX_DIE "A recipe could not be read"
+	ROUX_RC_STAMP=$ROUX_RECIPE_CACHE/.fresh
+	if [ ! -f "$ROUX_RC_STAMP" ] || [ -n "$(find "$ROUX_ROOT/recipes" "$ROUX_ROOT/lib/recipe.py" "$ROUX_ROOT/config/roux.conf" "$ROUX_ROOT/config/local.conf" \
+		"$ROUX_ARCH_CONF" ${ROUX_PLATFORM_CONF:+"$ROUX_PLATFORM_CONF"} -newer "$ROUX_RC_STAMP" -print -quit 2>/dev/null)" ]; then
+		mkdir -p "$ROUX_RECIPE_CACHE"
+		: >"$ROUX_RC_STAMP.$$"
+		python3 "$ROUX_ROOT/lib/recipe.py" --cache "$ROUX_RECIPE_CACHE" "$ROUX_ROOT" \
+			"$ROUX_ROOT/config/roux.conf" "$ROUX_ROOT/config/local.conf" "$ROUX_ARCH_CONF" ${ROUX_PLATFORM_CONF:+"$ROUX_PLATFORM_CONF"} || {
+			rm -f "$ROUX_RC_STAMP.$$"
+			ROUX_DIE "A recipe could not be read"
+		}
+		mv -f "$ROUX_RC_STAMP.$$" "$ROUX_RC_STAMP"
+	fi
 	export ROUX_RECIPE_CACHE
 	ROUX_SYSTEM_PYTHON_DIR=$ROUX_WORKSPACE/var/system-python
 	if [ ! -x "$ROUX_SYSTEM_PYTHON_DIR/python3" ]; then

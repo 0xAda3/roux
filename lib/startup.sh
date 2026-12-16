@@ -25,12 +25,14 @@ ROUX_CHECK_SOURCES() {
 
 ROUX_STARTUP_RUN() {
 	ROUX_SR_DIR=$1
-	printf '>>> Checking this machine\n'
 	rm -f "$ROUX_SR_DIR/host.failed"
-	ROUX_HOST_CHECK check >"$ROUX_SR_DIR/host.txt" 2>&1 || : >"$ROUX_SR_DIR/host.failed"
-	cat "$ROUX_SR_DIR/host.txt"
-	printf '\n>>> Checking source hosts\n'
+	{ ROUX_HOST_CHECK check >"$ROUX_SR_DIR/host.txt" 2>&1 || : >"$ROUX_SR_DIR/host.failed"; } &
+	ROUX_SR_HOST=$!
+	printf '>>> Checking source hosts\n'
 	ROUX_SOURCES_TOOL hosts "$ROUX_OUT_ROOT" "$ROUX_SR_DIR/hosts.txt" || :
+	printf '\n>>> Checking this machine\n'
+	wait "$ROUX_SR_HOST" || :
+	cat "$ROUX_SR_DIR/host.txt"
 	printf '\n>>> Checking recipe sources\n'
 	ROUX_SOURCES_TOOL status "$ROUX_SOURCES" "$ROUX_OUT_ROOT" "$ROUX_SR_DIR/sources.txt" || :
 	printf '\n>>> Checking for package updates\n'
@@ -48,7 +50,7 @@ ROUX_STARTUP_CHECK() {
 	ROUX_SC_DIR=$ROUX_SESSION/startup
 	mkdir -p "$ROUX_SC_DIR"
 	UI_ACTION_COMMAND="./roux setup --check; ./roux check-sources"
-	UI_RUN_ACTION "Startup check" ROUX_STARTUP_RUN "$ROUX_SC_DIR" 2>/dev/null || :
+	UI_RUN_ACTION "Startup check" ROUX_STARTUP_RUN "$ROUX_SC_DIR" || :
 	unset UI_ACTION_COMMAND
 
 	if [ -n "${ROUX_UPDATED:-}" ]; then
