@@ -288,6 +288,7 @@ ROUX_MENU_SETTINGS() {
 		ROUX_RELEASE_TOOLCHAIN "Old builder toolchain" "$ROUX_RELEASE_TOOLCHAIN" 'roux:Roux|builder:Release builder' \
 		ROUX_SELF_UPDATE "Update Roux on launch" "$ROUX_SELF_UPDATE" 'yes:Yes|no:No' \
 		ROUX_SELF_UPDATE_MINUTES "Check for Roux updates every (minutes)" "$ROUX_SELF_UPDATE_MINUTES" '#' \
+		ROUX_REPO_UPDATE "Update MustardOS repositories on launch" "$ROUX_REPO_UPDATE" 'yes:Yes|no:No' \
 		ROUX_STARTUP_CHECK "Startup check" "$ROUX_STARTUP_CHECK" 'yes:Yes|no:No' \
 		ROUX_DISK_REPORT_DAYS "Disk report valid for (days)" "$ROUX_DISK_REPORT_DAYS" '#' \
 		ROUX_RELEASE_VERSION "Release version" "$ROUX_RELEASE_VERSION" '' \

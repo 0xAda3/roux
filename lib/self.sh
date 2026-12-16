@@ -14,6 +14,7 @@ ROUX_SELF_UPDATE_CHECK() {
 	ROUX_SELF_CHECKED=1
 	export ROUX_SELF_CHECKED
 	if flock -n -x 8; then
+		ROUX_REPOS_UPDATE "$@" || :
 		ROUX_SELF_UPDATE "$@" || :
 	elif [ "$ROUX_SELF_UPDATE" = yes ]; then
 		ROUX_LOG "Another Roux is running from this checkout, so this one skips the update check"
@@ -68,6 +69,60 @@ $ROUX_SU_LIST
 Packages whose recipes changed rebuild the next time they are needed."
 	export ROUX_UPDATED
 	exec "$ROUX_ROOT/roux" ${ROUX_ARCH_GIVEN:+-a "$ROUX_ARCH_GIVEN"} ${ROUX_PLATFORM:+-p "$ROUX_PLATFORM"} "$@"
+}
+
+ROUX_REPOS_UPDATE() {
+	[ "$ROUX_REPO_UPDATE" = yes ] || return 0
+	[ "$ROUX_UPSTREAM" = 1 ] || return 0
+	[ "${1:-}" != setup ] || return 0
+	command -v git >/dev/null 2>&1 || return 0
+	ROUX_RU_LIST=$ROUX_ROOT/config/repos.list
+	[ -r "$ROUX_RU_LIST" ] || return 0
+	ROUX_REPO_GIT() {
+		GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND=${GIT_SSH_COMMAND:-ssh -o BatchMode=yes} git -C "$ROUX_REPO_ROOT/$ROUX_RU_NAME" "$@"
+	}
+	ROUX_RU_NAMES=
+	ROUX_RU_MISSING=
+	for ROUX_RU_NAME in $(sed -e 's/#.*//' -e 's/[[:space:]].*//' "$ROUX_RU_LIST"); do
+		if [ ! -d "$ROUX_REPO_ROOT/$ROUX_RU_NAME/.git" ]; then
+			ROUX_RU_MISSING="$ROUX_RU_MISSING $ROUX_RU_NAME"
+		elif ROUX_REPO_GIT rev-parse --verify --quiet '@{u}' >/dev/null; then
+			ROUX_RU_NAMES="$ROUX_RU_NAMES $ROUX_RU_NAME"
+		else
+			ROUX_WARN "$ROUX_RU_NAME in $ROUX_REPO_ROOT has no upstream branch, so it is not kept up to date"
+		fi
+	done
+	[ -z "$ROUX_RU_MISSING" ] || ROUX_WARN "Missing from $ROUX_REPO_ROOT:$ROUX_RU_MISSING; ./roux setup fetches them"
+	[ -n "$ROUX_RU_NAMES" ] || return 0
+	ROUX_RU_STAMP=$ROUX_OUT_ROOT/.repos-update-fetched
+	if [ -z "$(find "$ROUX_RU_STAMP" -mmin "-${ROUX_SELF_UPDATE_MINUTES:-60}" 2>/dev/null)" ]; then
+		ROUX_SELF_ONLINE || return 0
+		ROUX_RU_FAILED=
+		ROUX_RU_PIDS=
+		for ROUX_RU_NAME in $ROUX_RU_NAMES; do
+			timeout 20 env GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}" \
+				git -C "$ROUX_REPO_ROOT/$ROUX_RU_NAME" fetch --quiet 2>/dev/null &
+			ROUX_RU_PIDS="$ROUX_RU_PIDS $!"
+		done
+		for ROUX_RU_PID in $ROUX_RU_PIDS; do
+			wait "$ROUX_RU_PID" || ROUX_RU_FAILED=1
+		done
+		[ -n "$ROUX_RU_FAILED" ] && ROUX_LOG "Could not reach every MustardOS repository, so some were not checked for updates" || : >"$ROUX_RU_STAMP"
+	fi
+	for ROUX_RU_NAME in $ROUX_RU_NAMES; do
+		ROUX_RU_BEHIND=$(ROUX_REPO_GIT rev-list --count 'HEAD..@{u}' 2>/dev/null) || continue
+		[ "$ROUX_RU_BEHIND" -gt 0 ] || continue
+		ROUX_RU_OLD=$(ROUX_REPO_GIT rev-parse --short HEAD)
+		if [ "$(ROUX_REPO_GIT rev-list --count '@{u}..HEAD')" -gt 0 ]; then
+			ROUX_WARN "$ROUX_RU_NAME has $ROUX_RU_BEHIND new commits upstream and its own commits too, so it stays at $ROUX_RU_OLD"
+		elif [ -n "$(ROUX_REPO_GIT status --porcelain --untracked-files=no)" ]; then
+			ROUX_WARN "$ROUX_RU_NAME has $ROUX_RU_BEHIND new commits upstream and uncommitted changes, so it stays at $ROUX_RU_OLD"
+		elif ROUX_REPO_GIT merge --ff-only --quiet '@{u}' >/dev/null 2>&1; then
+			ROUX_OK "Updated $ROUX_RU_NAME from $ROUX_RU_OLD to $(ROUX_REPO_GIT rev-parse --short HEAD) ($ROUX_RU_BEHIND new $([ "$ROUX_RU_BEHIND" -eq 1 ] && echo commit || echo commits))"
+		else
+			ROUX_WARN "$ROUX_RU_NAME could not move to its $ROUX_RU_BEHIND new commits, so it stays at $ROUX_RU_OLD"
+		fi
+	done
 }
 
 # A default route is enough to try; the fetch itself has a time limit.
