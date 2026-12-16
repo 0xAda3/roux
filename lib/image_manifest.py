@@ -4,7 +4,9 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
+import time
 import sys
 from contextlib import closing
 
@@ -141,30 +143,52 @@ def compare(old, new):
                     print(f"{change} {name}  {json.loads(a) if a else '(absent)'} -> {json.loads(b) if b else '(absent)'}")
 
 
-def publish(source, directory, image):
-    keep = int(os.environ.get("ROUX_MANIFEST_KEEP", "20"))
-    if keep < 1:
-        raise ValueError("ROUX_MANIFEST_KEEP must be a positive integer")
-    directory = Path(directory)
-    pattern = re.compile(re.escape(image) + r"\.\d{8}T\d{6}Z\.\d+\.manifest\.json")
-    destination = directory / Path(source).name
-    if not pattern.fullmatch(destination.name):
-        raise ValueError("Unexpected image manifest name")
+MANIFEST_NAME = re.compile(r"(.+)\.(\d{8}T\d{6}Z)\.(\d+)\.manifest\.json")
 
-    def history():
-        with os.scandir(directory) as entries:
-            for entry in entries:
-                if entry.name != destination.name and pattern.fullmatch(entry.name) and entry.is_file(follow_symlinks=False):
-                    yield entry.name
+
+def manifests(directory):
+    with os.scandir(directory) as entries:
+        for entry in entries:
+            match = MANIFEST_NAME.fullmatch(entry.name)
+            if match and entry.is_file(follow_symlinks=False):
+                yield entry.name, match
+
+
+def setting(name, default):
+    value = int(os.environ.get(name, default))
+    if value < 1:
+        raise ValueError(name + " must be a positive integer")
+    return value
+
+
+def publish(source, directory, image, images):
+    keep = setting("ROUX_MANIFEST_KEEP", "20")
+    days = setting("ROUX_MANIFEST_DAYS", "30")
+    directory, images = Path(directory), Path(images)
+    match = MANIFEST_NAME.fullmatch(Path(source).name)
+    if not match or match.group(1) != image:
+        raise ValueError("Unexpected image manifest name")
+    directory.mkdir(parents=True, exist_ok=True)
 
     fd = os.open(directory, os.O_DIRECTORY)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
-        os.replace(source, destination)
-        retain = set(heapq.nlargest(keep - 1, history()))
-        for name in history():
-            if name not in retain:
-                (directory / name).unlink(missing_ok=True)
+        shutil.move(source, directory / Path(source).name)
+        for name, _ in list(manifests(images)):
+            shutil.move(images / name, directory / name)
+
+        cutoff = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(time.time() - days * 86400))
+        groups = {}
+        for name, found in manifests(directory):
+            groups.setdefault(found.group(1), []).append(((found.group(2), int(found.group(3))), name))
+        for owner, history in groups.items():
+            retain = {name for _, name in heapq.nlargest(keep, history)}
+            newest = max(history)[1]
+            for (stamp, _), name in history:
+                if name == newest and (images / owner).is_file():
+                    continue
+                if name not in retain or stamp < cutoff:
+                    (directory / name).unlink(missing_ok=True)
     finally:
         os.close(fd)
 

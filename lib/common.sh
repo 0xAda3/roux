@@ -88,7 +88,7 @@ ROUX_LOAD_CONFIG() {
 	ROUX_BOARD_NAMES=$(sed -e 's/#.*//' "$ROUX_ROOT/config/release/image.conf" | awk -F '|' 'NF >= 3 && $2 != "" { print tolower($2) }' | tr '\n' ' ')
 	export ROUX_BOARD_NAMES
 	ROUX_JOBS=${ROUX_JOBS:-$(nproc 2>/dev/null || echo 4)}
-	export ROUX_MEMORY_RESERVE_MIB ROUX_MEMORY_PER_JOB_MIB ROUX_LOG_READ_KIB ROUX_LOG_HISTORY_LINES ROUX_LOG_HISTORY_MIB ROUX_MANIFEST_KEEP
+	export ROUX_MEMORY_RESERVE_MIB ROUX_MEMORY_PER_JOB_MIB ROUX_LOG_READ_KIB ROUX_LOG_HISTORY_LINES ROUX_LOG_HISTORY_MIB ROUX_MANIFEST_KEEP ROUX_MANIFEST_DAYS
 	ROUX_JOBS=$(python3 -I "$ROUX_ROOT/lib/memory.py" "$ROUX_JOBS") || ROUX_DIE "Could not determine build capacity"
 	if [ -n "${ROUX_WORKER_JOBS:-}" ] && [ "$ROUX_WORKER_JOBS" -lt "$ROUX_JOBS" ]; then
 		ROUX_JOBS=$ROUX_WORKER_JOBS

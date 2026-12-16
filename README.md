@@ -268,8 +268,11 @@ Or run commands directly:
 ./roux compare OLD.manifest.json NEW.manifest.json
 ```
 
-- Every image build leaves a dated manifest beside the image for `compare`.
-  Sizes are before compression, rootfs only.
+- Every image build leaves a dated manifest in `workspace/manifest` for
+  `compare`. Sizes are before compression, rootfs only.
+- Each build removes manifests past `ROUX_MANIFEST_KEEP` per image or older
+  than `ROUX_MANIFEST_DAYS`, but keeps the newest one for each image still in
+  `workspace/device`.
 
 ### Memory and logs
 
@@ -286,6 +289,7 @@ Or run commands directly:
 | `ROUX_LOG_HISTORY_MIB` | 4 | Text kept in the live log view |
 | `ROUX_LOG_READ_KIB` | 128 | Size of each log read |
 | `ROUX_MANIFEST_KEEP` | 20 | Manifests kept per image |
+| `ROUX_MANIFEST_DAYS` | 30 | Days a manifest is kept |
 
 - Set them in `config/local.conf`.
 - The saved log view and `compare` use scratch space in the workspace. Point
