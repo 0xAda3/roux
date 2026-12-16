@@ -2,7 +2,17 @@ version = 3.15.2
 url = https://www.python.org/ftp/python/{version}/Python-{version}.tar.xz
 sha256 = 8b5536d280142ecf6cdfe15d12a21ba1c65e300bbf7b28a8d0cdb849575797de
 kind = host
+host_depends = host-openssl host-zlib host-libffi host-pkgconf
 
 [options]
 --without-ensurepip
 --disable-test-modules
+--with-openssl=$ROUX_HOST
+--with-openssl-rpath=no
+LIBS=-lz
+
+[post_install]
+grep -q '^MODULE__SSL_STATE=yes' "$OBJ/Makefile" && grep -q '^MODULE__HASHLIB_STATE=yes' "$OBJ/Makefile" ||
+	ROUX_DIE "Host Python could not build ssl and hashlib against the Roux OpenSSL"
+"$ROUX_HOST/bin/python3" -c 'import ssl, hashlib, zlib, ctypes' ||
+	ROUX_DIE "Host Python is missing ssl, hashlib, zlib or ctypes"
