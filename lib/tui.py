@@ -66,6 +66,14 @@ def fit(text, width):
     return text[: max(0, width - 1)] + "…"
 
 
+def fit_path(path, width):
+    if len(path) <= width:
+        return path
+    if width <= 1:
+        return ""
+    return "…" + path[len(path) - width + 1:]
+
+
 def wrap(text, width):
     lines = []
     for paragraph in unescape(text).split("\n"):
@@ -906,6 +914,10 @@ def menu_loop(screen, title, text, items, index, offset, width, keep, query="", 
         lines.append(list_actions(columns, position, labels, button_at(screen, len(lines), labels)))
         if shown:
             detail, command = menu_detail(context, title, *shown[index])
+            tag, desc = shown[index]
+            if (detail == desc and not isinstance(tag, MenuAction) and
+                    len(item_text(tag, desc, width, index + 1 if numbered else 0)) <= columns - 6):
+                detail = ""
             command_lines = textwrap.wrap(command, columns - 4)
             room = max(1, panel_height - len(command_lines))
             detail_lines = textwrap.wrap(detail, columns - 4)
@@ -1464,6 +1476,10 @@ class Tail:
             if self.lines and progress_line(segment) and progress_line(self.lines[-1][0]):
                 self.lines[-1][0] = segment
                 return
+            if self.lines and segment.strip() and progress_line(self.lines[-1][0]):
+                last = ANSI.sub("", self.lines[-1][0])
+                if any(float(found[1]) >= 100 for found in PERCENT.finditer(last)):
+                    self.lines.pop()
             start = BUILDING.match(segment)
             if start:
                 record = [segment]
@@ -1512,8 +1528,8 @@ class Tail:
         return True
 
 
-def elapsed(start):
-    seconds = int(time.time() - start)
+def elapsed(start, end=None):
+    seconds = int((end or time.time()) - start)
     return f"{seconds // 3600}:{seconds // 60 % 60:02d}:{seconds % 60:02d}" if seconds >= 3600 else f"{seconds // 60}:{seconds % 60:02d}"
 
 
@@ -1532,12 +1548,15 @@ def run_follow(screen, title, path, pid, package=False):
     else:
         signal.signal(signal.SIGINT, lambda *_: cancelling.__setitem__(0, True))
     hold = not package and os.environ.get("UI_FOLLOW_HOLD") == "1"
+    ended = None
     selected = None
     spin = 0
     last_view = None
     while True:
         running = alive(pid)
         changed = tail.poll(finished=not running)
+        if not running and ended is None:
+            ended = time.time()
         rows, columns = screen.size()
         spin = (spin + 1) % len(SPINNER)
         if cancelling[0]:
@@ -1547,7 +1566,7 @@ def run_follow(screen, title, path, pid, package=False):
         else:
             state = f"{C['dim']}Finished"
         head = header(title, columns)
-        clock = f"{state}{RESET}  {C['dim']}{elapsed(start)}{RESET}"
+        clock = f"{state}{RESET}  {C['dim']}{elapsed(start, ended)}{RESET}"
         if tail.building or tail.built or tail.failed:
             counts = f"  {tail.built} built"
             if tail.failed:
@@ -1599,11 +1618,12 @@ def run_follow(screen, title, path, pid, package=False):
             ok_row = len(out)
             out.append(buttons(["OK"], 0))
         out += [""] * (rows - len(out) - 1)
-        where = "following" if back == 0 else f"{back} rows back, End follows"
+        where = f"{back} rows back, End follows" if back else ("following" if running else "")
         controls = "Esc overview" if package else ("Tab package   Enter log" if tail.logs else "Ctrl+C cancel")
         if hold and not running:
             controls = "Enter continue"
-        out.append(footer(f"{controls}   ↑↓ scroll   ? keys   {where}   Log: {path}", columns))
+        hints = f"{controls}   ↑↓ scroll   ? keys   {where + '   ' if where else ''}Log: "
+        out.append(footer(hints + fit_path(path, columns - len(hints) - 10), columns))
         screen.draw(out)
         if not running:
             if changed:
@@ -1669,7 +1689,7 @@ def run_form(screen, title, text, fields):
     rows_total = len(fields) + 2
     offset = 0
     index, editing, cursor, problem, original = 0, False, 0, "", ""
-    width = min(28, max(len(entry["label"]) for entry in fields))
+    width = min(max(28, screen.size()[1] // 3), max(len(entry["label"]) for entry in fields))
     while True:
         hint = "Enter accept   Esc undo" if editing else "↑↓ move   Enter edit   ←→ change   s save   Esc cancel   ? keys"
         top, bottom, height, columns = frame(screen, title, text, hint, list_view=True)
@@ -1780,6 +1800,10 @@ def run_form(screen, title, text, fields):
                 continue
             if entry["choices"] and key in ("left", "h"):
                 cycle(entry, -1)
+                continue
+            if entry["kind"] == "#" and entry["value"].isdigit() and key in ("left", "right", "h", "l", "-", "+"):
+                entry["value"] = str(max(0, int(entry["value"]) + (-1 if key in ("left", "h", "-") else 1)))
+                problem = ""
                 continue
             if key == "enter":
                 editing, cursor, original = True, len(entry["value"]), entry["value"]

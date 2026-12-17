@@ -141,7 +141,7 @@ def images(folder):
         stat = os.stat(path)
         rows.append((parts[1], -stat.st_mtime, path, parts[0], stat.st_size, stat.st_mtime))
     for device, _, path, prefix, length, when in sorted(rows):
-        print(f"{device}\t{path}\t{prefix}\t{human(length)}\t{time.strftime('%Y-%m-%d %H:%M', time.localtime(when))}")
+        print(f"{device}\t{path}\t{prefix.replace('-', ' ')}\t{human(length)}\t{time.strftime('%Y-%m-%d %H:%M', time.localtime(when))}")
 
 
 class Progress:

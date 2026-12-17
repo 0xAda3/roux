@@ -64,6 +64,16 @@ ROUX_BOOT_ALLWINNER() {
 	cp "$ROUX_BA_WORK/boot_package.fex" "$ROUX_BA_WORK/dtb.bin" "$ROUX_BA_WORK/boot0.img" "$ROUX_BA_WORK/env.img" "$2/"
 }
 
+ROUX_BOOT_PKG() (
+	ROUX_BOARD=$1
+	ROUX_ARCH=$2
+	ROUX_PLATFORM=
+	ROUX_ARCH_GIVEN=
+	ROUX_LOAD_CONFIG >/dev/null
+	ROUX_BP_STAMP=$(ROUX_STAMP_OF "$3")
+	printf '%s' "${ROUX_BP_STAMP%/stamp/*}/pkg/$3"
+)
+
 ROUX_BOOT_ROCKCHIP() {
 	ROUX_BR_SRC=$ROUX_BOOT_ROOT/$1
 	ROUX_BR_KERNEL=$(ROUX_BOOT_FIELD "$1" kernel)
@@ -71,8 +81,7 @@ ROUX_BOOT_ROCKCHIP() {
 	ROUX_BR_MODULES=$(ROUX_BOOT_LIST_FIELD "$1" module_recipes)
 	ROUX_LOG "Building the $ROUX_BR_KERNEL kernel${ROUX_BR_MODULES:+ and $ROUX_BR_MODULES}"
 	"$ROUX_ROOT/roux" -a aarch64 build "$ROUX_BR_KERNEL" $ROUX_BR_MODULES || ROUX_DIE "The $ROUX_BR_KERNEL kernel did not build"
-	ROUX_BR_PKG=$(ROUX_STAMP_OF "$ROUX_BR_KERNEL")
-	ROUX_BR_PKG=${ROUX_BR_PKG%/stamp/*}/pkg/$ROUX_BR_KERNEL
+	ROUX_BR_PKG=$(ROUX_BOOT_PKG "" aarch64 "$ROUX_BR_KERNEL")
 	mkdir -p "$2/boot" "$2/bootloader"
 	ROUX_BOOT_UNXZ "$ROUX_BR_SRC" "$2/boot"
 	for ROUX_BR_LOADER in $(ROUX_BOOT_LIST_FIELD "$1" loader); do
@@ -116,8 +125,7 @@ ROUX_BOOT_INGENIC() {
 	ROUX_BI_MODULES=$(ROUX_BOOT_LIST_FIELD "$1" module_recipes)
 	ROUX_LOG "Building the $ROUX_BI_KERNEL kernel${ROUX_BI_MODULES:+ and $ROUX_BI_MODULES}"
 	"$ROUX_ROOT/roux" -b "$1" build "$ROUX_BI_KERNEL" $ROUX_BI_MODULES || ROUX_DIE "The $ROUX_BI_KERNEL kernel did not build"
-	ROUX_BI_PKG=$(ROUX_STAMP_OF "$ROUX_BI_KERNEL")
-	ROUX_BI_PKG=${ROUX_BI_PKG%/stamp/*}/pkg/$ROUX_BI_KERNEL
+	ROUX_BI_PKG=$(ROUX_BOOT_PKG "$1" "" "$ROUX_BI_KERNEL")
 	[ -f "$ROUX_BI_PKG/boot/dtbs/$ROUX_BI_DTB" ] || ROUX_DIE "The $ROUX_BI_KERNEL kernel has no $ROUX_BI_DTB"
 	mkdir -p "$2/boot" "$2/work"
 	cp "$ROUX_BI_PKG/boot/dtbs/$ROUX_BI_DTB" "$2/work/board.dtb"

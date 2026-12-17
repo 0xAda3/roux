@@ -6,6 +6,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST = os.path.join(ROOT, "config", "host.list")
@@ -13,13 +15,26 @@ MARKS = {"ok": "✓", "warn": "!", "fail": "✗"}
 UNSAFE_PATH = re.compile(r"[\s:;'\"\\$`*?\[\]{}()<>|&#!=%]")
 C_TEST = "#include <stdio.h>\nint main(void) { return puts(\"roux\") < 0; }\n"
 CXX_TEST = "#include <cstdio>\n#include <string>\nint main() { return std::puts(std::string(\"roux\").c_str()) < 0; }\n"
+TRACE = []
+TRACE_LIMIT = 4000
+CURRENT = threading.local()
+SCRATCH = {}
+
+
+def note(command, result=None, error=None, started=None):
+    TRACE.append({"program": getattr(CURRENT, "name", ""), "command": command, "result": result, "error": error,
+                  "seconds": time.monotonic() - started if started else 0})
 
 
 def run(command, source=None, cwd=None):
+    started = time.monotonic()
     try:
-        return subprocess.run(command, input=source, capture_output=True, text=True, timeout=120, cwd=cwd)
-    except (OSError, subprocess.SubprocessError, ValueError):
+        result = subprocess.run(command, input=source, capture_output=True, text=True, timeout=120, cwd=cwd)
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        note(command, error=str(error), started=started)
         return None
+    note(command, result, started=started)
+    return result
 
 
 def load(path=LIST):
@@ -70,14 +85,46 @@ def version_problem(path, program):
     return ""
 
 
+ELF_MACHINES = {3: "x86", 8: "MIPS", 40: "ARM", 62: "x86_64", 183: "AArch64", 243: "RISC-V"}
+
+
+def elf_summary(path):
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(20)
+    except OSError:
+        return ""
+    if head[:4] != b"\x7fELF":
+        return "(not an ELF program)"
+    order = "little" if head[5] == 1 else "big"
+    machine = int.from_bytes(head[18:20], order)
+    return f"(ELF {32 if head[4] == 1 else 64}-bit {ELF_MACHINES.get(machine, f'machine {machine}')})"
+
+
+def run_problem(program):
+    started = time.monotonic()
+    try:
+        ran = subprocess.run([program], capture_output=True, text=True, timeout=120)
+    except OSError as error:
+        note([program], error=f"{error} {elf_summary(program)}".strip(), started=started)
+        return error.strerror or str(error)
+    except subprocess.SubprocessError as error:
+        note([program], error=str(error), started=started)
+        return "it did not finish"
+    note([program], ran, started=started)
+    if ran.returncode < 0:
+        return f"stopped by signal {-ran.returncode}"
+    return f"exit status {ran.returncode}" if ran.returncode else ""
+
+
 def compiler_probe(language, source):
     def probe(path, work):
-        program = os.path.join(work, "probe-" + language.replace("+", "x"))
+        program = os.path.join(tempfile.mkdtemp(dir=work), "probe")
         built = run([path, "-x", language, "-", "-o", program], source)
         if not built or built.returncode != 0:
             return "cannot build a test program"
-        ran = run([program])
-        return "" if ran and ran.returncode == 0 else "builds programs that do not run"
+        problem = run_problem(program)
+        return f"builds programs that do not run: {problem}" if problem else ""
     return probe
 
 
@@ -87,12 +134,12 @@ def perl_probe(path, work):
 
 
 def cc32_probe(path, work):
-    program = os.path.join(work, "probe-cc32")
+    program = os.path.join(tempfile.mkdtemp(dir=work), "probe")
     built = run([path, "-m32", "-x", "c", "-", "-o", program], C_TEST)
     if not built or built.returncode != 0:
         return "cannot build a 32-bit test program"
-    ran = run([program])
-    return "" if ran and ran.returncode == 0 else "builds 32-bit programs that do not run"
+    problem = run_problem(program)
+    return f"builds 32-bit programs that do not run: {problem}" if problem else ""
 
 
 def make_probe(path, work):
@@ -150,8 +197,11 @@ def survey(quick=False):
     if not scratch or not os.path.isdir(scratch) or not runs_programs(scratch):
         scratch = None
     with tempfile.TemporaryDirectory(prefix=".roux-host-", dir=scratch) as work:
+        SCRATCH["survey"] = work
         def check(program):
+            CURRENT.name = program["name"]
             path = shutil.which(COMMANDS.get(program["name"], program["name"]))
+            program["path"] = path or ""
             if not path:
                 program["problem"] = "missing"
             elif program["need"] not in SHARED_NEEDS and program["need"] in arch_needs():
@@ -330,6 +380,111 @@ def python_report():
     return 0
 
 
+def mount_options(path):
+    best, options = "", ""
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8") as handle:
+            for line in handle:
+                fields = line.split()
+                point = fields[4].replace("\\040", " ")
+                if (path == point or path.startswith(point.rstrip("/") + "/")) and len(point) >= len(best):
+                    kind = fields[fields.index("-") + 1] if "-" in fields else "?"
+                    best, options = point, f"{kind} {fields[5]}"
+    except (OSError, IndexError, ValueError):
+        return "unknown"
+    return f"{best} ({options})" if best else "unknown"
+
+
+def diagnostics_path():
+    base = os.environ.get("ROUX_OUT_ROOT") or os.path.join(ROOT, "output")
+    for folder in (os.path.join(base, "diagnostics"), tempfile.gettempdir()):
+        try:
+            os.makedirs(folder, exist_ok=True)
+            path = os.path.join(folder, "host-check.txt")
+            with open(path, "a", encoding="utf-8"):
+                pass
+            return path
+        except OSError:
+            continue
+    return ""
+
+
+def write_diagnostics(programs, folders, rows):
+    CURRENT.name = ""
+    path = diagnostics_path()
+    if not path:
+        return ""
+    home = os.path.expanduser("~")
+    def tidy(text):
+        text = str(text)
+        return text.replace(home, "~") if home and home != "/" else text
+    def clip(text):
+        text = (text or "").strip()
+        return text if len(text) <= TRACE_LIMIT else text[:TRACE_LIMIT] + f"\n[{len(text) - TRACE_LIMIT} more characters]"
+    release = os_release()
+    uname = os.uname()
+    commit = run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"])
+    lines = [
+        "Roux host check diagnostics",
+        f"Written: {time.strftime('%Y-%m-%d %H:%M:%S %Z')}",
+        f"Roux commit: {commit.stdout.strip() if commit and commit.returncode == 0 else 'unknown'}",
+        f"Distribution: {release.get('PRETTY_NAME') or release.get('NAME') or 'unknown'}",
+        f"Kernel: {uname.sysname} {uname.release} {uname.machine}",
+        f"Python: {sys.version.split()[0]} at {tidy(sys.executable)}",
+        f"User: {'root' if os.geteuid() == 0 else 'not root'}",
+        "",
+        "Environment:",
+    ]
+    for key in sorted(os.environ):
+        if key in ("PATH", "CC", "CXX", "CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS", "LIBS", "CPATH", "LIBRARY_PATH",
+                   "LD_LIBRARY_PATH", "LD_PRELOAD", "PKG_CONFIG_PATH", "CCACHE_DIR", "TMPDIR", "LANG", "LC_ALL") \
+                or key.startswith("ROUX_"):
+            lines.append(f"  {key}={tidy(os.environ[key])}")
+    lines += ["", "Folders:"]
+    for label, folder in places() + [("test programs ran in", SCRATCH.get("survey", ""))]:
+        if folder:
+            lines.append(f"  {label}: {tidy(folder)} on {tidy(mount_options(os.path.realpath(folder)))}")
+    lines += ["", "Report:"]
+    lines += [f"  {MARKS[state]} {name}: {tidy(detail)}" for state, name, detail in rows]
+    lines += [f"  folder problem: {tidy(problem)}" for problem in folders]
+    failed = [p for p in programs if p["problem"]]
+    lines += ["", "Programs with problems:" if failed else "Programs with problems: none"]
+    for program in failed:
+        where = program.get("path") or ""
+        lines.append(f"  {program['name']} ({program['need']}): {program['problem']}")
+        if where:
+            lines.append(f"    found at {tidy(where)}, which is {tidy(os.path.realpath(where))}")
+    compilers = [p for p in programs if p["name"] in ("cc", "gcc", "g++") and p.get("path")]
+    if compilers:
+        lines += ["", "Compilers:"]
+        for program in compilers:
+            machine = run([program["path"], "-dumpmachine"])
+            version = run([program["path"], "-dumpfullversion", "-dumpversion"])
+            lines.append(f"  {program['name']}: {tidy(os.path.realpath(program['path']))}, "
+                         f"targets {machine.stdout.strip() if machine else '?'}, version {version.stdout.strip() if version else '?'}")
+    lines += ["", "Commands run for programs with problems:"]
+    names = {p["name"] for p in failed}
+    for entry in TRACE:
+        if entry["program"] not in names:
+            continue
+        lines.append(f"  [{entry['program']}] $ {tidy(' '.join(entry['command']))}  ({entry['seconds']:.2f} s)")
+        if entry["error"]:
+            lines.append(f"    could not run: {tidy(entry['error'])}")
+            continue
+        result = entry["result"]
+        lines.append(f"    exit status {result.returncode}")
+        for label, text in (("stdout", result.stdout), ("stderr", result.stderr)):
+            if text and text.strip():
+                lines.append(f"    {label}:")
+                lines += ["      " + tidy(line) for line in clip(text).splitlines()]
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(lines) + "\n")
+    except OSError:
+        return ""
+    return path
+
+
 def report(quick):
     programs, built = survey(quick)
     folders = folder_problems()
@@ -337,14 +492,28 @@ def report(quick):
     if quick:
         if bad:
             print("The host cannot build yet: " + "; ".join(bad) + ". ./roux setup says how to fix it", file=sys.stderr)
+            saved = write_diagnostics(programs, folders, [])
+            if saved:
+                print(f"Details for a bug report are in {saved}", file=sys.stderr)
         return 1 if bad else 0
     release = os_release()
     print(f"Host: {release.get('PRETTY_NAME') or release.get('NAME') or 'unknown distribution'}")
-    for state, name, detail in host_rows(programs, built, folders):
+    rows = host_rows(programs, built, folders)
+    for state, name, detail in rows:
         print(f"{MARKS[state]}  {name}: {detail}")
     for line in install_advice(programs):
         print(line)
     print(f"Roux builds the rest itself into output/host: {', '.join(built_tools())}, and its own cross toolchain")
+    if bad or any(state == "fail" for state, _, _ in rows):
+        saved = write_diagnostics(programs, folders, rows)
+        if saved:
+            print(f"Details for a bug report are in {saved}")
+    else:
+        stale = os.path.join(os.environ.get("ROUX_OUT_ROOT") or os.path.join(ROOT, "output"), "diagnostics", "host-check.txt")
+        try:
+            os.remove(stale)
+        except OSError:
+            pass
     return 1 if bad else 0
 
 

@@ -164,7 +164,7 @@ def reachable(url):
 
 def download(url, target):
     command = [curl(), "--silent", "--show-error", "--fail", "--location", "--max-redirs", "10", "--proto", "=https", "--proto-redir", "=https",
-               "--retry", "3", "--retry-delay", "5", "--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60",
+               "--retry", "5", "--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60",
                "-o", target, url]
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
@@ -375,13 +375,20 @@ def index(sources):
     return 0
 
 
+def tree(sha256):
+    found = read_index().get(sha256)
+    if found:
+        print(found)
+    return 0 if found else 1
+
+
 def verify(path, sha256):
     expected = read_index().get(sha256)
     return 0 if expected and tree_sha256(path) == expected else 1
 
 
 def main():
-    usage = "Usage: sources.py status SOURCES STATE SUMMARY [--offline] | hosts STATE SUMMARY | upstream SOURCES [RECIPE]... | index SOURCES | verify FILE SHA256"
+    usage = "Usage: sources.py status SOURCES STATE SUMMARY [--offline] | hosts STATE SUMMARY | upstream SOURCES [RECIPE]... | index SOURCES | tree SHA256 | verify FILE SHA256"
     if len(sys.argv) < 3:
         sys.exit(usage)
     command, args = sys.argv[1], sys.argv[2:]
@@ -393,6 +400,8 @@ def main():
         return upstream(args[0], args[1:])
     if command == "index" and len(args) == 1:
         return index(args[0])
+    if command == "tree" and len(args) == 1:
+        return tree(args[0])
     if command == "verify" and len(args) == 2:
         return verify(args[0], args[1])
     sys.exit(usage)

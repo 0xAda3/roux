@@ -130,7 +130,24 @@ libretro-picante8
 libretro-vice_x64
 libretro-handy
 libretro-stella2014
-libretro-km_fbneo_xtreme_amped
+libretro-mame2000
+libretro-race
+libretro-prosystem
+libretro-fuse
+libretro-prboom
+libretro-mednafen_wswan
+libretro-pokemini
+libretro-gw
+libretro-potator
+libretro-a5200
+libretro-vecx
+libretro-cap32
+libretro-nxengine
+libretro-ecwolf
+libretro-ardens
+libretro-wasm4
+libretro-lutro
+libretro-jaxe
 
 [packages@jz4770]
 -libretro-arqgba
@@ -176,6 +193,7 @@ notification = no
 level_bar = no
 loading = no
 power_effect = no
+layout = no
 
 [prune]
 # Paths taken out of the image, relative to its root.
@@ -464,16 +482,14 @@ opt/muos/share/font/muterm.ttf = JetBrainsMono/JetBrainsMono-Medium.ttf
 
 [init]
 MUOS/bios/PPSSPP
+MUOS/bios/fbneo
 MUOS/bios/mame2003
 MUOS/bios/mame2003-plus
 MUOS/bios/mame2003-xtreme
 MUOS/bios/Machines
 MUOS/bios/Databases
-MUOS/bios/nxengine
 MUOS/bios/voice
 MUOS/bios/freej2me-lr.jar
-MUOS/bios/prboom.wad
-MUOS/bios/ecwolf.pk3
 MUOS/bios/DirkSimple
 MUOS/bios/capsimg.so
 MUOS/bios/scummvm/extra/fonts-cjk.dat

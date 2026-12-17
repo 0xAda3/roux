@@ -94,6 +94,8 @@ sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
   Fedora, `lib32-glibc lib32-gcc-libs` on Arch and
   `glibc-devel-32bit libgcc_s1-32bit` on openSUSE.
 - `./roux setup --check` checks the host offline and changes nothing.
+- When the host check fails, it writes the commands it ran and their output to
+  `output/diagnostics/host-check.txt`. Attach that file to a bug report.
 - `./roux health` checks the host and the tools Roux has built, and names any
   to rebuild after a host upgrade.
 - Other tools, such as Meson, Ninja and curl, build into `output/host`.
@@ -473,6 +475,15 @@ a feature off and hide its options:
   change as normal.
 - `loading` hides loading and start-up messages.
 - `power_effect` turns off the CRT power on, power off and degauss animations.
+- `layout` hides the main menu and content layout options and the Layout and
+  Grid Mode settings, and ignores saved layouts, so the theme's layout is
+  always used.
+- `colour` hides the custom colour options and ignores saved colours and folder
+  colour schemes.
+
+Roux writes the cookbook name to `config/system/cookbook` in the image, and
+the Cookbook section of Device Details shows it next to how many features in
+each group are off.
 
 ### Low Fat Mustard
 
@@ -485,6 +496,7 @@ Read `cookbooks/low-fat-mustard.list` for a complete example:
   Terminal and Task Toolkit.
 - No networking, Bluetooth, HDMI, PortMaster, themes, PipeWire, udev, 32-bit
   libraries or on-screen effects.
+- Fixed menu and content layouts, with custom colours still available.
 - 1024 MiB rootfs, or 1152 MiB on A523 devices, keeping 256 MiB free.
 - Build it with `./roux image -c low-fat-mustard RG35XX-H`.
 

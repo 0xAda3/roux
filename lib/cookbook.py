@@ -13,7 +13,7 @@ PLATFORM_SECTION = "packages@"
 CAPABILITIES = ("network", "bluetooth", "hdmi", "portmaster", "theme", "application", "external", "retroarch", "pipewire", "device",
                 "catalogue", "wallpaper", "background_play", "stage_overlay", "extra_cores", "hook", "chime",
                 "colour_filter", "shader", "overlay", "extra_processing", "udev",
-                "onscreen", "notification", "level_bar", "loading", "power_effect")
+                "onscreen", "notification", "level_bar", "loading", "power_effect", "layout", "colour")
 # Settings for the image itself, in a cookbook's [image] section, with their defaults
 IMAGE_OPTIONS = {"lib32": "yes", "libpack": "yes"}
 TITLES = {"emulator": "Emulators", "application": "Applications", "libretro": "Libretro cores"}
@@ -398,6 +398,11 @@ def apply(name, root):
                     os.remove(destination)
                 shutil.copy2(source, destination, follow_symlinks=False)
                 copied += 1
+    system = os.path.join(root, "opt/muos/config/system")
+    if os.path.isdir(system):
+        title = "MustardOS" if name == "mustardos" else " ".join(part[:1].upper() + part[1:] for part in name.split("-"))
+        with open(os.path.join(system, "cookbook"), "w", encoding="utf-8") as handle:
+            handle.write(title)
     settings = {}
     for line in side_file(name, "capability"):
         key, sep, value = (part.strip() for part in line.partition("="))

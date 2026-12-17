@@ -287,8 +287,8 @@ ROUX_MENU_SETTINGS() {
 		ROUX_CCACHE_SIZE "ccache size" "$ROUX_CCACHE_SIZE" '' \
 		ROUX_RELEASE_TOOLCHAIN "Old builder toolchain" "$ROUX_RELEASE_TOOLCHAIN" 'roux:Roux|builder:Release builder' \
 		ROUX_SELF_UPDATE "Update Roux on launch" "$ROUX_SELF_UPDATE" 'yes:Yes|no:No' \
-		ROUX_SELF_UPDATE_MINUTES "Check for Roux updates every (minutes)" "$ROUX_SELF_UPDATE_MINUTES" '#' \
-		ROUX_REPO_UPDATE "Update MustardOS repositories on launch" "$ROUX_REPO_UPDATE" 'yes:Yes|no:No' \
+		ROUX_SELF_UPDATE_MINUTES "Check for updates every (minutes)" "$ROUX_SELF_UPDATE_MINUTES" '#' \
+		ROUX_REPO_UPDATE "Update repositories on launch" "$ROUX_REPO_UPDATE" 'yes:Yes|no:No' \
 		ROUX_STARTUP_CHECK "Startup check" "$ROUX_STARTUP_CHECK" 'yes:Yes|no:No' \
 		ROUX_DISK_REPORT_DAYS "Disk report valid for (days)" "$ROUX_DISK_REPORT_DAYS" '#' \
 		ROUX_RELEASE_VERSION "Release version" "$ROUX_RELEASE_VERSION" '' \
@@ -296,15 +296,24 @@ ROUX_MENU_SETTINGS() {
 	ROUX_MS_IFS=$IFS
 	IFS='
 '
+	ROUX_MS_CHANGED=0
 	for ROUX_MS_LINE in $ROUX_MS_RESULT; do
-		ROUX_LOCAL_SET "${ROUX_MS_LINE%%=*}" "${ROUX_MS_LINE#*=}"
-		eval "${ROUX_MS_LINE%%=*}=\${ROUX_MS_LINE#*=}"
+		ROUX_MS_KEY=${ROUX_MS_LINE%%=*}
+		ROUX_MS_VALUE=${ROUX_MS_LINE#*=}
+		[ "$ROUX_MS_KEY" != ROUX_RELEASE_CODENAME ] || ROUX_MS_VALUE=$(printf '%s' "$ROUX_MS_VALUE" | tr '[:lower:] ' '[:upper:]-')
+		eval "ROUX_MS_OLD=\${$ROUX_MS_KEY:-}"
+		[ "$ROUX_MS_VALUE" != "$ROUX_MS_OLD" ] || continue
+		ROUX_LOCAL_SET "$ROUX_MS_KEY" "$ROUX_MS_VALUE"
+		eval "$ROUX_MS_KEY=\$ROUX_MS_VALUE"
+		ROUX_MS_CHANGED=$((ROUX_MS_CHANGED + 1))
 	done
 	IFS=$ROUX_MS_IFS
-	ROUX_RELEASE_CODENAME=$(printf '%s' "$ROUX_RELEASE_CODENAME" | tr '[:lower:] ' '[:upper:]-')
-	ROUX_LOCAL_SET ROUX_RELEASE_CODENAME "$ROUX_RELEASE_CODENAME"
 	export ROUX_WORKSPACE ROUX_JOBS ROUX_RELEASE_VERSION ROUX_RELEASE_CODENAME
-	UI_MESSAGE "Builder settings" "Saved to $ROUX_ROOT/config/local.conf"
+	if [ "$ROUX_MS_CHANGED" -eq 0 ]; then
+		UI_MESSAGE "Builder settings" "Nothing changed, so nothing was saved."
+	else
+		UI_MESSAGE "Builder settings" "Saved $ROUX_MS_CHANGED $([ "$ROUX_MS_CHANGED" -eq 1 ] && echo change || echo changes) to $ROUX_ROOT/config/local.conf"
+	fi
 }
 
 ROUX_MENU_CREATE_RECIPE() {

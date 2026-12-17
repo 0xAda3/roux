@@ -149,7 +149,10 @@ def devices(workspace):
 def menu_rows(workspace):
     for entry in devices_conf():
         state = device_state(entry, workspace)
-        built = time.strftime("%Y-%m-%d", time.localtime(state["image_time"])) if state["image"] else "no image yet"
+        built = "no image yet"
+        if state["image"]:
+            cookbook = os.path.basename(state["image"]).split(f"_{state['device']}_")[0].replace("-", " ")
+            built = time.strftime("%Y-%m-%d", time.localtime(state["image_time"])) + f", {cookbook}"
         print(f"{state['device']}\t{state['platform']:<7} {state['chip']:<16} {built}")
 
 
