@@ -62,6 +62,7 @@ Install these as well for the commands that use them:
 - `./roux base rip` needs `unsquashfs` and `setfacl`.
 - `./roux flash` needs `setfacl`, `lsblk` and `udisksctl`.
 - `./roux frontend push` needs `ssh` or `adb`.
+- `./roux emulate run` and the Emulation menu need `qemu-system-x86_64`.
 
 Install everything, optional programs included:
 
@@ -69,21 +70,22 @@ Install everything, optional programs included:
 # Debian, Ubuntu and Linux Mint
 sudo apt install build-essential cmake python3 perl gawk patch curl git \
 	xz-utils bzip2 ccache pv transmission-cli fuse2fs squashfs-tools acl \
-	openssh-client
+	openssh-client qemu-system-x86
 
 # Fedora
 sudo dnf install @c-development @development-tools cmake python3 perl gawk \
 	patch curl git xz bzip2 ccache pv transmission-common e2fsprogs \
-	squashfs-tools acl openssh-clients
+	squashfs-tools acl openssh-clients qemu-system-x86
 
 # Arch Linux and Manjaro
 sudo pacman -S --needed base-devel cmake python perl gawk patch curl git \
-	xz bzip2 ccache pv transmission-cli e2fsprogs squashfs-tools acl openssh
+	xz bzip2 ccache pv transmission-cli e2fsprogs squashfs-tools acl \
+	openssh qemu-system-x86
 
 # openSUSE
 sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
 	patch curl git xz bzip2 ccache pv transmission-utils fuse2fs \
-	squashfs-tools acl openssh-clients
+	squashfs-tools acl openssh-clients qemu-x86
 ```
 
 - Keep the Roux folder, `output/`, `sources/` and the workspace on a Linux
@@ -382,6 +384,32 @@ Set these in `config/local.conf`:
 - First push backs up the device's frontend to primary storage in case
   something stuffs up.
 
+## Emulation
+
+```sh
+# x86_64 kernel, rootfs and QEMU disks into workspace/emulation/mustardos
+./roux emulate build
+
+# start it in a QEMU window, or pick another cookbook
+./roux emulate run
+./roux emulate run low-fat-mustard
+
+# a blank ROMS disk, as on a freshly flashed card
+./roux emulate reset
+```
+
+- Runs MustardOS as the `qemu-x86_64` device on this PC, for testing
+  without a handheld.
+- Needs `qemu-system-x86_64` from the distribution. Without it, the menu has
+  no Emulation section.
+- Uses KVM when `/dev/kvm` is usable, and slower CPU emulation otherwise.
+- Rebuilding keeps the ROMS disk, and `reset` replaces it.
+- SSH, the web dashboard and SFTP listen on 127.0.0.1, at ports 2222,
+  8080 and 2022.
+- The `ROUX_QEMU_*` settings in `config/local.conf`, or Emulation settings in
+  the menu, change the ports, processors, memory and disk size.
+- The guest console goes to `workspace/emulation/COOKBOOK/console.log`.
+
 ## Optional packages
 
 ```sh
@@ -457,7 +485,6 @@ a feature off and hide its options:
 - `catalogue` hides Catalogue Sets.
 - `wallpaper` turns off video wallpapers and background scaling.
 - `background_play` stops Wasabi playing after it closes.
-- `stage_overlay` turns the stage overlay off.
 - `extra_cores` shows every core and hides Additional Cores.
 - `hook` turns user hook scripts off.
 - `chime` stops the startup chime.

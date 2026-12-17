@@ -1,0 +1,15 @@
+adb: give shells /tmp as TMPDIR
+
+MustardOS has no /data/local/tmp.
+
+--- a/vendor/adb/daemon/shell_service.cpp
++++ b/vendor/adb/daemon/shell_service.cpp
+@@ -280,7 +280,7 @@
+         env["HOSTNAME"] = GetHostName();
+         env["LOGNAME"] = pw->pw_name;
+         env["SHELL"] = shell_path;
+-        env["TMPDIR"] = "/data/local/tmp";
++        env["TMPDIR"] = "/tmp";
+         env["USER"] = pw->pw_name;
+     }
+ 

@@ -1,0 +1,22 @@
+version = 3.4.10
+url = https://github.com/libsdl-org/SDL_image/releases/download/release-{version}/SDL3_image-{version}.tar.gz
+sha256 = 081f583c499b34e0b573d84b7e13cdb6f74328eb35510e1a38504f22a20f7ebb
+style = cmake
+host_depends = host-ninja
+depends = toolchain sdl3 libpng jpeg-turbo zlib
+upstream = https://github.com/libsdl-org/SDL_image release-3.
+
+[options]
+-DSDLIMAGE_SAMPLES=OFF
+-DSDLIMAGE_TESTS=OFF
+-DSDLIMAGE_VENDORED=OFF
+-DSDLIMAGE_DEPS_SHARED=OFF
+-DSDLIMAGE_BACKEND_STB=OFF
+-DSDLIMAGE_PNG=ON
+-DSDLIMAGE_PNG_LIBPNG=ON
+-DSDLIMAGE_JPG=ON
+-DSDLIMAGE_WEBP=OFF
+-DSDLIMAGE_AVIF=OFF
+-DSDLIMAGE_JXL=OFF
+-DSDLIMAGE_TIF=OFF
+-DSDLIMAGE_SVG=OFF

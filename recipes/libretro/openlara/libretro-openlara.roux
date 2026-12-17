@@ -15,7 +15,7 @@ platform=pi
 platform=unix
 
 [options@x86_64]
-platform=unix
+platform=pi
 
 [configure]
 set +u

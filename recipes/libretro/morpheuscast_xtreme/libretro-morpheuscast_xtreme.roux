@@ -20,3 +20,4 @@ platform=armv7-neon-hardfloat
 
 [options@x86_64]
 platform=NOunix
+FORCE_GLES=1

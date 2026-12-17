@@ -11,3 +11,4 @@ outputs = melonds_libretro.so
 [options]
 ARCH=$LIBRETRO_LCPU
 platform=unix
+DISABLE_OPENGL=1

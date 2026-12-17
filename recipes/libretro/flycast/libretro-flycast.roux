@@ -1,7 +1,7 @@
-version = 3ca60892cc2d852cec41a49f9398ec0cf22ed15b
+version = fbe185a064750d94dea8d6a81657a1a89b49d1a9
 url = https://codeload.github.com/flyinghead/flycast/tar.gz/{version}
-file = flycast-3ca60892cc2d.tar.gz
-sha256 = a6a02559d93699628da43f39c06564a7f488065a7645e2fd3d0b2f4791f905b6
+file = flycast-fbe185a06475.tar.gz
+sha256 = d14e31b58777df4417f5bdfbad5b8860ae8dfed11652700e81cd9dd6d1c20a04
 style = libretro
 depends = toolchain
 sysroot = no

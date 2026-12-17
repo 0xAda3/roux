@@ -7,8 +7,7 @@
             "name": "PPSSPP",
             "core": "ext-ppsspp",
             "launcher": "ppsspp.sh",
-            "control": "modern",
-            "stage_overlay": 1
+            "control": "modern"
           }
         }
       }

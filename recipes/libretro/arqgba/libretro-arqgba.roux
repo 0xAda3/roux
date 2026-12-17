@@ -1,7 +1,7 @@
-version = 83fe07bcd8fed3c978d23203b5b4a927c7afb4d7
+version = 61b56a7c98663877c01209b432104bf40dce5c83
 url = https://codeload.github.com/Arqulation/arqGBA/tar.gz/{version}
-file = arqGBA-83fe07bcd8fe.tar.gz
-sha256 = 347d6278acfc508dc0c29c2567f3255e9a0f723750be5461cfa85d0d33bdab71
+file = arqGBA-61b56a7c9866.tar.gz
+sha256 = 40ee0c0f76719ce13967833da63a0083517b9dd23584f8b4a3b05a3c3ca7b941
 style = libretro
 host_depends = host-ninja
 depends = toolchain zlib

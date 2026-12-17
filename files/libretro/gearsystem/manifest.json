@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/drhelius/Gearsystem",
-  "commit": "0a620e2c634724fa707f74a1d6a9d3e94c090328",
+  "commit": "b80cc6ef6f0483b956da5bee1c31ec7a3604eb85",
   "outputs": [
     "gearsystem_libretro.so"
   ],

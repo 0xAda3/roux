@@ -14,5 +14,6 @@ extra = gcem
 -Denable-pulseaudio=OFF
 -Denable-pipewire=OFF
 -Denable-sdl2=OFF
+-Denable-sdl3=OFF
 -Denable-dbus=OFF
 -Denable-network=OFF

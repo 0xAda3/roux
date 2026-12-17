@@ -38,7 +38,7 @@ extra = sdl2 librga@rga
 --disable-libsamplerate
 
 [configure]
-case "${ROUX_SDL2_VIDEO:-kmsdrm}" in
+case "${ROUX_SDL_VIDEO:-kmsdrm}" in
 	mali-fbdev) default_configure ;;
 	mali)
 		mkdir -p "$OBJ"
@@ -78,18 +78,18 @@ case "${ROUX_SDL2_VIDEO:-kmsdrm}" in
 esac
 
 [build]
-case "${ROUX_SDL2_VIDEO:-kmsdrm}" in
+case "${ROUX_SDL_VIDEO:-kmsdrm}" in
 	mali-fbdev) default_build ;;
 	mali | kmsdrm-rga) ninja_build -C "$OBJ" ;;
 	*) return 0 ;;
 esac
 
 [install]
-case "${ROUX_SDL2_VIDEO:-kmsdrm}" in
+case "${ROUX_SDL_VIDEO:-kmsdrm}" in
 	mali-fbdev) make -C "$OBJ" DESTDIR="$OBJ/install" install ;;
 	mali | kmsdrm-rga) DESTDIR="$OBJ/install" ninja -C "$OBJ" install ;;
 	*) return 0 ;;
 esac
 mkdir -p "$PKG$ROUX_LIBDIR"
 cp -a "$OBJ/install$ROUX_LIBDIR"/libSDL2-2.0.so.0* "$PKG$ROUX_LIBDIR/"
-[ "${ROUX_SDL2_VIDEO:-kmsdrm}" != kmsdrm-rga ] || cp -a "$OBJ"/rga-install/usr/lib/librga.so.2* "$PKG$ROUX_LIBDIR/"
+[ "${ROUX_SDL_VIDEO:-kmsdrm}" != kmsdrm-rga ] || cp -a "$OBJ"/rga-install/usr/lib/librga.so.2* "$PKG$ROUX_LIBDIR/"

@@ -1,0 +1,56 @@
+version = 3.4.22
+url = https://github.com/libsdl-org/SDL/releases/download/release-{version}/SDL3-{version}.tar.gz
+sha256 = 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+style = custom
+per_platform = yes
+optimise = speed
+host_depends = host-ninja
+depends = toolchain sdl3 alsa-lib eudev libdrm libglvnd
+extra = librga@rga
+upstream = https://github.com/libsdl-org/SDL release-3.
+
+[configure]
+sdl3_video_configure() {
+	cmake -S "$SRC" -B "$OBJ" -G Ninja \
+		-DCMAKE_TOOLCHAIN_FILE="$ROUX_CMAKE_CROSS" \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR="${ROUX_LIBDIR#/usr/}" \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_RPATH=OFF \
+		-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_RPI=OFF -DSDL_VIVANTE=OFF -DSDL_OPENVR=OFF \
+		-DSDL_OPENGL=OFF -DSDL_OPENGLES=ON -DSDL_VULKAN=OFF -DSDL_RENDER_VULKAN=OFF -DSDL_RENDER_GPU=OFF \
+		-DSDL_ALSA=ON -DSDL_ALSA_SHARED=ON -DSDL_PIPEWIRE=ON -DSDL_PIPEWIRE_SHARED=ON \
+		-DSDL_PULSEAUDIO=ON -DSDL_PULSEAUDIO_SHARED=ON -DSDL_JACK=OFF -DSDL_SNDIO=OFF -DSDL_OSS=OFF \
+		-DSDL_LIBURING=OFF -DSDL_FRIBIDI=OFF -DSDL_LIBTHAI=OFF -DSDL_IBUS=OFF -DSDL_DBUS=ON -DSDL_LIBUDEV=ON \
+		-DSDL_HIDAPI_LIBUSB=OFF "$@"
+}
+case "${ROUX_SDL_VIDEO:-kmsdrm}" in
+	mali-fbdev) sdl3_video_configure -DSDL_MALI=ON -DSDL_KMSDRM=OFF -DSDL_OFFSCREEN=OFF ;;
+	mali) sdl3_video_configure -DSDL_MALI=ON -DSDL_KMSDRM=OFF -DSDL_OFFSCREEN=OFF -DSDL_VULKAN=ON ;;
+	kmsdrm-rga)
+		meson setup "$OBJ/rga" "$SRC/rga" --cross-file "$ROUX_MESON_CROSS" --prefix=/usr --libdir=lib \
+			--buildtype=release -Dlibdrm=false -Dlibrga_demo=false
+		ninja_build -C "$OBJ/rga"
+		DESTDIR="$OBJ/rga-install" ninja -C "$OBJ/rga" install
+		sdl3_video_configure -DSDL_KMSDRM=ON -DSDL_KMSDRM_SHARED=ON -DSDL_KMSDRM_RGA=ON -DSDL_OFFSCREEN=ON \
+			-DCMAKE_C_FLAGS="${CFLAGS:-} -I$OBJ/rga-install/usr/include" \
+			-DCMAKE_REQUIRED_INCLUDES="$OBJ/rga-install/usr/include" \
+			-DCMAKE_SHARED_LINKER_FLAGS="${LDFLAGS:-} -L$OBJ/rga-install/usr/lib -Wl,-rpath-link,$OBJ/rga-install/usr/lib"
+		;;
+	*) return 0 ;;
+esac
+
+[build]
+case "${ROUX_SDL_VIDEO:-kmsdrm}" in
+	mali-fbdev | mali | kmsdrm-rga) ninja_build -C "$OBJ" ;;
+	*) return 0 ;;
+esac
+
+[install]
+case "${ROUX_SDL_VIDEO:-kmsdrm}" in
+	mali-fbdev | mali | kmsdrm-rga) DESTDIR="$OBJ/install" ninja -C "$OBJ" install ;;
+	*) return 0 ;;
+esac
+mkdir -p "$PKG$ROUX_LIBDIR"
+cp -a "$OBJ/install$ROUX_LIBDIR"/libSDL3.so.0* "$PKG$ROUX_LIBDIR/"
+[ "${ROUX_SDL_VIDEO:-kmsdrm}" != kmsdrm-rga ] || cp -a "$OBJ"/rga-install/usr/lib/librga.so.2* "$PKG$ROUX_LIBDIR/"

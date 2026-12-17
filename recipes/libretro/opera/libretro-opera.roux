@@ -1,7 +1,7 @@
-version = 973f5dd1b9a85b9631c837c3de91bfac976487c7
+version = ad9d717a44076282f059830ddf52f716bbd844d2
 url = https://codeload.github.com/libretro/opera-libretro/tar.gz/{version}
-file = opera-libretro-973f5dd1b9a8.tar.gz
-sha256 = fc520360d3c28603250dba5a470384861842972c93c95d64d63cdb41914188dd
+file = opera-libretro-ad9d717a4407.tar.gz
+sha256 = e6d554677d8094f3df2b2b995c1ee4dc99da3dc77b4c536fc094b0b53bf776f7
 style = libretro
 depends = toolchain
 sysroot = no

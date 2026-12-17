@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/mame2003-plus-libretro",
-  "commit": "a2552c12945dcf45c6a85c0f322441bd3d895df3",
+  "commit": "862840471fcc0ad964246cc4b7159a69c3cdcc3c",
   "outputs": [
     "mame2003_plus_libretro.so"
   ],

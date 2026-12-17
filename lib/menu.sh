@@ -486,6 +486,62 @@ ROUX_MENU_BOOT() {
 	done
 }
 
+ROUX_MENU_EMULATION_SETTINGS() {
+	ROUX_ME_RESULT=$(UI_FORM "Emulation settings" "Saved to config/local.conf. They apply the next time QEMU starts; the ROMS disk size applies when it is next made." \
+		ROUX_QEMU_CPUS "Processors" "$ROUX_QEMU_CPUS" '#' \
+		ROUX_QEMU_MEMORY_MIB "Memory (MiB)" "$ROUX_QEMU_MEMORY_MIB" '#' \
+		ROUX_QEMU_USERDATA_MIB "ROMS disk (MiB)" "$ROUX_QEMU_USERDATA_MIB" '#' \
+		ROUX_QEMU_DISPLAY "QEMU display" "$ROUX_QEMU_DISPLAY" '' \
+		ROUX_QEMU_SSH_PORT "SSH port" "$ROUX_QEMU_SSH_PORT" '#' \
+		ROUX_QEMU_WEB_PORT "Web dashboard port" "$ROUX_QEMU_WEB_PORT" '#' \
+		ROUX_QEMU_SFTP_PORT "SFTP port" "$ROUX_QEMU_SFTP_PORT" '#') || return 0
+	ROUX_ME_IFS=$IFS
+	IFS='
+'
+	for ROUX_ME_LINE in $ROUX_ME_RESULT; do
+		ROUX_ME_KEY=${ROUX_ME_LINE%%=*}
+		ROUX_ME_VALUE=${ROUX_ME_LINE#*=}
+		eval "ROUX_ME_OLD=\${$ROUX_ME_KEY:-}"
+		[ "$ROUX_ME_VALUE" != "$ROUX_ME_OLD" ] || continue
+		ROUX_LOCAL_SET "$ROUX_ME_KEY" "$ROUX_ME_VALUE"
+		eval "$ROUX_ME_KEY=\$ROUX_ME_VALUE"
+	done
+	IFS=$ROUX_ME_IFS
+}
+
+ROUX_MENU_EMULATION() {
+	ROUX_MCP_TITLE="Which cookbook to run in QEMU?"
+	ROUX_MEM_BOOK=$(ROUX_MENU_COOKBOOK_PICK) || return 0
+	ROUX_MEM_DIR=$(ROUX_EMU_DIR "$ROUX_MEM_BOOK")
+	while :; do
+		if [ -f "$ROUX_MEM_DIR/rootfs.img" ]; then
+			set -- run "Start MustardOS in a QEMU window" build "Rebuild the QEMU disks"
+		else
+			set -- build "Build the QEMU disks"
+		fi
+		[ ! -f "$ROUX_MEM_DIR/userdata.img" ] || set -- "$@" reset "Replace the ROMS disk with a blank one"
+		set -- "$@" settings "Emulation settings" show "Disks, ports and console log"
+		ROUX_MEM_DO=$(UI_MENU "Emulation" "Runs the $ROUX_MEM_BOOK cookbook as x86_64 MustardOS in QEMU on this PC, for testing without a device." "$@") || return 0
+		case "$ROUX_MEM_DO" in
+			build) ROUX_MENU_RUN "Building the QEMU disks for $ROUX_MEM_BOOK" emulate build "$ROUX_MEM_BOOK" ;;
+			run)
+				if ROUX_EMU_RUNNING "$ROUX_MEM_DIR"; then
+					UI_MESSAGE "Emulation" "QEMU is already running $ROUX_MEM_BOOK."
+					continue
+				fi
+				setsid "$ROUX_ROOT/roux" emulate run "$ROUX_MEM_BOOK" >"$ROUX_MEM_DIR/qemu.log" 2>&1 </dev/null &
+				UI_MESSAGE "Emulation" "MustardOS is starting in its own QEMU window. Close that window to stop it.\n\nSSH: ssh -p $ROUX_QEMU_SSH_PORT root@127.0.0.1\nConsole log: $ROUX_MEM_DIR/console.log\nQEMU log: $ROUX_MEM_DIR/qemu.log"
+				;;
+			reset)
+				UI_CONFIRM "Replace the ROMS disk" "This deletes everything on the $ROUX_MEM_BOOK ROMS disk, as flashing a card would. MustardOS sets it up again on the next start." || continue
+				ROUX_MENU_RUN "Replacing the ROMS disk" emulate reset "$ROUX_MEM_BOOK"
+				;;
+			settings) ROUX_MENU_EMULATION_SETTINGS ;;
+			show) ROUX_MENU_SHOW "Emulation" ROUX_EMU_SHOW "$ROUX_MEM_BOOK" ;;
+		esac
+	done
+}
+
 ROUX_MENU_DISK_MEASURE() {
 	UI_RUN_ACTION "Measuring disk use" "$ROUX_ROOT/roux" -a "$ROUX_ARCH" disk && ROUX_INFO disk --cached >"$1" 2>/dev/null
 }
@@ -651,6 +707,7 @@ ROUX_MENU_DO() {
 		devices) ROUX_MENU_DEVICES ;;
 		base) ROUX_MENU_BASE ;;
 		boot) ROUX_MENU_BOOT ;;
+		emulation) ROUX_MENU_EMULATION ;;
 		health) ROUX_MENU_SHOW "Health check" ROUX_INFO health ;;
 		disk) ROUX_MENU_DISK ;;
 		history) ROUX_MENU_HISTORY ;;
@@ -725,6 +782,7 @@ ROUX_MENU() {
 			ROUX_MN_TARGET="New here? Start with Get started: it checks this machine, builds Roux's own tools and fetches the MustardOS repositories.\n$ROUX_MN_TARGET"
 			set -- setup "Get started: set up this workstation" image "Build device images" flash "Flash an image to a card"
 		fi
+		! ROUX_EMU_QEMU >/dev/null || set -- "$@" emulation "Emulation: run MustardOS in QEMU on this PC"
 		ROUX_MN=$(UI_MENU_CONTEXT=root UI_TUI root-menu "Roux" "$ROUX_MN_TARGET" "$@" \
 			updates "Package updates" \
 			packages "Recipes, cookbooks, sets and overlays" \

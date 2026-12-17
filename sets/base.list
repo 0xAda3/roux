@@ -45,6 +45,11 @@ mesa
 sdl2-image
 sdl2-ttf
 sdl2-mixer
+sdl3
+sdl3-video
+sdl3-image
+sdl3-ttf
+sdl3-mixer
 libxcrypt
 bzip2
 xz
@@ -66,6 +71,7 @@ iptables
 chrony
 dropbear
 openssh-sftp
+adbd
 lz4
 rsync
 wget

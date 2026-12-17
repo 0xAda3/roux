@@ -1,8 +1,8 @@
-version = 34362414999c5cf55e1481d93c3332d460df539d
+version = 9f829672c0260b2cf0171a2fd2a297ae85a7dc51
 url = https://codeberg.org/schelling/dosbox-pure/archive/{version}.tar.gz
 upstream = https://codeberg.org/schelling/dosbox-pure
-file = dosbox-pure-34362414999c.tar.gz
-sha256 = 50dc19b2e2362b5dde39456105a405bc5b33093344c6329f738dc17ddc1df8ae
+file = dosbox-pure-9f829672c026.tar.gz
+sha256 = 482671d9beb058556007ea59b8f15c619d5f0649f78c4150a1755f54e044a927
 style = libretro
 depends = toolchain
 sysroot = no

@@ -1,0 +1,44 @@
+Keep RGB565 textures as RGB565 in the GLES2 renderer.
+
+OpenGL ES 2.0 samples GL_RGB with GL_UNSIGNED_SHORT_5_6_5 directly, so a streaming RGB565
+texture no longer goes through a 32-bit copy converted on the CPU for every update. RGB565
+follows RGBX32 in the supported formats, so formats without alpha still fall back to a
+32-bit format first. Ported from the SDL2 patch of the same name.
+
+--- a/src/render/opengles2/SDL_render_gles2.c	2026-10-28 02:13:19.000000000 +1000
++++ b/src/render/opengles2/SDL_render_gles2.c	2026-12-17 21:42:42.832509268 +1000
+@@ -1232,6 +1232,7 @@
+                 }
+                 break;
+             case SDL_PIXELFORMAT_RGBX32:
++            case SDL_PIXELFORMAT_RGB565:
+                 switch (renderer->target->format) {
+                 case SDL_PIXELFORMAT_RGBA32:
+                     sourceType = GLES2_IMAGESOURCE_TEXTURE_BGR;
+@@ -1282,6 +1283,7 @@
+             sourceType = GLES2_IMAGESOURCE_TEXTURE_RGB;
+             break;
+         case SDL_PIXELFORMAT_RGBX32:
++        case SDL_PIXELFORMAT_RGB565:
+             sourceType = GLES2_IMAGESOURCE_TEXTURE_BGR;
+             break;
+ #ifdef SDL_HAVE_YUV
+@@ -1745,6 +1747,10 @@
+         format = GL_RGBA;
+         type = GL_UNSIGNED_BYTE;
+         break;
++    case SDL_PIXELFORMAT_RGB565:
++        format = GL_RGB;
++        type = GL_UNSIGNED_SHORT_5_6_5;
++        break;
+     case SDL_PIXELFORMAT_INDEX8:
+ #ifdef SDL_HAVE_YUV
+     case SDL_PIXELFORMAT_IYUV:
+@@ -2412,6 +2418,7 @@
+     SDL_AddSupportedTextureFormat(renderer, SDL_PIXELFORMAT_RGBA32);
+     SDL_AddSupportedTextureFormat(renderer, SDL_PIXELFORMAT_BGRX32);
+     SDL_AddSupportedTextureFormat(renderer, SDL_PIXELFORMAT_RGBX32);
++    SDL_AddSupportedTextureFormat(renderer, SDL_PIXELFORMAT_RGB565);
+     SDL_AddSupportedTextureFormat(renderer, SDL_PIXELFORMAT_INDEX8);
+ #ifdef SDL_HAVE_YUV
+     SDL_AddSupportedTextureFormat(renderer, SDL_PIXELFORMAT_YV12);

@@ -12,7 +12,7 @@ ROUX_LIB32() {
 	[ "$ROUX_LIBDIR" = /usr/lib32 ] || ROUX_DIE "Build the 32-bit pack with -a armhf, such as ./roux -a armhf -p $ROUX_PLATFORM lib32"
 
 	set -- $(ROUX_SET_PACKAGES lib32)
-	[ -z "${ROUX_SDL2_VIDEO:-}" ] || set -- "$@" sdl2-video
+	[ -z "${ROUX_SDL_VIDEO:-}" ] || set -- "$@" sdl2-video
 	ROUX_BUILD_MANY "$@"
 
 	ROUX_L32_HOST=$(cat "$ROUX_ROOT/config/arch/$ROUX_ARCH.compat")

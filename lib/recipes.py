@@ -648,6 +648,7 @@ def apply_update(recipe, result, sources):
 def submodule_changes(recipe, commit, packages):
     extras = [entry.split("@", 1) for entry in recipe.get("EXTRA", "").split()]
     changes = []
+    unpinned = []
 
     def walk(source, old_commit, new_commit, prefix):
         repo = git_repo(source)
@@ -673,6 +674,8 @@ def submodule_changes(recipe, commit, packages):
                     previous = upstream_gitlinks(project, old_commit)
                 if inner in previous:
                     raise ValueError(f"upstream no longer uses the submodule at {path}; review {name}")
+                if prefix == "":
+                    unpinned.append(name)
                 continue
             if name not in packages:
                 raise ValueError(f"no recipe named {name} for the submodule at {path}")
@@ -684,6 +687,9 @@ def submodule_changes(recipe, commit, packages):
                 walk(packages[name]["SOURCE"], current, pins[inner], path + "/")
 
     walk(recipe["SOURCE"], recipe["VERSION"], commit, "")
+    if unpinned and commit != recipe["VERSION"]:
+        print(f"Warning: {recipe['NAME']} moves to {short(commit)}, but {len(unpinned)} extra source(s) are not "
+              f"submodules and stay pinned, so check they still match: {' '.join(unpinned)}", flush=True)
     return changes
 
 

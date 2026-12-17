@@ -37,6 +37,9 @@ depends = toolchain libdrm zlib zstd
 [options@jz4770]
 -Dgallium-drivers=etnaviv
 
+[options@qemu]
+-Dgallium-drivers=softpipe
+
 [configure]
 ROUX_MESA_DRIVERS=
 eval "set -- $OPTS"

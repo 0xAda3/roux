@@ -19,6 +19,7 @@ export ROUX_ROOT
 . "$ROUX_ROOT/lib/flash.sh"
 . "$ROUX_ROOT/lib/base.sh"
 . "$ROUX_ROOT/lib/boot.sh"
+. "$ROUX_ROOT/lib/emulation.sh"
 . "$ROUX_ROOT/lib/update.sh"
 . "$ROUX_ROOT/lib/frontend.sh"
 . "$ROUX_ROOT/lib/lib32.sh"
@@ -149,6 +150,14 @@ Building:
                         and boot image on Allwinner, the kernel, device tree and bootloader on Rockchip
   boot show DEVICE      What boot/DEVICE holds and when it was last built
   boot unpack DEVICE    Unpack the boot partition of DEVICE's base kit into workspace/boot/DEVICE/kit to compare
+  emulate build [COOKBOOK]
+                        Build the x86_64 kernel, rootfs and QEMU disks into workspace/emulation/COOKBOOK
+  emulate run [COOKBOOK]
+                        Start MustardOS in QEMU on this PC (needs qemu-system-x86_64)
+  emulate reset [COOKBOOK]
+                        Replace the QEMU ROMS disk with a blank one, as on a freshly flashed card
+  emulate show [COOKBOOK]
+                        The QEMU disks, settings and forwarded ports
 USAGE_TEXT
 }
 
@@ -366,7 +375,7 @@ ROUX_MAIN() {
 
 	case "$COMMAND" in
 		fetch | fetch-all | updates | bump | sync) ROUX_BUILD host-curl ;;
-		build | toolchain | package | rootfs | image | verify | shrink | test-image | overlay | xtool | release | base | boot | update | frontend | lib32) ROUX_BUILD host-tools ;;
+		build | toolchain | package | rootfs | image | verify | shrink | test-image | overlay | xtool | release | base | boot | update | frontend | lib32 | emulate) ROUX_BUILD host-tools ;;
 	esac
 
 	case "$COMMAND" in
@@ -416,6 +425,7 @@ ROUX_MAIN() {
 		repos) [ $# -le 1 ] || USAGE; ROUX_REPOS "$@" ;;
 		base) ROUX_BASE "$@" ;;
 		boot) ROUX_BOOT "$@" ;;
+		emulate) ROUX_EMULATE "$@" ;;
 		update) ROUX_UPDATE "$@" ;;
 		cookbook) [ $# -ge 1 ] || USAGE; ROUX_COOKBOOK "$@" ;;
 		frontend) ROUX_FRONTEND "$@" ;;

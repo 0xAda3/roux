@@ -28,8 +28,7 @@ replace-with = "vendored-sources"
 directory = "$SRC/vendor"
 
 [target.$ROUX_RUST_TARGET]
-linker = "${ROUX_CROSS}gcc"
-rustflags = ["-C", "link-arg=--sysroot=$ROUX_SYSROOT"]
+rustflags = ["-C", "linker=${ROUX_CROSS}gcc", "-C", "link-arg=--sysroot=$ROUX_SYSROOT"]
 CONFIG
 PKG_CONFIG_ALLOW_CROSS=1 CC="${ROUX_CROSS}gcc --sysroot=$ROUX_SYSROOT" CFLAGS="$CFLAGS" PATH="$ROUX_HOST/lib/rust/bin:$PATH" \
 	CARGO_HOME="$BLD/cargo-home" cargo build --release --offline --locked --no-default-features --target "$ROUX_RUST_TARGET" --jobs "$ROUX_JOBS"

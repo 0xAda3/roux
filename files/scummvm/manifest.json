@@ -6,8 +6,7 @@
           "scummvm": {
             "name": "ScummVM",
             "core": "ext-scummvm",
-            "launcher": "scummvm.sh",
-            "stage_overlay": 1
+            "launcher": "scummvm.sh"
           }
         }
       }

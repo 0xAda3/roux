@@ -44,8 +44,7 @@ replace-with = "vendored-sources"
 directory = "$SRC/vendor"
 
 [target.$ROUX_RUST_TARGET]
-linker = "${ROUX_CROSS}gcc"
-rustflags = ["-C", "link-arg=--sysroot=$ROUX_SYSROOT"]
+rustflags = ["-C", "linker=${ROUX_CROSS}gcc", "-C", "link-arg=--sysroot=$ROUX_SYSROOT"]
 CONFIG
 BINDGEN_EXTRA_CLANG_ARGS="--target=$ROUX_RUST_TARGET --sysroot=$ROUX_SYSROOT -isystem $(${ROUX_CROSS}gcc -print-file-name=include)" PATH="$ROUX_HOST/lib/rust/bin:$PATH" CARGO_HOME="$BLD/cargo-home" cargo build --release --offline --target $ROUX_RUST_TARGET --jobs "$ROUX_JOBS"
 cp target/$ROUX_RUST_TARGET/release/libgametank_libretro.so "$SRC/gametank_libretro.so"
