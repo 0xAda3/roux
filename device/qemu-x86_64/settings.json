@@ -1,0 +1,97 @@
+{
+  "audio": {
+    "control": "Master",
+    "pf_internal": "alsa_output.pci-0000_00_02.0.analog-stereo"
+  },
+  "battery": {
+    "size": 5000
+  },
+  "board": {
+    "bluetooth": 0,
+    "controller_name": "Deeplay-keys",
+    "hdmi": 0,
+    "lid": 0,
+    "name": "qemu-x86_64",
+    "network": 1,
+    "portmaster": 0,
+    "stick": 0,
+    "touch": 0
+  },
+  "cpu": {
+    "available": "/run/muos/virtual/cpu_available",
+    "cores": 4,
+    "default": "performance",
+    "governor": "/run/muos/virtual/cpu_governor",
+    "io_is_busy": "/run/muos/virtual/cpu_io_is_busy",
+    "max_freq": "/run/muos/virtual/cpu_max_freq",
+    "max_freq_default": 3000000,
+    "min_freq": "/run/muos/virtual/cpu_min_freq",
+    "min_freq_default": 1000000,
+    "path_thermal": "/sys/class/thermal/thermal_zone0/temp /sys/class/thermal/thermal_zone1/temp",
+    "sampling_down_factor": "/run/muos/virtual/cpu_sampling_down_factor",
+    "sampling_rate": "/run/muos/virtual/cpu_sampling_rate",
+    "up_threshold": "/run/muos/virtual/cpu_up_threshold"
+  },
+  "gpu": {
+    "max_freq_default": 0
+  },
+  "led": {
+    "rgb": 0
+  },
+  "mux": {
+    "height": 480,
+    "width": 640
+  },
+  "network": {
+    "iface": "eth0",
+    "module": "virtio_net",
+    "name": "virtio_net",
+    "type": "ethernet"
+  },
+  "screen": {
+    "bright_invert": 0,
+    "colour": "/run/muos/virtual/colour_temperature",
+    "device": "/dev/dri/card0",
+    "external": {
+      "height": 480,
+      "width": 640
+    },
+    "height": 480,
+    "internal": {
+      "height": 480,
+      "width": 640
+    },
+    "orientation": 0,
+    "path_drm": "/dev/dri/card0",
+    "refresh": 60,
+    "rotate": 0,
+    "width": 640
+  },
+  "sdl": {
+    "blitter_disabled": 1,
+    "name": "QEMU Keyboard",
+    "rotation": 0,
+    "scaler": 0
+  },
+  "storage": {
+    "boot": {
+      "active": 0,
+      "dev": "vdz",
+      "sep": ""
+    },
+    "rom": {
+      "active": 0,
+      "dev": "vdb",
+      "sep": ""
+    },
+    "root": {
+      "dev": "vda",
+      "sep": ""
+    },
+    "sdcard": {
+      "dev": "vdc",
+      "num": "",
+      "sep": ""
+    }
+  }
+}

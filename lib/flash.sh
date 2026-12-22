@@ -31,8 +31,8 @@ ROUX_FLASH() {
 	case "$ROUX_FL_IMAGE" in *.img | *.img.xz) ;; *) ROUX_DIE "$ROUX_FL_IMAGE is not an .img or .img.xz" ;; esac
 	[ -b "$ROUX_FL_TARGET" ] || ROUX_DIE "$ROUX_FL_TARGET is not a block device. $ROUX_FLASH_USAGE"
 
-	ROUX_FL_SIZE=$(python3 -I "$ROUX_ROOT/tools/flash.py" size "$ROUX_FL_IMAGE") || exit 1
-	ROUX_FL_INFO=$(python3 -I "$ROUX_ROOT/tools/flash.py" check "$ROUX_FL_TARGET" "$ROUX_FL_SIZE") || exit 1
+	ROUX_FL_SIZE=$(python3 -I "$ROUX_ROOT/lib/tools/flash.py" size "$ROUX_FL_IMAGE") || exit 1
+	ROUX_FL_INFO=$(python3 -I "$ROUX_ROOT/lib/tools/flash.py" check "$ROUX_FL_TARGET" "$ROUX_FL_SIZE") || exit 1
 
 	printf '\n  Image   %s\n' "$ROUX_FL_IMAGE"
 	printf '          %s, built %s\n' "$(numfmt --to=iec-i --suffix=B "$ROUX_FL_SIZE" | sed 's/[KMGT]/ &/')" "$(date -r "$ROUX_FL_IMAGE" '+%Y-%m-%d %H:%M')"
@@ -64,7 +64,7 @@ ROUX_FLASH() {
 
 	ROUX_FL_START=$(date +%s)
 	ROUX_FL_RC=0
-	python3 -I "$ROUX_ROOT/tools/flash.py" write "$ROUX_FL_IMAGE" "$ROUX_FL_TARGET" $ROUX_FL_VERIFY || ROUX_FL_RC=$?
+	python3 -I "$ROUX_ROOT/lib/tools/flash.py" write "$ROUX_FL_IMAGE" "$ROUX_FL_TARGET" $ROUX_FL_VERIFY || ROUX_FL_RC=$?
 	[ -z "$ROUX_FL_GRANTED" ] || ${ROUX_SUDO:-sudo} setfacl -x "u:$(id -un)" "$ROUX_FL_TARGET" || :
 	[ "$ROUX_FL_RC" = 0 ] || exit "$ROUX_FL_RC"
 

@@ -755,11 +755,12 @@ MENU_DETAILS = {
         "devices": ("Browse device layouts, boot sources, base kits and image details.", "devices"),
         "health": ("Check the workstation, toolchain, repositories and device sources.", "health"),
         "disk": ("Measure storage use and review files eligible for cleanup.", "disk"),
+        "runs": ("Read the full log of anything the menu has run, newest first.", "history"),
         "history": ("Inspect recent, failed or slow package builds.", "history"),
     },
     "Settings": {
         "setup": ("Check this machine again, rebuild any of Roux's own tools that are missing and update the repositories.", "setup"),
-        "settings": ("Review and edit the workstation’s build preferences.", ""),
+        "settings": ("Change anything about how Roux builds, in sections.", ""),
         "target": ("Choose the architecture and platform for subsequent builds.", ""),
         "repos": ("Update the local MustardOS repositories.", "repos"),
     },
@@ -1420,6 +1421,7 @@ def progress_line(text):
     return (percent and any(text.find(mark, percent.end()) >= 0 for mark in ("ETA", "]", "|"))) or BAR.search(text)
 
 
+PROGRESS = re.compile(r"^(?:\d\d:\d\d:\d\d  )?>>> Progress: (\d+) of (\d+) packages, (.+)$")
 BUILD_PHASE = re.compile(r"^(?:\d\d:\d\d:\d\d  )?>>> Phase: (\S+) \| (.+)$")
 BUILDING = re.compile(r"^(\d\d:\d\d:\d\d  )?>>> Building (?!the )([a-z0-9][a-z0-9.+_-]*)( .*\))$")
 BUILT = re.compile(r"^(\d\d:\d\d:\d\d  )?>>> Built (\S+) in (\S+)$")
@@ -1442,9 +1444,15 @@ class Tail:
         self.logs = {}
         self.built = self.failed = 0
         self.percent = None
+        self.overall = None
+        self.since = {}
 
     def add(self, segment):
         if self.merge:
+            overall = PROGRESS.match(segment)
+            if overall:
+                self.overall = int(overall[1]), int(overall[2]), overall[3]
+                return
             log = re.fullmatch(r"(?:\d\d:\d\d:\d\d  )?>>> Package log: (\S+) \| (.+)", segment)
             if log and log[1] in self.building:
                 self.logs[log[1]] = log[2]
@@ -1484,6 +1492,7 @@ class Tail:
             if start:
                 record = [segment]
                 self.building[start.group(2)] = record
+                self.since[start.group(2)] = time.time()
                 self.lines.append(record)
                 return
         self.lines.append([segment])
@@ -1529,8 +1538,29 @@ class Tail:
 
 
 def elapsed(start, end=None):
-    seconds = int((end or time.time()) - start)
+    seconds = int((time.time() if end is None else end) - start)
     return f"{seconds // 3600}:{seconds // 60 % 60:02d}:{seconds % 60:02d}" if seconds >= 3600 else f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def usual_times():
+    found = {}
+    try:
+        with open(os.path.join(os.environ.get("UI_DISK_PATH", ""), "history.tsv"), encoding="utf-8") as handle:
+            for line in handle:
+                part = line.rstrip("\n").split("\t")
+                if len(part) > 7 and part[1] == "built" and part[7].isdigit():
+                    found[part[2]] = int(part[7])
+    except OSError:
+        pass
+    return found
+
+
+def paused():
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.state/paused"), encoding="utf-8") as handle:
+            return handle.read().strip()
+    except OSError:
+        return ""
 
 
 def run_follow(screen, title, path, pid, package=False):
@@ -1550,6 +1580,7 @@ def run_follow(screen, title, path, pid, package=False):
     hold = not package and os.environ.get("UI_FOLLOW_HOLD") == "1"
     ended = None
     selected = None
+    usual = {} if package else usual_times()
     spin = 0
     last_view = None
     while True:
@@ -1561,6 +1592,8 @@ def run_follow(screen, title, path, pid, package=False):
         spin = (spin + 1) % len(SPINNER)
         if cancelling[0]:
             state = f"{C['bad']}Cancelling, waiting for cleanup"
+        elif running and paused():
+            state = f"{C['bad']}Paused, {paused()}"
         elif running:
             state = f"{C['accent']}{SPINNER[spin]} Running"
         else:
@@ -1579,6 +1612,12 @@ def run_follow(screen, title, path, pid, package=False):
             bar = columns - 12
             filled = int(bar * tail.percent / 100)
             out.append(f" {C['accent']}{'█' * filled}{C['dim']}{'░' * (bar - filled)}{RESET} {tail.percent:5.1f}%")
+        elif tail.overall and running and tail.building:
+            done, total, left = tail.overall
+            words = f"{done} of {total} packages, {left}"
+            bar = max(10, columns - len(words) - 5)
+            filled = int(bar * done / total)
+            out.append(f" {C['accent']}{'█' * filled}{C['dim']}{'░' * (bar - filled)}{RESET}  {fit(words, columns - bar - 4)}")
         else:
             out.append(f" {C['dim']}{'─' * (columns - 2)}{RESET}")
         if running and tail.building:
@@ -1589,10 +1628,10 @@ def run_follow(screen, title, path, pid, package=False):
             first = max(0, names.index(selected) - limit + 1) if selected else 0
             visible_names = names[first:first + limit]
             for name in visible_names:
-                record = tail.building[name]
                 phase = tail.phases.get(name, "Starting")
-                stamp = STAMP.match(record[0])
-                since = f"  (started {stamp[1]})" if stamp else ""
+                since = f" · {elapsed(tail.since[name])}" if name in tail.since else ""
+                if name in usual:
+                    since += f", usually {elapsed(0, usual[name])}" if usual[name] else ""
                 prefix = "›" if name == selected else " "
                 out.append(prefix + fit(f"{name} · {phase}{since}", columns - 2))
             if len(names) > limit:

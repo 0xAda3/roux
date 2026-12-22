@@ -34,6 +34,10 @@ ROUX_STARTUP_RUN() {
 	printf '\n>>> Checking this machine\n'
 	wait "$ROUX_SR_HOST" || :
 	cat "$ROUX_SR_DIR/host.txt"
+	ROUX_SR_MACHINE=$(python3 -I "$ROUX_ROOT/lib/machine.py" 2>/dev/null) || :
+	[ -z "$ROUX_SR_MACHINE" ] || printf '\n%s\n' "$ROUX_SR_MACHINE"
+	printf '\n>>> Checking storage speed\n'
+	python3 -I "$ROUX_ROOT/lib/storage.py" 2>/dev/null || :
 	printf '\n>>> Checking recipe sources\n'
 	ROUX_SOURCES_TOOL status "$ROUX_SOURCES" "$ROUX_OUT_ROOT" "$ROUX_SR_DIR/sources.txt" || :
 	printf '\n>>> Checking for package updates\n'

@@ -1,6 +1,6 @@
 #!/bin/sh
 
-ROUX_HOST_LIST=$ROUX_ROOT/config/host.list
+ROUX_HOST_LIST=$ROUX_ROOT/lib/host.list
 
 ROUX_HOST_PROGRAMS() {
 	awk -F'|' -v need="$1" '

@@ -1,0 +1,77 @@
+{
+  "audio": {
+    "swap_cset": "DAC Swap"
+  },
+  "battery": {
+    "boot_mode": "i2c:6:0x34:0x20:0x04",
+    "size": 2900
+  },
+  "board": {
+    "bluetooth": 0,
+    "controller_name": "Deeplay-keys",
+    "module_build": "#1 SMP PREEMPT Wed Jan 29 05:14:51 UTC 2025",
+    "module_extra": "uinput:uinput.ko",
+    "modules_load": "fuse simplepad dc_sunxi",
+    "modules_unload": "simplepad dc_sunxi",
+    "name": "mgx-zero28",
+    "network": 1,
+    "portmaster": 1,
+    "rumble": "/sys/class/power_supply/axp2202-battery/moto",
+    "rumble_gpio_dir": "out",
+    "sdl_map": "060000006d750000060000006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+    "stick": 2,
+    "swap": "/sys/class/power_supply/axp2202-battery/nds_pwrkey"
+  },
+  "cpu": {
+    "max_freq_default": 2000000,
+    "min_freq_default": 408000
+  },
+  "led": {
+    "rgb": 0
+  },
+  "mux": {
+    "height": 480,
+    "hide_task": "Network Tasks/Enable Wi-Fi (8188eu).sh",
+    "width": 640
+  },
+  "network": {
+    "autoload": 1,
+    "load_method": "module",
+    "module": "kernel/drivers/net/wireless/rtl8189es/8189es.ko",
+    "name": "8189es"
+  },
+  "screen": {
+    "bright_invert": 1,
+    "capture_rotate": 270,
+    "dispdbg": 1,
+    "fb_swap": 1,
+    "height": 480,
+    "internal": {
+      "height": 480,
+      "width": 640
+    },
+    "orientation": 270,
+    "refresh": "59.987",
+    "rotate_pivot_x": 240,
+    "rotate_pivot_y": 240,
+    "set_alpha": 1,
+    "splash_rotate": 90,
+    "width": 640
+  },
+  "sdl": {
+    "name": "muOS-Keys",
+    "rotation": 1
+  },
+  "storage": {
+    "boot": {
+      "active": 1,
+      "num": 4
+    },
+    "exfat": "fuse",
+    "rom": {
+      "active": 1,
+      "label": "ROMS"
+    },
+    "wait_module": "fuse"
+  }
+}

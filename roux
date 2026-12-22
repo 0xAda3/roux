@@ -5,6 +5,8 @@ set -eu
 ROUX_ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 export ROUX_ROOT
 
+. "$ROUX_ROOT/lib/temp.sh"
+. "$ROUX_ROOT/lib/config.sh"
 . "$ROUX_ROOT/lib/common.sh"
 . "$ROUX_ROOT/lib/host.sh"
 . "$ROUX_ROOT/lib/fetch.sh"
@@ -14,6 +16,7 @@ export ROUX_ROOT
 . "$ROUX_ROOT/lib/release.sh"
 . "$ROUX_ROOT/lib/ui.sh"
 . "$ROUX_ROOT/lib/menu.sh"
+. "$ROUX_ROOT/lib/settings.sh"
 . "$ROUX_ROOT/lib/xtool.sh"
 . "$ROUX_ROOT/lib/image.sh"
 . "$ROUX_ROOT/lib/flash.sh"
@@ -22,9 +25,11 @@ export ROUX_ROOT
 . "$ROUX_ROOT/lib/emulation.sh"
 . "$ROUX_ROOT/lib/update.sh"
 . "$ROUX_ROOT/lib/frontend.sh"
+. "$ROUX_ROOT/lib/devices.sh"
 . "$ROUX_ROOT/lib/lib32.sh"
 . "$ROUX_ROOT/lib/self.sh"
 . "$ROUX_ROOT/lib/startup.sh"
+. "$ROUX_ROOT/lib/instance.sh"
 
 USAGE_TEXT() {
 	cat <<USAGE_TEXT
@@ -35,13 +40,17 @@ Usage: roux [-a|--arch ARCH] [-p|--platform PLATFORM] [-b|--board BOARD] COMMAND
                         --check only checks the host, offline, and changes nothing
 
   ARCH is aarch64 (default), x86_64 or armhf (the 32-bit side of aarch64 devices), from config/arch
-  PLATFORM is one of config/platform (./roux devices shows them), and sets ARCH
-  BOARD is a device from config/release/image.conf, such as tui-smpro-s, and sets PLATFORM;
-                        packages with [options@BOARD] or patches/PKG/BOARD build just for it
+  PLATFORM is one of device/platform (./roux devices shows them), and sets ARCH
+  BOARD is a device from device/, such as tui-smpro-s, and sets PLATFORM;
+                        packages with [options@BOARD] or packages/patches/PKG/BOARD build just for it
 
 Release images:
   devices               List the devices: platform, chip, base kit, boot sources and last image
   device DEVICE         Everything Roux knows about one device
+  device settings DEVICE
+                        Its hardware settings, with the common and platform ones filled in
+  device add DEVICE PLATFORM
+                        Start a new device: write its folder in device/ and list what it still needs
   image [-k|--kernel stock|roux] [-c|--cookbook NAME] DEVICE...|all
                         Build complete device images into workspace/device: the Roux userland, internal, the
                         frontend, emulators and libretro cores, sized by config/settings.conf. --kernel roux puts
@@ -78,7 +87,7 @@ Release images:
   frontend database     Write the frontend's compile_commands.json with Roux's toolchain
   frontend format [--check] [FILE]...
                         Format the frontend's sources with its pinned clang-format, or only check them
-  test-image            The same as image ROUX_TEST_DEVICE (config/roux.conf, RG35XX-H unless changed)
+  test-image            The same as image ROUX_TEST_DEVICE (config/settings.conf, RG35XX-H unless changed)
 
 Building:
   build PACKAGE...      Build packages and everything they depend on
@@ -98,14 +107,14 @@ Building:
                         Check that the hosts serving sources are online, that cached sources match their
                         recipes and that missing ones still download;
                         --upstream downloads every source (or the named packages') and compares it with its recipe
-  sources-index         Record the content hashes of cached sources in config/sources.tree, so a source that
+  sources-index         Record the content hashes of cached sources in packages/sources.tree, so a source that
                         upstream packs again with the same files is still accepted
   package NAME          Pack an installable runtime tarball for the selected platform or architecture
-  lib32                 With -a armhf -p PLATFORM: build sets/lib32.list and pack it as the platform's 32-bit
+  lib32                 With -a armhf -p PLATFORM: build packages/sets/lib32.list and pack it as the platform's 32-bit
                         library squashfs, which images mount at /usr/lib32
   rootfs SET            Assemble a runtime tree from a package set in sets/
   board-rootfs SET      With -b BOARD: build the set's board packages and stage them as that board's overlay
-  xtool [DIR]           Write the emulator toolchain environments config/release/platforms.conf names (default output/<arch>/xtool)
+  xtool [DIR]           Write the emulator toolchain environments the platforms name (default output/<arch>/xtool)
   overlay SET           Assemble a set and pack it as a tarball to lay over a rootfs
   list                  List every recipe with its version, and any update the last check found
   health                Check the host, toolchain, repositories, cores, base kits and boot sources in one report
@@ -121,14 +130,20 @@ Building:
                         sha256 and change version and sha256 in the recipe. A core's submodule recipes,
                         and recipes sharing its source, move with it; recipes with hold = stay put
   sync [CORE]...        Bring cores' submodule recipes in line with the commits the cores pin
-  check-cores [CORE]... Check that libretro cores are laid out as recipes/libretro/README.md describes
+  settings              Show every setting and its value
+  settings set KEY VALUE
+                        Save one setting for this computer
+  settings reset KEY    Go back to the default
+  check-settings        Check the settings file and your own values
+  check-devices         Check every device's hardware settings
+  check-cores [CORE]... Check that libretro cores are laid out as packages/recipes/libretro/README.md describes
   check-deps [PACKAGE]... Check that built packages declare every package whose libraries they link
   clean PACKAGE...      Remove the build, install tree and stamp of packages
   relocate [PREV_DIR]   Update local paths after moving the builder
   release run ACTION... Run the older release builder directly, such as: release run maintenance cheats
   repos [DIR]           Clone or fast-forward the MustardOS repositories in config/repos.list, into DIR if given
                         (saved); otherwise uses repositories already beside Roux, or asks (workspace/repos by default)
-  base list             List the device base images in images/base and their parts
+  base list             List the device base images in device/ and their parts
   base new DEVICE IMAGE [ROOTFS]
                         Make a base image for a new device from a full disk image
   base probe SRC [PART] Inspect the stock partition table and boot root before extracting anything
@@ -138,7 +153,7 @@ Building:
                         Read a stock card (such as /dev/sdd) or image: make its base image and keep its
                         kernel modules, firmware, vendor libraries and a report in workspace/rip
   base unpack DEVICE    Unpack a base image's parts into workspace/base-edit to change them (or userdata)
-  base pack DEVICE      Pack the changed parts back into images/base (or images/user for userdata)
+  base pack DEVICE      Pack the changed parts back into device/ (userdata goes in device/common)
   base bootfs DEVICE PART MIB [DROP]...
                         Rebuild a base image's boot FAT at MIB, labelled BOOT with its serial kept, without
                         the DROP paths, and move the partitions after it down
@@ -148,7 +163,7 @@ Building:
   boot build DEVICE...|all
                         Build a device's boot parts into workspace/boot/DEVICE: the device tree, boot package
                         and boot image on Allwinner, the kernel, device tree and bootloader on Rockchip
-  boot show DEVICE      What boot/DEVICE holds and when it was last built
+  boot show DEVICE      What device/DEVICE/boot holds and when it was last built
   boot unpack DEVICE    Unpack the boot partition of DEVICE's base kit into workspace/boot/DEVICE/kit to compare
   emulate build [COOKBOOK]
                         Build the x86_64 kernel, rootfs and QEMU disks into workspace/emulation/COOKBOOK
@@ -277,26 +292,24 @@ ROUX_MAIN() {
 		set -- "$ROUX_MC_COMMAND" "$@"
 	fi
 
+	ROUX_JOIN_OLD_SETTINGS "$ROUX_ROOT"
 	if [ -z "${ROUX_PYTHON_CHECKED:-}" ]; then
 		if [ "${1:-}" = setup ]; then
 			ROUX_HOST_PRECHECK all || exit 1
 		else
 			ROUX_HOST_PRECHECK python3 || exit 1
 		fi
-		ROUX_PC_STAMP=$ROUX_ROOT/config/local/.python-checked
-		ROUX_PC_KEY=$(stat -L -c '%n %Y %s' "$(command -v python3)" "$ROUX_ROOT/config/host.list" "$ROUX_ROOT/lib/host.py" 2>/dev/null) || ROUX_PC_KEY=
+		ROUX_PC_STAMP=$ROUX_ROOT/.state/python
+		ROUX_PC_KEY=$(stat -L -c '%n %Y %s' "$(command -v python3)" "$ROUX_ROOT/lib/host.list" "$ROUX_ROOT/lib/host.py" 2>/dev/null) || ROUX_PC_KEY=
 		if [ "${1:-}" = setup ] || [ -z "$ROUX_PC_KEY" ] || [ "$(cat "$ROUX_PC_STAMP" 2>/dev/null)" != "$ROUX_PC_KEY" ]; then
 			python3 -I "$ROUX_ROOT/lib/host.py" python || exit 1
-			mkdir -p "$ROUX_ROOT/config/local"
+			mkdir -p "$ROUX_ROOT/.state"
 			[ -z "$ROUX_PC_KEY" ] || printf '%s\n' "$ROUX_PC_KEY" >"$ROUX_PC_STAMP"
 		fi
 		ROUX_PYTHON_CHECKED=1
 		export ROUX_PYTHON_CHECKED
 	fi
-	case "${1:-}" in devices | device | list | owns | why | compare | plan | disk | history | health | mirror) ;; *) false ;; esac ||
-	if [ -z "${ROUX_SESSION:-}" ]; then
-		ROUX_SWAP_NOTE=$(python3 -I "$ROUX_ROOT/lib/memory.py" noswap $$ 2>&1) || ROUX_WARN "$ROUX_SWAP_NOTE"
-	fi
+	ROUX_ONE_INSTANCE "$@"
 
 	if [ "${1:-}" = relocate ]; then
 		shift
@@ -304,15 +317,20 @@ ROUX_MAIN() {
 		exec python3 "$ROUX_ROOT/lib/relocate.py" "$@"
 	fi
 
-	ROUX_LOCATION=$ROUX_ROOT/config/local/.roux-root
+	ROUX_LOCATION=$ROUX_ROOT/.state/root
 	if [ -f "$ROUX_LOCATION" ]; then
 		[ "$(cat "$ROUX_LOCATION")" = "$ROUX_ROOT" ] || ROUX_DIE "This checkout moved. Run ./roux relocate first"
 	else
-		mkdir -p "$ROUX_ROOT/config/local"
+		mkdir -p "$ROUX_ROOT/.state"
 		printf '%s\n' "$ROUX_ROOT" >"$ROUX_LOCATION"
 	fi
 
 	ROUX_LOAD_CONFIG
+	ROUX_INSTANCE_PLACES
+	case "${1:-}" in devices | device | list | owns | why | compare | plan | disk | history | health | mirror) ;; *) false ;; esac ||
+	if [ -z "${ROUX_SESSION:-}" ]; then
+		ROUX_SWAP_NOTE=$(python3 -I "$ROUX_ROOT/lib/memory.py" noswap $$ 2>&1) || ROUX_WARN "$ROUX_SWAP_NOTE"
+	fi
 	# Only the Roux started by hand checks for updates; the ones it runs inherit its session and its lock.
 	[ -n "${ROUX_SESSION:-}" ] || [ "${1:-} ${2:-}" = "setup --check" ] || ROUX_SELF_UPDATE_CHECK "$@"
 	if [ -z "${ROUX_SESSION:-}" ] || [ ! -d "$ROUX_SESSION" ] || [ "${ROUX_SESSION_KEY:-}" != "$ROUX_ARCH/$ROUX_PLATFORM" ]; then
@@ -366,6 +384,7 @@ ROUX_MAIN() {
 	if [ -z "${ROUX_HOST_CHECKED:-}" ]; then
 		case "$COMMAND" in
 			fetch | fetch-all | updates | bump | sync | build | rebuild | toolchain | package | rootfs | image | verify | shrink | test-image | overlay | xtool | release | base | boot | update | frontend | lib32)
+				python3 -I "$ROUX_ROOT/lib/memory.py" disk || exit 1
 				ROUX_HOST_CHECK quick || exit 1
 				ROUX_HOST_CHECKED=1
 				export ROUX_HOST_CHECKED
@@ -373,7 +392,11 @@ ROUX_MAIN() {
 		esac
 	fi
 
-	case "$COMMAND" in
+	case "$COMMAND ${1:-}" in
+		"base list" | "boot list") ROUX_LISTING=1 ;;
+		*) ROUX_LISTING= ;;
+	esac
+	[ -n "$ROUX_LISTING" ] || case "$COMMAND" in
 		fetch | fetch-all | updates | bump | sync) ROUX_BUILD host-curl ;;
 		build | toolchain | package | rootfs | image | verify | shrink | test-image | overlay | xtool | release | base | boot | update | frontend | lib32 | emulate) ROUX_BUILD host-tools ;;
 	esac
@@ -396,7 +419,18 @@ ROUX_MAIN() {
 		rootfs) [ $# -eq 1 ] || USAGE; ROUX_ROOTFS "$1" ;;
 		board-rootfs) [ $# -eq 1 ] || USAGE; ROUX_BOARD_ROOTFS "$1" ;;
 		devices) ROUX_INFO devices ;;
-		device) [ $# -eq 1 ] || USAGE; ROUX_INFO device "$1" ;;
+		device)
+			if [ "${1:-}" = add ]; then
+				shift
+				ROUX_DEVICE_ADD "$@"
+			elif [ "${1:-}" = settings ]; then
+				[ $# -eq 2 ] || USAGE
+				python3 -I "$ROUX_ROOT/lib/devicetree.py" list "$ROUX_ROOT" "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"
+			else
+				[ $# -eq 1 ] || USAGE
+				ROUX_INFO device "$1"
+			fi
+			;;
 		disk) ROUX_INFO disk "$@" ;;
 		tidy) [ $# -ge 1 ] || USAGE; ROUX_INFO tidy "$@" ;;
 		history) ROUX_INFO history "$@" ;;
@@ -412,8 +446,11 @@ ROUX_MAIN() {
 		list) ROUX_LIST ;;
 		updates) ROUX_UPDATES "$@" ;;
 		bump) [ $# -eq 1 ] || USAGE; ROUX_BUMP "$1" ;;
-		check-cores) python3 -I "$ROUX_ROOT/tools/check-cores.py" "$ROUX_ROOT" "${ROUX_REPO_ROOT:-}" "$@" ;;
-		check-deps) python3 -I "$ROUX_ROOT/tools/check-deps.py" "$ROUX_RECIPE_CACHE" "$ROUX_OUT" "$@" ;;
+		settings) ROUX_SETTINGS "$@" ;;
+		check-settings) [ $# -eq 0 ] || USAGE; ROUX_CHECK_SETTINGS ;;
+		check-devices) [ $# -eq 0 ] || USAGE; python3 -I "$ROUX_ROOT/lib/devicetree.py" check "$ROUX_ROOT" ;;
+		check-cores) python3 -I "$ROUX_ROOT/lib/tools/check-cores.py" "$ROUX_ROOT" "${ROUX_REPO_ROOT:-}" "$@" ;;
+		check-deps) python3 -I "$ROUX_ROOT/lib/tools/check-deps.py" "$ROUX_RECIPE_CACHE" "$ROUX_OUT" "$@" ;;
 		clean) [ $# -gt 0 ] || USAGE; for P in "$@"; do ROUX_CLEAN "$P"; done ;;
 		release)
 			case "${1:-}" in

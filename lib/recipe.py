@@ -20,23 +20,20 @@ SHA_FOR = re.compile(r"^sha256@([0-9A-Za-z.+_-]+)$")
 def scopes():
     root = os.environ.get("ROUX_ROOT", ".")
     found = set()
-    for folder in ("arch", "platform"):
-        directory = os.path.join(root, "config", folder)
-        if os.path.isdir(directory):
-            found |= {entry[:-5] for entry in os.listdir(directory) if entry.endswith(".conf")}
-    return found | boards(root)
+    directory = os.path.join(root, "config", "arch")
+    if os.path.isdir(directory):
+        found |= {entry[:-5] for entry in os.listdir(directory) if entry.endswith(".conf")}
+    return found | named(os.path.join(root, "device", "platform"), "platform.conf") | boards(root)
 
 
 def boards(root):
-    found = set()
-    path = os.path.join(root, "config", "release", "image.conf")
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as handle:
-            for line in handle:
-                fields = line.split("#", 1)[0].strip().split("|")
-                if len(fields) >= 3 and fields[1]:
-                    found.add(fields[1].strip().lower())
-    return found
+    return named(os.path.join(root, "device"), "device.conf")
+
+
+def named(folder, wanted):
+    if not os.path.isdir(folder):
+        return set()
+    return {entry for entry in os.listdir(folder) if os.path.isfile(os.path.join(folder, entry, wanted))}
 
 
 KNOWN_SCOPES = scopes()
@@ -312,9 +309,9 @@ def refresh(cache, root, depends):
     os.makedirs(cache, exist_ok=True)
     newest = max([os.path.getmtime(__file__)] + [os.path.getmtime(item) for item in depends if os.path.exists(item)])
     seen = {}
-    groups = os.listdir(os.path.join(root, "recipes"))
+    groups = os.listdir(os.path.join(root, "packages/recipes"))
     for group in sorted(groups, key=lambda group: (group != "custom", group)):
-        folder = os.path.join(root, "recipes", group)
+        folder = os.path.join(root, "packages/recipes", group)
         if not os.path.isdir(folder):
             continue
         entries = []
@@ -324,7 +321,7 @@ def refresh(cache, root, depends):
         for path in sorted(entries):
             name = os.path.basename(path)[:-5]
             if name in seen:
-                if os.path.relpath(seen[name], os.path.join(root, "recipes")).split(os.sep)[0] == "custom":
+                if os.path.relpath(seen[name], os.path.join(root, "packages/recipes")).split(os.sep)[0] == "custom":
                     continue
                 raise RecipeError(f"{path}: another recipe is already named {name} ({seen[name]})")
             seen[name] = path

@@ -1,6 +1,6 @@
 #!/bin/sh
 
-UI_PROGRAM=${ROUX_ROOT:-$BUILDER_ROOT/..}/lib/tui.py
+UI_PROGRAM=${ROUX_ROOT:-$BUILDER_ROOT/../..}/lib/tui.py
 UI_LOG_KEEP=${UI_LOG_KEEP:-20}
 
 UI_HOLD() {
@@ -12,7 +12,7 @@ UI_HOLD() {
 	printf '\033[?1049h\033[?25l\033[H\033[2J' >&2
 	UI_HELD=1
 	UI_HOLD_OWNER=$$
-	UI_STATE=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/roux-menu.XXXXXX")
+	UI_STATE=$(mktemp "$TMPDIR/roux-menu.XXXXXX")
 	export UI_HELD UI_STATE
 }
 
@@ -168,6 +168,8 @@ UI_RUN_ACTION() {
 			return 130
 			;;
 		*)
+			[ ! -s "${ROUX_ROOT:-/nonexistent}/.state/stopped" ] || UI_MESSAGE "$UI_ACTION_TITLE stopped" "$(cat "$ROUX_ROOT/.state/stopped")"
+			rm -f "${ROUX_ROOT:-/nonexistent}/.state/stopped"
 			UI_FAILED_LOG=$(sed -n 's/^[0-9:]*  Error: [^ ]* failed, the full log is //p' "$UI_ACTION_LOG" | head -n 1)
 			if [ -n "$UI_FAILED_LOG" ] && [ -f "$UI_FAILED_LOG" ]; then
 				UI_TEXT_FILE "${UI_FAILED_LOG##*/} at its first error (q for the whole action log)" "$UI_FAILED_LOG" error

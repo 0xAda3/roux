@@ -14,9 +14,8 @@ ROUX_EMU_DIR() {
 }
 
 ROUX_EMU_SCREEN() {
-	ROUX_ES_FILE=$ROUX_REPO_ROOT/internal/device/$ROUX_EMU_DEVICE/config/screen/$1
-	[ -r "$ROUX_ES_FILE" ] || ROUX_DIE "$ROUX_ES_FILE is missing, so the QEMU screen size is unknown"
-	tr -d ' \r\n' <"$ROUX_ES_FILE"
+	python3 -I "$ROUX_ROOT/lib/devicetree.py" get "$ROUX_ROOT" "$ROUX_EMU_DEVICE" "screen/$1" ||
+		ROUX_DIE "device/$ROUX_EMU_DEVICE/settings.json has no screen/$1, so the QEMU screen size is unknown"
 }
 
 ROUX_EMU_RUNNING() {
@@ -57,11 +56,11 @@ ROUX_EMU_BUILD() {
 	ROUX_LOG "Making the QEMU disk for $ROUX_EB_BOOK"
 	rm -f "$ROUX_EB_DIR/${ROUX_EB_PREFIX}_"*.img
 	if ! ROUX_IMAGE_EMULATED=1 ROUX_IMAGE_KERNEL_DIR=$ROUX_EB_KERNEL ROUX_IMAGE_KERNEL_FILE=bzImage \
-		ROUX_IMAGE_LOADER=$(sed -n 's/^ROUX_DYNAMIC_LOADER=//p' "$ROUX_ROOT/config/arch/$ROUX_EMU_ARCH.image") \
+		ROUX_IMAGE_LOADER=$(ARCH_VALUE "$ROUX_ROOT" "$ROUX_EMU_ARCH" ARCH_DYNAMIC_LOADER) \
 		ROUX_IMAGE_LIB32= ROUX_IMAGE_BOARD_ROOTFS= ROUX_IMAGE_COOKBOOK=$ROUX_EB_BOOK ROUX_IMAGE_NAME_PREFIX=$ROUX_EB_PREFIX \
 		ROUX_IMAGE_ROOTFS_SIZE=$ROUX_EB_SIZE ROUX_IMAGE_ROOTFS_MIN_FREE=$ROUX_EB_FREE \
 		ROUX_IMAGE_LIBPACK=$(ROUX_COOKBOOK option "$ROUX_EB_BOOK" libpack) \
-		ROUX_SYSTEM_PYTHON sh "$ROUX_ROOT/tools/device-image.sh" "$ROUX_EB_TREE" "$ROUX_EB_DIR" "$ROUX_WORKSPACE" \
+		ROUX_SYSTEM_PYTHON sh "$ROUX_ROOT/lib/tools/device-image.sh" "$ROUX_EB_TREE" "$ROUX_EB_DIR" "$ROUX_WORKSPACE" \
 		"$ROUX_REPO_ROOT" "$(printf '%s' "$ROUX_EMU_DEVICE" | tr '[:lower:]' '[:upper:]')" "$ROUX_EMU_PLATFORM" >"$ROUX_EB_LOG" 2>&1; then
 		tail -n 30 "$ROUX_EB_LOG" >&2
 		ROUX_DIE "The QEMU disk did not build, the full log is $ROUX_EB_LOG"
@@ -130,7 +129,7 @@ Cookbook: $1, $ROUX_SH_STATE
 Disks: $ROUX_SH_DIR
 QEMU: $ROUX_SH_QEMU
 Acceleration: $ROUX_SH_ACCEL
-Screen: $(ROUX_EMU_SCREEN width)x$(ROUX_EMU_SCREEN height), from internal/device/$ROUX_EMU_DEVICE
+Screen: $(ROUX_EMU_SCREEN width)x$(ROUX_EMU_SCREEN height), from device/$ROUX_EMU_DEVICE/settings.json
 Processors: $ROUX_QEMU_CPUS, memory $ROUX_QEMU_MEMORY_MIB MiB, ROMS disk $ROUX_QEMU_USERDATA_MIB MiB
 SSH: ssh -p $ROUX_QEMU_SSH_PORT root@127.0.0.1
 Web dashboard: http://127.0.0.1:$ROUX_QEMU_WEB_PORT
@@ -144,7 +143,7 @@ ROUX_EMULATE() {
 	[ "$#" -eq 0 ] || shift
 	[ "$#" -le 1 ] || USAGE
 	ROUX_EM_BOOK=${1:-$ROUX_IMAGE_COOKBOOK}
-	[ -f "$ROUX_ROOT/cookbooks/$ROUX_EM_BOOK.list" ] || [ "$ROUX_EM_BOOK" = mustardos ] || ROUX_DIE "No cookbook named $ROUX_EM_BOOK"
+	[ -f "$ROUX_ROOT/packages/cookbooks/$ROUX_EM_BOOK.list" ] || [ "$ROUX_EM_BOOK" = mustardos ] || ROUX_DIE "No cookbook named $ROUX_EM_BOOK"
 	case "$ROUX_EM_SUB" in
 		build) ROUX_EMU_BUILD "$ROUX_EM_BOOK" ;;
 		run) ROUX_EMU_RUN "$ROUX_EM_BOOK" ;;

@@ -1,7 +1,7 @@
 #!/bin/sh
 
 ROUX_XTOOL_MAP() {
-	sed -e 's/#.*//' "$ROUX_ROOT/config/release/platforms.conf" | awk -F '|' '$4 != "" { printf "%s:%s:%s\n", $4, $1, $5 }'
+	PLATFORM_XTOOLS "$ROUX_ROOT" | awk -F '|' '{ printf "%s:%s:%s\n", $1, $2, $3 }'
 }
 
 ROUX_XTOOL_ALL() {

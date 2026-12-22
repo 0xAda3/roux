@@ -11,8 +11,8 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MARKER = ROOT / "config/local/.roux-root"
-PATH_KEYS = {"ROUX_SOURCES", "ROUX_OUT_ROOT", "ROUX_WORKSPACE", "ROUX_REPO_ROOT",
+MARKER = ROOT / ".state/root"
+PATH_KEYS = {"ROUX_TEMP", "ROUX_CCACHE_DIR", "ROUX_SOURCES", "ROUX_OUT_ROOT", "ROUX_WORKSPACE", "ROUX_REPO_ROOT",
              "MUOS_REPO_ROOT", "MUOS_TOOLCHAIN_ROOT"}
 
 
@@ -20,12 +20,12 @@ def previous_root():
     if MARKER.exists():
         return Path(MARKER.read_text().rstrip("\n"))
     # Builds made before the location marker still record their compiler path.
-    for cross in sorted((ROOT / "output").glob("*/cross.cmake")):
-        suffix = f"/output/{cross.parent.name}/toolchain/bin/"
+    for cross in sorted([*(ROOT / "output").glob("*/cross.cmake"), *(ROOT / "workspace/output").glob("*/cross.cmake")]):
+        suffix = f"/{cross.parent.parent.relative_to(ROOT)}/{cross.parent.name}/toolchain/bin/"
         for line in cross.read_text().splitlines():
             if line.startswith("set(CMAKE_C_COMPILER /") and suffix in line:
                 return Path(line.split(" ", 1)[1].split(suffix, 1)[0])
-    if not any((ROOT / name).exists() for name in ("config/local.conf", "config/local/builder.conf", "config/local/settings.conf")):
+    if not any((ROOT / name).exists() for name in ("config/local.conf",)):
         return ROOT
     raise ValueError("Pass the previous builder directory: ./roux relocate PREV_DIR")
 
@@ -79,15 +79,15 @@ def relocate():
         print(f"Roux is already configured for {ROOT}")
         return
     if old != ROOT:
-        for name in ("config/local.conf", "config/local/builder.conf", "config/local/settings.conf"):
+        for name in ("config/local.conf",):
             rewrite_config(ROOT / name, old)
 
         # Installed host tools and compilers embed their installation prefix.
         # Preserve the old builds and let the normal commands regenerate them.
         output = Path(subprocess.check_output([
-            "sh", "-ec", '. "$ROUX_ROOT/config/roux.conf"; '
-            '[ ! -r "$ROUX_ROOT/config/local.conf" ] || . "$ROUX_ROOT/config/local.conf"; '
-            'printf %s "${ROUX_OUT_ROOT:-$ROUX_ROOT/output}"'
+            "sh", "-ec", '. "$ROUX_ROOT/lib/config.sh"; ROUX_READ_SETTINGS "$ROUX_ROOT"; '
+            'if [ -d "$ROUX_ROOT/output" ]; then OLD=$ROUX_ROOT/output; else OLD=${ROUX_WORKSPACE:-$ROUX_ROOT/workspace}/output; fi; '
+            'mkdir -p "${ROUX_OUT_ROOT:-$OLD}"; printf %s "${ROUX_OUT_ROOT:-$OLD}"'
         ], text=True))
         backup = None
         for name in ["host", *(p.stem for p in sorted((ROOT / "config/arch").glob("*.conf")))]:

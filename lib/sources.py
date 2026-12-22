@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import recipe
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TREE_INDEX = os.path.join(ROOT, "config", "sources.tree")
+TREE_INDEX = os.path.join(ROOT, "packages", "sources.tree")
 REACH_TTL = 24 * 60 * 60
 CHUNK = 1 << 20
 
@@ -44,7 +44,7 @@ def progress(label, done, total):
 
 def all_sources():
     found, problems = {}, []
-    for folder, _, names in os.walk(os.path.join(ROOT, "recipes")):
+    for folder, _, names in os.walk(os.path.join(ROOT, "packages/recipes")):
         for name in sorted(names):
             if not name.endswith((".roux", ".json")):
                 continue

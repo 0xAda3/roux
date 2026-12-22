@@ -1,0 +1,152 @@
+{
+  "audio": {
+    "control": "PCM",
+    "outputs": "LINEOUT SPK",
+    "pf_external": "alsa_output._sys_devices_platform_hdmi-sound_sound_card2.stereo-fallback",
+    "pf_internal": "alsa_output._sys_devices_platform_es8388-sound_sound_card0.stereo-fallback",
+    "prime_mode": "route",
+    "reset_level": "skip"
+  },
+  "battery": {
+    "boot_mode": "/sys/kernel/boot_mode",
+    "capacity": "/sys/class/power_supply/cw221X-bat/capacity",
+    "charger": "/sys/class/power_supply/sgm4154x-charger/online",
+    "health": "/sys/class/power_supply/cw221X-bat/health",
+    "size": 5000,
+    "voltage": "/sys/class/power_supply/cw221X-bat/voltage_now"
+  },
+  "bluetooth": {
+    "builtin": 1
+  },
+  "board": {
+    "bluetooth": 1,
+    "controller_name": "Deeplay-keys",
+    "drastic_lib": "rg",
+    "emulator_variant": "vita",
+    "hdmi": 0,
+    "hotkey": "rg",
+    "input_isolate": "h700-source dierct-keys-polled",
+    "input_source_alt": "retrogame_joypad",
+    "kernel_sleep": 0,
+    "lid": 0,
+    "modules_load": "mali_kbase squashfs",
+    "modules_unload": "mali_kbase squashfs",
+    "muinput": 1,
+    "name": "rg-vita-pro",
+    "network": 1,
+    "pmic_poweroff": "1 0x23 0x72 0x01",
+    "portmaster": 1,
+    "power_key": "rk805 pwrkey",
+    "poweroff_write": "/sys/class/axp/axp_reg 0x1801",
+    "rtc_link": 1,
+    "rumble": "/sys/class/pwm/pwmchip1/pwm0/enable",
+    "rumble_pwm": "pwmchip1 100000",
+    "rumble_values": "0 1",
+    "sdl_map": "060000006d750000033500006f730000,muOS-Keys,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,lefttrigger:b6,righttrigger:b7,guide:b10,start:b9,back:b8,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b14,volumeup:b15,special:b13,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b11,rightstick:b12,platform:Linux,",
+    "stick": 2,
+    "swap_mode": "value",
+    "touch": 1,
+    "touch_modules": "synaptics_dsx_core synaptics_dsx_i2c",
+    "udc": "23000000.usb",
+    "vol_keys": "708 707",
+    "vol_name": "muOS-Keys"
+  },
+  "cpu": {
+    "cores": 8,
+    "max_freq": "/sys/devices/system/cpu/cpufreq/policy4/scaling_max_freq",
+    "max_freq_default": 2208000,
+    "min_freq_default": 408000,
+    "path_thermal": "/sys/class/thermal/thermal_zone0/temp /sys/class/thermal/thermal_zone1/temp"
+  },
+  "gpu": {
+    "max_default": 648000000,
+    "max_freq_default": 900000000,
+    "max_path": "/sys/devices/platform/gpu",
+    "powersave_boost": 1
+  },
+  "led": {
+    "backend": "joypad",
+    "low": "/sys/class/leds/low_power/brightness",
+    "low_battery": "-b SERIAL 1 255 255 0 0 255 0 0",
+    "normal": "/sys/class/leds/battery_full/brightness",
+    "path_joypad": "/sys/devices/platform/singleadc-joypad",
+    "rgb": 1,
+    "shared_sticks": 1,
+    "zones": "l single"
+  },
+  "mux": {
+    "height": 1080,
+    "hide_task": "Network Tasks/Enable Wi-Fi (8188eu).sh",
+    "width": 1920
+  },
+  "network": {
+    "alt_module": "/lib/modules/4.9.170/kernel/drivers/net/wireless/rtl8188eu/8188eu.ko",
+    "alt_name": "8188eu",
+    "autoload": 1,
+    "iface": "wlan0",
+    "keep_module": 1,
+    "load_method": "force",
+    "module": "kernel/drivers/net/wireless/realtek/rtw89/rtw89_8852be.ko",
+    "name": "rtw89_8852be",
+    "sdio_wait": 1,
+    "type": "nl80211"
+  },
+  "screen": {
+    "boot_bar_height": 22,
+    "boot_bar_line": 18,
+    "boot_splash_redraw": 1,
+    "bright_invert": 0,
+    "capture_rotate": 90,
+    "device": "/dev/dri/card0",
+    "dispdbg": 1,
+    "external": {
+      "height": 1080,
+      "width": 1920
+    },
+    "height": 1080,
+    "internal": {
+      "height": 1080,
+      "width": 1920
+    },
+    "kms_orientation": 3,
+    "kms_rotation": 270,
+    "orientation": 90,
+    "path_drm": "/dev/dri/card0",
+    "refresh": "60.004",
+    "rotate": 0,
+    "splash_rotate": 270,
+    "width": 1920
+  },
+  "sdl": {
+    "blitter_disabled": 1,
+    "name": "muOS-Keys",
+    "rotation": 0,
+    "scaler": 0
+  },
+  "storage": {
+    "boot": {
+      "active": 0,
+      "dev": "mmcblk1",
+      "num": 3
+    },
+    "emmc_dev": "/dev/mmcblk0",
+    "emmc_secondary": "mmcblk0",
+    "rom": {
+      "active": 0,
+      "dev": "mmcblk1",
+      "num": 5
+    },
+    "root": {
+      "dev": "mmcblk1",
+      "num": 4
+    },
+    "sdcard": {
+      "dev": "mmcblk2"
+    }
+  },
+  "swap": {
+    "zram_alg": "lz4",
+    "zram_force": 1,
+    "zram_modules": "zram"
+  }
+}

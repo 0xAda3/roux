@@ -1,19 +1,19 @@
 #!/bin/sh
 
-ROUX_BOOT_ROOT=$ROUX_ROOT/boot
+ROUX_BOOT_ROOT=$ROUX_ROOT/device
 
 ROUX_BOOT_FIELD() {
-	python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2], ""))' "$ROUX_BOOT_ROOT/$1/boot.json" "$2"
+	python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2], ""))' "$ROUX_BOOT_ROOT/$1/boot/boot.json" "$2"
 }
 
 ROUX_BOOT_LIST_FIELD() {
-	python3 -I -c 'import json, sys; print(" ".join(json.load(open(sys.argv[1])).get(sys.argv[2], [])))' "$ROUX_BOOT_ROOT/$1/boot.json" "$2"
+	python3 -I -c 'import json, sys; print(" ".join(json.load(open(sys.argv[1])).get(sys.argv[2], [])))' "$ROUX_BOOT_ROOT/$1/boot/boot.json" "$2"
 }
 
 ROUX_BOOT_DEVICES() {
-	for ROUX_BD in "$ROUX_BOOT_ROOT"/*/boot.json; do
+	for ROUX_BD in "$ROUX_BOOT_ROOT"/*/boot/boot.json; do
 		[ -f "$ROUX_BD" ] || continue
-		ROUX_BD=${ROUX_BD%/boot.json}
+		ROUX_BD=${ROUX_BD%/boot/boot.json}
 		printf '%s\n' "${ROUX_BD##*/}"
 	done
 }
@@ -22,17 +22,17 @@ ROUX_BOOT_LIST() {
 	python3 -I -c '
 import glob, json, os, sys
 print("DEVICE\tCHIP\tKIND\tBUILDS")
-for path in sorted(glob.glob(os.path.join(sys.argv[1], "*", "boot.json"))):
+for path in sorted(glob.glob(os.path.join(sys.argv[1], "*", "boot", "boot.json"))):
     with open(path, encoding="utf-8") as handle:
         boot = json.load(handle)
     kind = boot.get("kind", "")
     what = "kernel %s, device tree, bootloader" % boot["kernel"] if boot.get("kernel") else "device tree, boot package, boot image"
-    print("\t".join((os.path.basename(os.path.dirname(path)), boot.get("chip", ""), kind, what)))
+    print("\t".join((os.path.basename(os.path.dirname(os.path.dirname(path))), boot.get("chip", ""), kind, what)))
 ' "$ROUX_BOOT_ROOT" | ROUX_INFO table
 }
 
 ROUX_BOOT_CHECK() {
-	[ -f "$ROUX_BOOT_ROOT/$1/boot.json" ] || ROUX_DIE "No boot sources for $1 in boot/ (see ./roux boot list)"
+	[ -f "$ROUX_BOOT_ROOT/$1/boot/boot.json" ] || ROUX_DIE "No boot sources for $1 in device/ (see ./roux boot list)"
 }
 
 ROUX_BOOT_UNXZ() {
@@ -44,7 +44,7 @@ ROUX_BOOT_UNXZ() {
 }
 
 ROUX_BOOT_ALLWINNER() {
-	ROUX_BA_SRC=$ROUX_BOOT_ROOT/$1
+	ROUX_BA_SRC=$ROUX_BOOT_ROOT/$1/boot
 	ROUX_BA_WORK=$2/work
 	mkdir -p "$ROUX_BA_WORK"
 	ROUX_BOOT_UNXZ "$ROUX_BA_SRC" "$ROUX_BA_WORK"
@@ -52,7 +52,7 @@ ROUX_BOOT_ALLWINNER() {
 	ROUX_LOG "Compiling the $1 device tree"
 	dtc -q -I dts -O dtb -o "$ROUX_BA_WORK/dtb.bin" "$ROUX_BA_SRC/device.dts" || ROUX_DIE "The $1 device tree did not compile"
 	ROUX_LOG "Packing the boot package"
-	(cd "$ROUX_BA_WORK" && "$ROUX_ROOT/tools/boot/dragonsecboot" -pack boot_package.cfg) >"$ROUX_BA_WORK/dragonsecboot.log" 2>&1 ||
+	(cd "$ROUX_BA_WORK" && "$ROUX_ROOT/lib/tools/boot/dragonsecboot" -pack boot_package.cfg) >"$ROUX_BA_WORK/dragonsecboot.log" 2>&1 ||
 		{ cat "$ROUX_BA_WORK/dragonsecboot.log" >&2; ROUX_DIE "dragonsecboot could not pack the $1 boot package"; }
 	[ -s "$ROUX_BA_WORK/boot_package.fex" ] || ROUX_DIE "dragonsecboot made no boot package for $1"
 	ROUX_LOG "Packing the boot image"
@@ -60,7 +60,7 @@ ROUX_BOOT_ALLWINNER() {
 	cp "$ROUX_BA_WORK/bootimg.json" "$ROUX_BA_WORK/bootimg/bootimg.json"
 	cp "$ROUX_BA_WORK/kernel" "$ROUX_BA_WORK/bootimg/kernel"
 	cp "$ROUX_BA_SRC/ramdisk.gz" "$ROUX_BA_WORK/bootimg/ramdisk"
-	python3 -I "$ROUX_ROOT/tools/bootimg.py" pack "$ROUX_BA_WORK/bootimg" "$2/boot.img" >/dev/null
+	python3 -I "$ROUX_ROOT/lib/tools/bootimg.py" pack "$ROUX_BA_WORK/bootimg" "$2/boot.img" >/dev/null
 	cp "$ROUX_BA_WORK/boot_package.fex" "$ROUX_BA_WORK/dtb.bin" "$ROUX_BA_WORK/boot0.img" "$ROUX_BA_WORK/env.img" "$2/"
 }
 
@@ -75,7 +75,7 @@ ROUX_BOOT_PKG() (
 )
 
 ROUX_BOOT_ROCKCHIP() {
-	ROUX_BR_SRC=$ROUX_BOOT_ROOT/$1
+	ROUX_BR_SRC=$ROUX_BOOT_ROOT/$1/boot
 	ROUX_BR_KERNEL=$(ROUX_BOOT_FIELD "$1" kernel)
 	ROUX_BR_DTB=$(ROUX_BOOT_FIELD "$1" dtb)
 	ROUX_BR_MODULES=$(ROUX_BOOT_LIST_FIELD "$1" module_recipes)
@@ -91,13 +91,13 @@ ROUX_BOOT_ROCKCHIP() {
 		cp "$ROUX_BR_SRC/$ROUX_BR_FILE" "$2/boot/"
 	done
 	cp "$ROUX_BR_PKG/boot/Image" "$2/boot/Image"
-	ROUX_BR_INTERNAL=${ROUX_REPO_ROOT:-}/internal/device/$1/package/$ROUX_BR_DTB
-	if [ -f "$ROUX_BR_INTERNAL" ]; then
-		cp "$ROUX_BR_INTERNAL" "$2/boot/"
+	ROUX_BR_DEVICE=$ROUX_ROOT/device/$1/files/package/$ROUX_BR_DTB
+	if [ -f "$ROUX_BR_DEVICE" ]; then
+		cp "$ROUX_BR_DEVICE" "$2/boot/"
 	elif [ -f "$ROUX_BR_PKG/boot/dtbs/$ROUX_BR_DTB" ]; then
 		cp "$ROUX_BR_PKG/boot/dtbs/$ROUX_BR_DTB" "$2/boot/"
 	fi
-	[ -f "$2/boot/$ROUX_BR_DTB" ] || ROUX_DIE "Neither the kernel nor boot/$1 has $ROUX_BR_DTB"
+	[ -f "$2/boot/$ROUX_BR_DTB" ] || ROUX_DIE "Neither the kernel nor device/$1/boot has $ROUX_BR_DTB"
 	ROUX_BOOT_MODULES "$1" "$2" "$ROUX_BR_PKG" "$ROUX_BR_MODULES"
 }
 
@@ -107,7 +107,7 @@ ROUX_BOOT_MODULES() {
 	cp -a "$3/lib/modules" "$2/lib/modules"
 	ROUX_BM_RELEASE=$(ls "$2/lib/modules")
 	mkdir -p "$2/lib/modules/$ROUX_BM_RELEASE/extra"
-	[ ! -d "$ROUX_BOOT_ROOT/$1/modules" ] || ROUX_BOOT_UNXZ "$ROUX_BOOT_ROOT/$1/modules" "$2/lib/modules/$ROUX_BM_RELEASE/extra"
+	[ ! -d "$ROUX_BOOT_ROOT/$1/boot/modules" ] || ROUX_BOOT_UNXZ "$ROUX_BOOT_ROOT/$1/boot/modules" "$2/lib/modules/$ROUX_BM_RELEASE/extra"
 	for ROUX_BM_MOD in $4; do
 		find "${3%/*}/$ROUX_BM_MOD/lib/modules" -name '*.ko' -exec cp {} "$2/lib/modules/$ROUX_BM_RELEASE/extra/" \;
 	done
@@ -157,7 +157,7 @@ ROUX_BOOT_BUILD() {
 			allwinner) ROUX_BOOT_ALLWINNER "$ROUX_BB" "$ROUX_BB_OUT" ;;
 			rockchip) ROUX_BOOT_ROCKCHIP "$ROUX_BB" "$ROUX_BB_OUT" ;;
 			ingenic) ROUX_BOOT_INGENIC "$ROUX_BB" "$ROUX_BB_OUT" ;;
-			*) ROUX_DIE "boot/$ROUX_BB/boot.json names no known kind" ;;
+			*) ROUX_DIE "device/$ROUX_BB/boot/boot.json names no known kind" ;;
 		esac
 		rm -rf "$ROUX_BB_OUT/work"
 		(cd "$ROUX_BB_OUT" && find . -type f ! -path './lib/*' | LC_ALL=C sort | xargs sha256sum) >"$ROUX_BB_OUT/SHA256SUMS"
@@ -168,7 +168,7 @@ ROUX_BOOT_BUILD() {
 
 ROUX_BOOT_UNPACK() {
 	ROUX_BOOT_CHECK "$1"
-	ROUX_BK_KIT=$ROUX_ROOT/images/base/$1
+	ROUX_BK_KIT=$ROUX_ROOT/device/$1/base
 	[ -d "$ROUX_BK_KIT" ] || ROUX_DIE "$1 has no base kit to compare with"
 	ROUX_BK_PART=$(ls "$ROUX_BK_KIT" | grep -E '^[0-9]+-boot\.img\.xz$' | head -n 1)
 	[ -n "$ROUX_BK_PART" ] || ROUX_DIE "The $1 base kit has no boot partition"
@@ -177,7 +177,7 @@ ROUX_BOOT_UNPACK() {
 	mkdir -p "$ROUX_BK_OUT"
 	xz -dc "$ROUX_BK_KIT/$ROUX_BK_PART" >"$ROUX_BK_OUT/boot.part"
 	if head -c 8 "$ROUX_BK_OUT/boot.part" | grep -q ANDROID; then
-		python3 -I "$ROUX_ROOT/tools/bootimg.py" unpack "$ROUX_BK_OUT/boot.part" "$ROUX_BK_OUT"
+		python3 -I "$ROUX_ROOT/lib/tools/bootimg.py" unpack "$ROUX_BK_OUT/boot.part" "$ROUX_BK_OUT"
 		rm -f "$ROUX_BK_OUT/boot.part"
 	else
 		mkdir -p "$ROUX_BK_OUT/files"
@@ -190,11 +190,11 @@ ROUX_BOOT_UNPACK() {
 
 ROUX_BOOT_SHOW() {
 	ROUX_BOOT_CHECK "$1"
-	ROUX_BS_DIR=$ROUX_BOOT_ROOT/$1
+	ROUX_BS_DIR=$ROUX_BOOT_ROOT/$1/boot
 	printf 'Chip      %s (%s)\n' "$(ROUX_BOOT_FIELD "$1" chip)" "$(ROUX_BOOT_FIELD "$1" kind)"
 	printf 'From      %s\n' "$(ROUX_BOOT_FIELD "$1" from)"
 	if [ -n "$(ROUX_BOOT_FIELD "$1" kernel)" ]; then
-		printf 'Kernel    %s, recipes/kernel/%s.roux\n' "$(ROUX_BOOT_FIELD "$1" kernel)" "$(ROUX_BOOT_FIELD "$1" kernel)"
+		printf 'Kernel    %s, packages/recipes/kernel/%s.roux\n' "$(ROUX_BOOT_FIELD "$1" kernel)" "$(ROUX_BOOT_FIELD "$1" kernel)"
 		printf 'Tree      %s\n' "$(ROUX_BOOT_FIELD "$1" dtb)"
 	else
 		printf 'Kernel    vendor zImage, %s command line:\n' "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["name"])' "$ROUX_BS_DIR/bootimg.json")"
@@ -207,7 +207,7 @@ ROUX_BOOT_SHOW() {
 	else
 		printf 'Built     not yet\n'
 	fi
-	[ ! -d "$ROUX_ROOT/images/base/$1" ] || printf 'Base kit  images/base/%s\n' "$1"
+	[ ! -d "$ROUX_ROOT/device/$1/base" ] || printf 'Base kit  device/%s/base\n' "$1"
 }
 
 ROUX_BOOT() {

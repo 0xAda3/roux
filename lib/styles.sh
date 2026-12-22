@@ -110,8 +110,7 @@ default_install() {
 
 ROUX_LIBRETRO_ENV() {
 	unset CPP AS LD NM OBJDUMP READELF CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
-	[ -r "$ROUX_ROOT/config/arch/$ROUX_ARCH.libretro" ] || ROUX_DIE "$NAME has no libretro settings for $ROUX_ARCH (config/arch/$ROUX_ARCH.libretro)"
-	. "$ROUX_ROOT/config/arch/$ROUX_ARCH.libretro"
+	[ -n "${LIBRETRO_MACHINE:-}" ] || ROUX_DIE "$NAME has no libretro settings for $ROUX_ARCH (LIBRETRO_ lines in config/arch/$ROUX_ARCH.conf)"
 	CC="${ROUX_CROSS}gcc --sysroot=$ROUX_SYSROOT -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=implicit-int -Wno-error=return-mismatch"
 	CXX="${ROUX_CROSS}g++ --sysroot=$ROUX_SYSROOT"
 	AR=${ROUX_CROSS}ar

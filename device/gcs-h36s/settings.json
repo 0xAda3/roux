@@ -1,0 +1,66 @@
+{
+  "battery": {
+    "boot_mode": "/sys/class/power_supply/axp2202-battery/boot_mode",
+    "size": 3000
+  },
+  "board": {
+    "bluetooth": 0,
+    "controller_name": "Deeplay-keys",
+    "module_blacklist": "pvrsrvkm dc_sunxi",
+    "modules_rmmod": "dc_sunxi",
+    "name": "gcs-h36s",
+    "network": 0,
+    "portmaster": 0,
+    "rumble": "/sys/class/power_supply/axp2202-battery/moto",
+    "sdl_map": "060000006d750000050000006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+    "stick": 2
+  },
+  "cpu": {
+    "max_freq_default": 1800000,
+    "min_freq_default": 480000
+  },
+  "gpu": {
+    "max_freq_default": 648000000,
+    "reset_backend": 1
+  },
+  "led": {
+    "backend": "serial",
+    "path_mcu": "/sys/class/power_supply/axp2202-battery/mcu_pwr",
+    "path_serial": "/dev/ttyS5",
+    "rgb": 0,
+    "zones": "l r"
+  },
+  "mux": {
+    "height": 480,
+    "width": 640
+  },
+  "network": {
+    "load_method": "insmod",
+    "module": "/opt/muos/device/module/8723ds.ko",
+    "name": "8723ds"
+  },
+  "screen": {
+    "bright_invert": 0,
+    "height": 480,
+    "internal": {
+      "height": 480,
+      "width": 640
+    },
+    "orientation": 0,
+    "refresh": "58.700",
+    "width": 640
+  },
+  "sdl": {
+    "name": "muOS-Keys",
+    "rotation": 0
+  },
+  "storage": {
+    "boot": {
+      "active": 0,
+      "num": 2
+    },
+    "rom": {
+      "active": 0
+    }
+  }
+}

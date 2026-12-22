@@ -1,0 +1,117 @@
+{
+  "audio": {
+    "control": "digital volume",
+    "jack_detect": "debug",
+    "outputs": "LINEOUT SPK",
+    "pf_external": "alsa_output._sys_devices_platform_soc_soc_03000000_ahub1_mach_sound_card2.stereo-fallback",
+    "pf_internal": "alsa_output._sys_devices_platform_soc_soc_03000000_codec_mach_sound_card0.stereo-fallback",
+    "swap_matrix": "OutputL Mixer DACL|OutputL Mixer DACR|OutputR Mixer DACL|OutputR Mixer DACR"
+  },
+  "battery": {
+    "boot_mode": "/sys/class/power_supply/axp2202-battery/boot_mode",
+    "capacity": "/sys/class/power_supply/axp2202-battery/capacity",
+    "charger": "/sys/class/power_supply/axp2202-usb/online",
+    "health": "/sys/class/power_supply/axp2202-battery/health",
+    "voltage": "/sys/class/power_supply/axp2202-battery/voltage_now"
+  },
+  "bluetooth": {
+    "attach": "rtk_hciattach -n -s 115200 /dev/ttyS1 rtk_h5",
+    "diag_module": "rtl_btlpm required",
+    "module": "/lib/modules/4.9.170/kernel/drivers/bluetooth/rtl_btlpm.ko",
+    "shared_wifi": 1
+  },
+  "board": {
+    "controller_name": "Deeplay-keys",
+    "drastic_lib": "rg",
+    "emulator_variant": "rg",
+    "hdmi": 1,
+    "hotkey": "rg",
+    "input_isolate": "h700-source dierct-keys-polled",
+    "modules_load": "mali_kbase squashfs",
+    "modules_unload": "mali_kbase squashfs",
+    "muinput": 1,
+    "pmic_restart": "5 0x34 0x27 0x02 axp2202",
+    "power_key": "axp2202-pek",
+    "poweroff_write": "/sys/class/axp/axp_reg 0x1801",
+    "rtc_link": 1,
+    "rumble": "/sys/class/power_supply/axp2202-battery/moto",
+    "swap_mode": "value",
+    "touch": 0,
+    "udc": "5100000.udc-controller"
+  },
+  "cpu": {
+    "cores": 4,
+    "io_is_busy": "/sys/devices/system/cpu/cpufreq/ondemand/io_is_busy",
+    "max_freq_default": 1800000,
+    "min_freq_default": 288000,
+    "path_thermal": "/sys/class/thermal/thermal_zone0/temp /sys/class/thermal/thermal_zone1/temp",
+    "sampling_down_factor": "/sys/devices/system/cpu/cpufreq/ondemand/sampling_down_factor",
+    "sampling_rate": "/sys/devices/system/cpu/cpufreq/ondemand/sampling_rate",
+    "up_threshold": "/sys/devices/system/cpu/cpufreq/ondemand/up_threshold"
+  },
+  "gpu": {
+    "max_default": 648000000,
+    "max_freq_default": 816000000,
+    "max_path": "/sys/devices/platform/gpu",
+    "path_clock": "/sys/kernel/debug/clk/pll_gpu/clk_rate",
+    "reset_backend": 1
+  },
+  "led": {
+    "low": "/sys/class/power_supply/axp2202-battery/lowpwr_led",
+    "low_battery": "-b SERIAL 1 255 255 0 0 255 0 0",
+    "normal": "/sys/class/power_supply/axp2202-battery/work_led"
+  },
+  "network": {
+    "alt_module": "/lib/modules/4.9.170/kernel/drivers/net/wireless/rtl8188eu/8188eu.ko",
+    "alt_name": "8188eu",
+    "autoload": 1,
+    "iface": "wlan0",
+    "keep_module": 1,
+    "load_method": "force",
+    "sdio_wait": 1,
+    "type": "nl80211"
+  },
+  "screen": {
+    "bright_invert": 0,
+    "colour": "/sys/class/disp/disp/attr/color_temperature",
+    "device": "/dev/fb0",
+    "dispdbg": 1,
+    "external": {
+      "height": 720,
+      "width": 1280
+    },
+    "hdmi": "/sys/class/extcon/hdmi/cable.0/state",
+    "path_disp": "/dev/disp",
+    "path_drm": "/dev/dri/card0",
+    "path_fb": "/dev/fb0",
+    "path_scanout": "/sys/class/disp/disp/attr/sys",
+    "rotate": 0
+  },
+  "sdl": {
+    "name": "muOS-Keys"
+  },
+  "storage": {
+    "boot": {
+      "active": 0,
+      "dev": "mmcblk0",
+      "num": 2
+    },
+    "rom": {
+      "active": 0,
+      "dev": "mmcblk0",
+      "num": 6
+    },
+    "root": {
+      "dev": "mmcblk0",
+      "num": 5
+    },
+    "sdcard": {
+      "dev": "mmcblk1"
+    }
+  },
+  "swap": {
+    "zram_alg": "lz4",
+    "zram_force": 1,
+    "zram_modules": "zram"
+  }
+}

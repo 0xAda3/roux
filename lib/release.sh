@@ -11,10 +11,9 @@ ROUX_PREPARE_WORKSPACE() {
 }
 
 ROUX_RELEASE() {
-	[ -r "$ROUX_ROOT/config/release/release.conf" ] || ROUX_DIE "No release settings in config/release"
 	ROUX_RELEASE_LOAD
 	ROUX_PREPARE_WORKSPACE
-	ROUX_RL_REPO=$(sed -n "s/^MUOS_REPO_ROOT='\(.*\)'$/\1/p" "$ROUX_ROOT/config/local/builder.conf" 2>/dev/null || :)
+	ROUX_RL_REPO=${MUOS_REPO_ROOT:-}
 	if [ -n "$ROUX_REPO_ROOT" ] && [ -n "$ROUX_RL_REPO" ] && [ "$ROUX_RL_REPO" != "$ROUX_REPO_ROOT" ]; then
 		ROUX_LOG "The workspace builds from $ROUX_RL_REPO, not ROUX_REPO_ROOT ($ROUX_REPO_ROOT)"
 	fi
@@ -33,7 +32,7 @@ ROUX_RELEASE() {
 	esac
 	MUOS_ROUX_OUT=$ROUX_OUT
 	export MUOS_ROUX_OUT
-	MUOS_RELEASE_ROOT=$ROUX_WORKSPACE exec sh "$ROUX_ROOT/release/build.sh" "$@"
+	MUOS_RELEASE_ROOT=$ROUX_WORKSPACE exec sh "$ROUX_ROOT/lib/release/build.sh" "$@"
 }
 
 ROUX_SETUP() {
@@ -86,10 +85,10 @@ ROUX_SYNC_IMAGES() (
 	exec 9>"$ROUX_WORKSPACE/var/images.lock"
 	flock -x 9
 	touch "$ROUX_SI_RECORD"
-	for ROUX_SI_KIT in "$ROUX_ROOT"/images/base/*/; do
+	for ROUX_SI_KIT in "$ROUX_ROOT"/device/*/base/; do
 		[ -f "$ROUX_SI_KIT/layout.json" ] || continue
 		ROUX_SI_KIT=${ROUX_SI_KIT%/}
-		ROUX_SI_NAME=$(basename "$ROUX_SI_KIT").img
+		ROUX_SI_NAME=$(basename "$(dirname "$ROUX_SI_KIT")").img
 		ROUX_SI_TARGET=$ROUX_WORKSPACE/base/$ROUX_SI_NAME
 		ROUX_SI_SUM=$(ROUX_BASE_PRINT "$ROUX_SI_KIT")
 		if [ -f "$ROUX_SI_TARGET" ] && grep -qx "$ROUX_SI_SUM  base/$ROUX_SI_NAME" "$ROUX_SI_RECORD"; then
@@ -99,15 +98,15 @@ ROUX_SYNC_IMAGES() (
 			ROUX_LOG "Refreshing the shared base images in $ROUX_WORKSPACE/base: every device image starts as a copy of one, and only kits changed since the last run are rebuilt"
 			ROUX_SI_TOLD=1
 		fi
-		ROUX_LOG "Rebuilding base/$ROUX_SI_NAME from its kit in images/base"
-		python3 -I "$ROUX_ROOT/tools/basekit.py" join "$ROUX_SI_KIT" "$ROUX_SI_TARGET" >/dev/null || return 1
+		ROUX_LOG "Rebuilding base/$ROUX_SI_NAME from its kit in device/${ROUX_SI_NAME%.img}/base"
+		python3 -I "$ROUX_ROOT/lib/tools/basekit.py" join "$ROUX_SI_KIT" "$ROUX_SI_TARGET" >/dev/null || return 1
 		grep -vx ".*  base/$ROUX_SI_NAME" "$ROUX_SI_RECORD" >"$ROUX_SI_RECORD.new" || :
 		printf '%s  %s\n' "$ROUX_SI_SUM" "base/$ROUX_SI_NAME" >>"$ROUX_SI_RECORD.new"
 		mv -f "$ROUX_SI_RECORD.new" "$ROUX_SI_RECORD"
 	done
-	for ROUX_SI_FILE in "$ROUX_ROOT"/images/user/*.img.xz; do
+	for ROUX_SI_FILE in "$ROUX_ROOT"/device/common/*.img.xz; do
 		[ -f "$ROUX_SI_FILE" ] || continue
-		ROUX_SI_GROUP=$(basename "$(dirname "$ROUX_SI_FILE")")
+		ROUX_SI_GROUP=user
 		ROUX_SI_NAME=$(basename "$ROUX_SI_FILE" .xz)
 		ROUX_SI_TARGET=$ROUX_WORKSPACE/$ROUX_SI_GROUP/$ROUX_SI_NAME
 		ROUX_SI_SUM=$(sha256sum "$ROUX_SI_FILE" | cut -d ' ' -f 1)

@@ -1,0 +1,73 @@
+{
+  "audio": {
+    "control": "digital volume",
+    "pf_internal": "alsa_output.platform-sndcodec.playback.0.0",
+    "reset_level": 0
+  },
+  "battery": {
+    "capacity": "/sys/class/power_supply/axp2202-battery/capacity",
+    "charger": "/sys/class/power_supply/axp2202-usb/online",
+    "health": "/sys/class/power_supply/axp2202-battery/health",
+    "voltage": "/sys/class/power_supply/axp2202-battery/voltage_now"
+  },
+  "board": {
+    "emulator_variant": "tui",
+    "hdmi": 0,
+    "lid": 0,
+    "muinput": 1,
+    "touch": 0,
+    "udc": "5100000.udc-controller"
+  },
+  "cpu": {
+    "cores": 4,
+    "io_is_busy": "/sys/devices/system/cpu/cpufreq/ondemand/io_is_busy",
+    "path_thermal": "/sys/class/thermal/thermal_zone0/temp /sys/class/thermal/thermal_zone1/temp",
+    "sampling_down_factor": "/sys/devices/system/cpu/cpufreq/ondemand/sampling_down_factor",
+    "sampling_rate": "/sys/devices/system/cpu/cpufreq/ondemand/sampling_rate",
+    "up_threshold": "/sys/devices/system/cpu/cpufreq/ondemand/up_threshold"
+  },
+  "gpu": {
+    "path_clock": "/sys/kernel/debug/clk/pll_gpu/clk_rate"
+  },
+  "led": {
+    "low": "/sys/class/power_supply/axp2202-battery/lowpwr_led",
+    "normal": "/sys/class/power_supply/axp2202-battery/work_led"
+  },
+  "network": {
+    "iface": "wlan0",
+    "type": "nl80211"
+  },
+  "screen": {
+    "colour": "/sys/class/disp/disp/attr/color_temperature",
+    "device": "/dev/fb0",
+    "external": {
+      "height": 720,
+      "width": 1280
+    },
+    "path_disp": "/dev/disp",
+    "path_drm": "/dev/dri/card0",
+    "path_fb": "/dev/fb0",
+    "path_scanout": "/sys/class/disp/disp/attr/sys",
+    "rotate": 0
+  },
+  "sdl": {
+    "blitter_disabled": 1,
+    "scaler": 0
+  },
+  "storage": {
+    "boot": {
+      "dev": "mmcblk0"
+    },
+    "rom": {
+      "dev": "mmcblk0",
+      "num": 6
+    },
+    "root": {
+      "dev": "mmcblk0",
+      "num": 5
+    },
+    "sdcard": {
+      "dev": "mmcblk1"
+    }
+  }
+}

@@ -66,7 +66,7 @@ def recipe(cache, name):
 
 
 def platforms():
-    return sorted(n[:-5] for n in os.listdir(os.path.join(ROOT, "config", "platform")) if n.endswith(".conf"))
+    return sorted(os.path.basename(os.path.dirname(n)) for n in glob.glob(os.path.join(ROOT, "device/platform/*/platform.conf")))
 
 
 def need_platform(platform):
@@ -75,7 +75,7 @@ def need_platform(platform):
 
 
 def need_cookbook(name):
-    path = os.path.join(ROOT, "cookbooks", name + ".list")
+    path = os.path.join(ROOT, "packages/cookbooks", name + ".list")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) or not os.path.exists(path):
         sys.exit(f"No cookbook named {name}")
     return path
@@ -187,7 +187,7 @@ def change_platform(cache, name, platform, args):
     system = [line for line in added if line not in every] + ["-" + line for line in dropped if line not in every]
     if args == ["--reset"]:
         save_platform(name, platform, [])
-        print(f"cookbooks/{name}.list: {platform} now has the same packages as every other platform")
+        print(f"packages/cookbooks/{name}.list: {platform} now has the same packages as every other platform")
         return
     if args[0] == "--only":
         current, args = set(), args[1:]
@@ -201,7 +201,7 @@ def change_platform(cache, name, platform, args):
     entries = ["-" + package for package in every if package in everywhere and package not in current]
     entries += [package for package in every if package in current and package not in everywhere]
     save_platform(name, platform, entries + system)
-    print(f"Saved cookbooks/{name}.list")
+    print(f"Saved packages/cookbooks/{name}.list")
     for line in needs:
         print(f"Added {line}")
     describe(name, platform)
@@ -228,7 +228,7 @@ def platform_rows(name):
 
 
 def make(cache, name, picks, invert):
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) or name in GROUPS or name == FULL or os.path.exists(os.path.join(ROOT, "sets", name + ".list")):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) or name in GROUPS or name == FULL or os.path.exists(os.path.join(ROOT, "packages/sets", name + ".list")):
         sys.exit(f"{name} cannot be a cookbook name: use lower case letters, numbers and dashes, and no set's name")
     every = {package: group for group in GROUPS for package in members(group)}
     selected = set()
@@ -240,8 +240,8 @@ def make(cache, name, picks, invert):
     if invert:
         selected = set(every) - selected
     added = add_needs(cache, every, selected)
-    os.makedirs(os.path.join(ROOT, "cookbooks"), exist_ok=True)
-    existing = os.path.join(ROOT, "cookbooks", name + ".list")
+    os.makedirs(os.path.join(ROOT, "packages/cookbooks"), exist_ok=True)
+    existing = os.path.join(ROOT, "packages/cookbooks", name + ".list")
     kept, extra = [], {}
     if os.path.exists(existing):
         found = sections(existing)
@@ -257,11 +257,11 @@ def make(cache, name, picks, invert):
             lines += ["", f"# {TITLES[group]}"] + picked
     for key, value in extra.items():
         lines += ["", f"[{key}]"] + value
-    path = os.path.join(ROOT, "cookbooks", name + ".list")
+    path = os.path.join(ROOT, "packages/cookbooks", name + ".list")
     with open(path, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
     counts = ", ".join(count(g, len([p for p in members(g) if p in selected])) for g in GROUPS)
-    print(f"Saved cookbooks/{name}.list: {counts}")
+    print(f"Saved packages/cookbooks/{name}.list: {counts}")
     for line in added:
         print(f"Added {line}")
 
@@ -296,7 +296,7 @@ def summary(name):
 
 
 def names(tabs):
-    found = [FULL] + [os.path.basename(path)[:-5] for path in sorted(glob.glob(os.path.join(ROOT, "cookbooks", "*.list")))]
+    found = [FULL] + [os.path.basename(path)[:-5] for path in sorted(glob.glob(os.path.join(ROOT, "packages/cookbooks", "*.list")))]
     width = max(len(name) for name in found)
     for name in found:
         print(f"{name}\t{summary(name)}" if tabs else f"{name:<{width}}  {summary(name)}")
@@ -330,9 +330,9 @@ def image_option(name, key):
         if sep and size_option(found):
             least = 256 if size_option(found) == "rootfs_size" else 0
             if not given.isdigit() or int(given) < least:
-                sys.exit(f"cookbooks/{name}.list [image]: {line!r} needs a size in MiB, {least} or more")
+                sys.exit(f"packages/cookbooks/{name}.list [image]: {line!r} needs a size in MiB, {least} or more")
         elif not sep or found not in IMAGE_OPTIONS or given not in ("yes", "no"):
-            sys.exit(f"cookbooks/{name}.list [image]: {line!r} is not one of {', '.join(IMAGE_OPTIONS)} = yes or no, "
+            sys.exit(f"packages/cookbooks/{name}.list [image]: {line!r} is not one of {', '.join(IMAGE_OPTIONS)} = yes or no, "
                      "or rootfs_size[_PLATFORM] or rootfs_min_free[_PLATFORM] = MiB")
         if found == key:
             value = given
@@ -345,13 +345,13 @@ def remove_paths(name, section, root, prefix="", quiet=False):
         if not pattern.startswith(prefix):
             continue
         if pattern.startswith("/") or ".." in pattern.split("/"):
-            sys.exit(f"cookbooks/{name}.list [{section}]: {pattern} must be a path inside the image")
+            sys.exit(f"packages/cookbooks/{name}.list [{section}]: {pattern} must be a path inside the image")
         matches = sorted(glob.glob(os.path.join(root, pattern)))
         if not matches and not quiet:
             print(f"cookbook {name}: nothing matches {pattern}", file=sys.stderr)
         for path in matches:
             if not os.path.realpath(os.path.dirname(path)).startswith(root):
-                sys.exit(f"cookbooks/{name}.list [{section}]: {pattern} leaves the image")
+                sys.exit(f"packages/cookbooks/{name}.list [{section}]: {pattern} leaves the image")
             if os.path.isdir(path) and not os.path.islink(path):
                 shutil.rmtree(path)
             else:
@@ -367,19 +367,19 @@ def apply(name, root):
     for line in side_file(name, "link"):
         path, sep, target = (part.strip() for part in line.partition("="))
         if not sep or not path or not target or path.startswith("/") or ".." in path.split("/") or target.startswith("/"):
-            sys.exit(f"cookbooks/{name}.list [link]: {line!r} must be PATH = TARGET, a path inside the image and a relative target")
+            sys.exit(f"packages/cookbooks/{name}.list [link]: {line!r} must be PATH = TARGET, a path inside the image and a relative target")
         link = os.path.join(root, path)
         resolved = os.path.realpath(os.path.join(os.path.dirname(link), target))
         if not resolved.startswith(root + os.sep) or not os.path.exists(resolved):
-            sys.exit(f"cookbooks/{name}.list [link]: {target} is not in the image next to {path}")
+            sys.exit(f"packages/cookbooks/{name}.list [link]: {target} is not in the image next to {path}")
         if os.path.lexists(link):
             if os.path.isdir(link) and not os.path.islink(link):
-                sys.exit(f"cookbooks/{name}.list [link]: {path} is a folder")
+                sys.exit(f"packages/cookbooks/{name}.list [link]: {path} is a folder")
             os.remove(link)
         os.symlink(target, link)
         linked += 1
     copied = 0
-    assets = os.path.join(ROOT, "cookbooks", name)
+    assets = os.path.join(ROOT, "packages/cookbooks", name)
     if os.path.isdir(assets):
         for folder, dirs, files in os.walk(assets):
             if folder == assets:
@@ -387,13 +387,13 @@ def apply(name, root):
             relative = os.path.relpath(folder, assets)
             target = os.path.normpath(os.path.join(root, relative))
             if not (target + os.sep).startswith(root + os.sep):
-                sys.exit(f"cookbooks/{name}/{relative} leaves the image")
+                sys.exit(f"packages/cookbooks/{name}/{relative} leaves the image")
             os.makedirs(target, exist_ok=True)
             for file in files:
                 source = os.path.join(folder, file)
                 destination = os.path.join(target, file)
                 if os.path.lexists(destination) and (os.path.isdir(destination) and not os.path.islink(destination)):
-                    sys.exit(f"cookbooks/{name}/{os.path.join(relative, file)} would replace a folder in the image")
+                    sys.exit(f"packages/cookbooks/{name}/{os.path.join(relative, file)} would replace a folder in the image")
                 if os.path.lexists(destination):
                     os.remove(destination)
                 shutil.copy2(source, destination, follow_symlinks=False)
@@ -407,7 +407,7 @@ def apply(name, root):
     for line in side_file(name, "capability"):
         key, sep, value = (part.strip() for part in line.partition("="))
         if not sep or key not in CAPABILITIES or value not in ("yes", "no"):
-            sys.exit(f"cookbooks/{name}.list [capability]: {line!r} is not one of {', '.join(CAPABILITIES)} = yes or no")
+            sys.exit(f"packages/cookbooks/{name}.list [capability]: {line!r} is not one of {', '.join(CAPABILITIES)} = yes or no")
         settings[key] = value
     if settings:
         folder = os.path.join(root, "opt/muos/capability")
@@ -467,21 +467,21 @@ def main():
         if removed:
             print(f"cookbook {args[0]}: left {removed} paths out of the initial user data")
         if len(args) == 3:
-            defaults = os.path.join(ROOT, "cookbooks", args[0], "init@" + args[2])
+            defaults = os.path.join(ROOT, "packages/cookbooks", args[0], "init@" + args[2])
             if os.path.isdir(defaults):
                 shutil.copytree(defaults, args[1], dirs_exist_ok=True, symlinks=True)
     elif command == "remove" and args:
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", args[0]):
             sys.exit(f"No cookbook named {args[0]}")
-        path = os.path.join(ROOT, "cookbooks", args[0] + ".list")
+        path = os.path.join(ROOT, "packages/cookbooks", args[0] + ".list")
         if not os.path.exists(path):
             sys.exit(f"No cookbook named {args[0]}")
         os.remove(path)
-        assets = os.path.join(ROOT, "cookbooks", args[0])
+        assets = os.path.join(ROOT, "packages/cookbooks", args[0])
         had_assets = os.path.isdir(assets)
         if had_assets:
             shutil.rmtree(assets)
-        print(f"Removed cookbooks/{args[0]}.list" + (f" and cookbooks/{args[0]}/" if had_assets else ""))
+        print(f"Removed packages/cookbooks/{args[0]}.list" + (f" and packages/cookbooks/{args[0]}/" if had_assets else ""))
     else:
         sys.exit(usage)
 

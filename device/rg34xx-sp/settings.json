@@ -1,0 +1,43 @@
+{
+  "battery": {
+    "size": 3300
+  },
+  "board": {
+    "bluetooth": 1,
+    "hall": "/sys/class/power_supply/axp2202-battery/hallkey",
+    "lid": 1,
+    "name": "rg34xx-sp",
+    "network": 1,
+    "portmaster": 1,
+    "sdl_map": "060000006d750000040700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b13,rightstick:b14,platform:Linux,",
+    "sleep_mode_default": 1,
+    "stick": 2
+  },
+  "led": {
+    "rgb": 0
+  },
+  "mux": {
+    "height": 480,
+    "hide_task": "Network Tasks/Enable Wi-Fi (8188eu).sh",
+    "width": 720
+  },
+  "network": {
+    "module": "kernel/drivers/net/wireless/rtl8821cs/8821cs.ko",
+    "name": "8821cs"
+  },
+  "screen": {
+    "height": 480,
+    "internal": {
+      "height": 480,
+      "width": 720
+    },
+    "orientation": 0,
+    "refresh": "60.004",
+    "width": 720
+  },
+  "sdl": {
+    "blitter_disabled": 1,
+    "rotation": 0,
+    "scaler": 0
+  }
+}

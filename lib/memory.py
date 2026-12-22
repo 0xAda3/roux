@@ -1,7 +1,10 @@
-"""Estimate build capacity from free host RAM and enclosing cgroup v2 limits."""
+"""Keep Roux within the memory, disk space and priority this computer can spare."""
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
+import time
 
 MIB = 1024 * 1024
 
@@ -64,6 +67,35 @@ def no_swap(pid):
     return None
 
 
+def low_priority(pid):
+    try:
+        Path(f"/proc/{pid}/oom_score_adj").write_text("500")
+        if os.environ.get("ROUX_PRIORITY") != "normal":
+            os.setpriority(os.PRIO_PROCESS, pid, max(10, os.getpriority(os.PRIO_PROCESS, pid)))
+            subprocess.run(["ionice", "-c", "2", "-n", "7", "-p", str(pid)], capture_output=True, check=False)
+            line = next(line for line in Path(f"/proc/{pid}/cgroup").read_text().splitlines() if line.startswith("0::"))
+            group = Path("/sys/fs/cgroup") / line[3:].lstrip("/")
+            if group.name.startswith("roux-"):
+                (group / "cpu.weight").write_text("20")
+    except (OSError, StopIteration):
+        pass
+
+
+def disk_reserve():
+    return budget("ROUX_DISK_RESERVE_GIB", 20) * 1024 ** 3
+
+
+def disk_problem():
+    for key in ("ROUX_OUT_ROOT", "ROUX_WORKSPACE", "TMPDIR", "ROUX_SOURCES"):
+        path = os.environ.get(key)
+        while path and not os.path.isdir(path):
+            path = os.path.dirname(path)
+        if path and shutil.disk_usage(path).free < disk_reserve():
+            return (f"Only {shutil.disk_usage(path).free / 1024 ** 3:.1f} GiB is free at {path}, and Roux keeps {budget('ROUX_DISK_RESERVE_GIB', 20)} GiB free. "
+                    "Free some space with ./roux tidy builds, or Information > Disk use and cleanup, or change ROUX_DISK_RESERVE_GIB")
+    return None
+
+
 def budget(key, default):
     try:
         value = int(os.environ.get(key, default))
@@ -72,6 +104,24 @@ def budget(key, default):
     except ValueError:
         pass
     sys.exit(f"{key} must be a positive integer")
+
+
+def memory_problem():
+    available = available_mib()
+    return f"Only {available} MiB of memory is free, and Roux keeps {reserve_mib()} MiB free" if available < reserve_mib() else None
+
+
+def wait_until_clear(check):
+    problem, until = check(), time.monotonic() + budget("ROUX_PAUSE_MINUTES", 10) * 60
+    if not problem:
+        return
+    print(f"Waiting: {problem}", file=sys.stderr, flush=True)
+    while problem:
+        if time.monotonic() > until:
+            sys.exit(f"Waiting did not help. {problem}")
+        time.sleep(2)
+        problem = check()
+    print("Carrying on", file=sys.stderr, flush=True)
 
 
 def reserve_mib():
@@ -85,8 +135,10 @@ def job_limit(available, requested):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "noswap":
         problem = no_swap(int(sys.argv[2]))
+        low_priority(int(sys.argv[2]))
         sys.exit(f"Roux may use swap: {problem}" if problem else 0)
-    available = available_mib()
-    if len(sys.argv) > 2 and sys.argv[2] == "build" and available < reserve_mib():
-        sys.exit(f"Only {available} MiB of RAM available. Free memory before starting another package.")
-    print(job_limit(available, int(sys.argv[1])))
+    if sys.argv[-1] == "disk":
+        sys.exit(disk_problem())
+    if sys.argv[-1] == "build":
+        wait_until_clear(lambda: disk_problem() or memory_problem())
+    print(job_limit(available_mib(), int(sys.argv[1])))

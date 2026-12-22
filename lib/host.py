@@ -10,7 +10,7 @@ import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LIST = os.path.join(ROOT, "config", "host.list")
+LIST = os.path.join(ROOT, "lib", "host.list")
 MARKS = {"ok": "✓", "warn": "!", "fail": "✗"}
 UNSAFE_PATH = re.compile(r"[\s:;'\"\\$`*?\[\]{}()<>|&#!=%]")
 C_TEST = "#include <stdio.h>\nint main(void) { return puts(\"roux\") < 0; }\n"
@@ -234,7 +234,7 @@ def runs_programs(path):
 
 def places():
     names = (("the Roux checkout", "ROUX_ROOT"), ("output/", "ROUX_OUT_ROOT"), ("sources/", "ROUX_SOURCES"),
-             ("the workspace", "ROUX_WORKSPACE"))
+             ("the workspace", "ROUX_WORKSPACE"), ("the temporary folder", "TMPDIR"), ("the ccache", "ROUX_CCACHE_DIR"))
     return [(label, os.environ[key]) for label, key in names if os.environ.get(key)]
 
 
@@ -245,6 +245,9 @@ def folder_problems():
             problems.append(f"{label} is at {path}, and build systems break on spaces and shell characters in paths")
             continue
         if not os.path.isdir(path):
+            continue
+        if mount_options(os.path.realpath(path)).rpartition("(")[2].startswith(("tmpfs", "ramfs")):
+            problems.append(f"{label} is at {path}, which is held in memory, so move it to a disk")
             continue
         device = os.stat(path).st_dev
         if device in seen:
@@ -283,7 +286,7 @@ def ccache_state(programs):
 
 
 def built_problems(built):
-    host_out = os.path.join(os.environ.get("ROUX_OUT_ROOT") or os.path.join(ROOT, "output"), "host")
+    host_out = os.path.join(os.environ.get("ROUX_OUT_ROOT") or os.path.join(ROOT, "workspace/output"), "host")
     def broken(tool):
         if not os.path.exists(os.path.join(host_out, "stamp", tool["recipe"])):
             return None
@@ -309,7 +312,7 @@ def install_advice(programs, path="/etc/os-release"):
 
 
 def built_tools():
-    with open(os.path.join(ROOT, "recipes", "host", "host-tools.roux"), encoding="utf-8") as handle:
+    with open(os.path.join(ROOT, "packages/recipes", "host", "host-tools.roux"), encoding="utf-8") as handle:
         for line in handle:
             key, sep, value = line.partition("=")
             if sep and key.strip() == "host_depends":
@@ -319,13 +322,13 @@ def built_tools():
 
 def arch_needs():
     arch = os.environ.get("ROUX_ARCH", "")
-    path = os.path.join(ROOT, "config", "arch", arch + ".host")
+    path = os.path.join(ROOT, "config", "arch", arch + ".conf")
     if not arch or not os.path.isfile(path):
         return []
     with open(path, encoding="utf-8") as handle:
         for line in handle:
             key, sep, value = line.strip().partition("=")
-            if sep and key == "ROUX_HOST_NEEDS":
+            if sep and key == "ARCH_HOST_NEEDS":
                 return value.strip("\"'").split()
     return []
 
@@ -396,8 +399,8 @@ def mount_options(path):
 
 
 def diagnostics_path():
-    base = os.environ.get("ROUX_OUT_ROOT") or os.path.join(ROOT, "output")
-    for folder in (os.path.join(base, "diagnostics"), tempfile.gettempdir()):
+    base = os.environ.get("ROUX_OUT_ROOT") or os.path.join(ROOT, "workspace/output")
+    for folder in (os.path.join(base, "diagnostics"), os.path.join(os.environ.get("ROUX_WORKSPACE") or os.path.join(ROOT, "workspace"), "tmp")):
         try:
             os.makedirs(folder, exist_ok=True)
             path = os.path.join(folder, "host-check.txt")
@@ -509,7 +512,7 @@ def report(quick):
         if saved:
             print(f"Details for a bug report are in {saved}")
     else:
-        stale = os.path.join(os.environ.get("ROUX_OUT_ROOT") or os.path.join(ROOT, "output"), "diagnostics", "host-check.txt")
+        stale = os.path.join(os.environ.get("ROUX_OUT_ROOT") or os.path.join(ROOT, "workspace/output"), "diagnostics", "host-check.txt")
         try:
             os.remove(stale)
         except OSError:

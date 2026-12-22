@@ -1,0 +1,45 @@
+{
+  "battery": {
+    "size": 3100
+  },
+  "board": {
+    "bluetooth": 0,
+    "lid": 0,
+    "name": "rg28xx-h",
+    "network": 0,
+    "portmaster": 0,
+    "sdl_map": "060000006d750000020700006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,platform:Linux,",
+    "stick": 0,
+    "swap": "/sys/class/power_supply/axp2202-battery/nds_pwrkey"
+  },
+  "led": {
+    "rgb": 0
+  },
+  "mux": {
+    "height": 480,
+    "width": 640
+  },
+  "network": {
+    "module": "kernel/drivers/net/wireless/rtl8188eu/8188eu.ko",
+    "name": "8188eu"
+  },
+  "screen": {
+    "bootlogo_rotate": 270,
+    "capture_rotate": 90,
+    "fb_swap": 1,
+    "height": 480,
+    "internal": {
+      "height": 480,
+      "width": 640
+    },
+    "orientation": 90,
+    "refresh": "59.994",
+    "splash_rotate": 270,
+    "width": 640
+  },
+  "sdl": {
+    "blitter_disabled": 0,
+    "rotation": 1,
+    "scaler": 1
+  }
+}

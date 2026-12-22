@@ -1,0 +1,127 @@
+{
+  "audio": {
+    "control": "Speaker",
+    "jack_detect": "gpio:86",
+    "path": "SPK",
+    "path_ctl": "Playback Path",
+    "path_hp": "HP_NO_MIC",
+    "path_spk": "SPK",
+    "pf_internal": "alsa_output._sys_devices_platform_rk817-sound_sound_card0.stereo-fallback",
+    "ready": 1
+  },
+  "battery": {
+    "capacity": "/sys/class/power_supply/battery/capacity",
+    "charger": "/sys/class/power_supply/usb/online",
+    "health": "/sys/class/power_supply/battery/health",
+    "size": 1800,
+    "voltage": "/sys/class/power_supply/battery/voltage_now"
+  },
+  "board": {
+    "bluetooth": 0,
+    "controller_name": "Deeplay-keys",
+    "dmc": "/sys/class/devfreq/dmc",
+    "emulator_variant": "rk",
+    "hdmi": 0,
+    "hotkey": "rk",
+    "lid": 0,
+    "module_build": "#4 SMP Sun Jun 7 23:27:50 EDT 2026",
+    "module_extra": "rk805_pwrkey:rk805-pwrkey.ko",
+    "muinput": 1,
+    "name": "rk-pixel-2",
+    "network": 0,
+    "otg_role": 1,
+    "portmaster": 1,
+    "power_key": "rk805 pwrkey",
+    "rumble": "/sys/class/pwm/pwmchip0/pwm0/duty_cycle",
+    "rumble_pwm": "pwmchip0 1000000",
+    "rumble_values": "1 1000000",
+    "sdl_map": "060000006d750000023500006f730000,muOS-Keys,a:b2,b:b3,x:b4,y:b5,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,guide:b12,start:b11,back:b10,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b0,volumeup:b1,leftx:a0,lefty:a1,platform:Linux,",
+    "speed_limiter": 1,
+    "stick": 0,
+    "swap": "/run/muinput/input_dpad_to_joystick",
+    "swap_mode": "file",
+    "touch": 0,
+    "udc": "ff300000.usb",
+    "vol_name": "gpio-keys"
+  },
+  "cpu": {
+    "content_governor": "performance",
+    "cores": 4,
+    "io_is_busy": "/sys/devices/system/cpu/cpufreq/ondemand/io_is_busy",
+    "max_freq_default": 1608000,
+    "min_freq_default": 480000,
+    "path_thermal": "/sys/class/thermal/thermal_zone0/temp /sys/class/thermal/thermal_zone1/temp",
+    "sampling_down_factor": "/sys/devices/system/cpu/cpufreq/ondemand/sampling_down_factor",
+    "sampling_rate": "/sys/devices/system/cpu/cpufreq/ondemand/sampling_rate",
+    "up_threshold": "/sys/devices/system/cpu/cpufreq/ondemand/up_threshold"
+  },
+  "led": {
+    "low": "/sys/class/gpio/gpio42/value",
+    "normal": "/sys/class/gpio/gpio44/value",
+    "rgb": 0
+  },
+  "mux": {
+    "height": 480,
+    "width": 640
+  },
+  "network": {
+    "alt_module": "/lib/modules/4.4.189/kernel/drivers/staging/rtl8188eu/r8188eu.ko",
+    "alt_name": "r8188eu",
+    "autoload": 1,
+    "iface": "wlan0",
+    "iface_active": "wlan0",
+    "load_method": "name",
+    "module": "kernel/drivers/staging/rtl8188eu/r8188eu.ko",
+    "name": "r8188eu",
+    "preload": "cfg80211",
+    "type": "wext"
+  },
+  "screen": {
+    "bright_invert": 0,
+    "capture_rotate": 90,
+    "colour": "/sys/class/disp/disp/attr/color_temperature",
+    "device": "/dev/fb0",
+    "external": {
+      "height": 720,
+      "width": 1280
+    },
+    "height": 480,
+    "internal": {
+      "height": 480,
+      "width": 640
+    },
+    "orientation": 90,
+    "path_drm": "/dev/dri/card0",
+    "refresh": "60.082",
+    "rotate": 0,
+    "splash_rotate": 270,
+    "width": 640
+  },
+  "sdl": {
+    "blitter_disabled": 1,
+    "name": "muOS-Keys",
+    "rotation": 0,
+    "scaler": 0
+  },
+  "storage": {
+    "boot": {
+      "active": 1,
+      "dev": "mmcblk0",
+      "label": "BOOT",
+      "num": 1
+    },
+    "rom": {
+      "active": 1,
+      "dev": "mmcblk0",
+      "label": "ROMS",
+      "num": 3
+    },
+    "root": {
+      "dev": "mmcblk0",
+      "num": 2
+    },
+    "sdcard": {
+      "dev": "mmcblk1"
+    }
+  }
+}

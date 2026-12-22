@@ -1,0 +1,18 @@
+version = 8c4f72baea0276f6bbf24ea578669c9443500e5b
+url = https://codeload.github.com/Arqulation/arqNES/tar.gz/{version}
+file = arqNES-8c4f72baea02.tar.gz
+sha256 = 8ae73b318e066991104e4d672c65524b89c962f1c5599948fdc6bb04f3b8b9da
+style = libretro
+host_depends = host-ninja
+depends = toolchain zlib
+extra = arqnes-arqulators@arqulators
+sysroot = no
+makefile = none
+outputs = arq_nes_libretro.so arq_nes_arcade_libretro.so
+
+[configure]
+set +u
+cd "$SRC"
+cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$ROUX_CMAKE_CROSS" -DCMAKE_BUILD_TYPE=Release
+cmake_build build --target arq_nes_libretro arq_nes_arcade_libretro
+cp build/arq_nes_libretro.so build/arq_nes_arcade_libretro.so .

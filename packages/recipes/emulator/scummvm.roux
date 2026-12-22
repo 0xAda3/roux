@@ -1,0 +1,43 @@
+version = 2026.4.0
+url = https://downloads.scummvm.org/frs/scummvm/{version}/scummvm-{version}.tar.xz
+sha256 = cd660b34104da7f85ed0a11b7c6c2320c629bb87ee297935711ebc1e09731f12
+style = custom
+per_platform = yes
+optimise = speed
+depends = toolchain sdl2 sdl2-video freetype curl libpng jpeg-turbo libvorbis libogg zlib libglvnd
+
+[configure]
+mkdir -p "$OBJ/sdl"
+sed "s|^prefix=.*|prefix=$ROUX_SYSROOT/usr|" "$ROUX_SYSROOT/usr/bin/sdl2-config" >"$OBJ/sdl/sdl2-config"
+chmod 0755 "$OBJ/sdl/sdl2-config"
+cd "$SRC" && CXXFLAGS="$CXXFLAGS -mtune=$ROUX_EMU_TUNE" ./configure --host="$ROUX_TARGET" --prefix=/usr --disable-debug --enable-release \
+	--disable-taskbar --enable-vkeybd --enable-text-console --enable-ext-neon --enable-dlc --enable-scummvmdlc --enable-freetype2 \
+	--opengl-mode=gles2 --with-sdl-prefix="$OBJ/sdl" --with-libcurl-prefix="$ROUX_SYSROOT/usr"
+
+[build]
+make -C "$SRC" $ROUX_MAKE_J
+
+[install]
+ROUX_EMU_DIR=$PKG/opt/muos/share/emulator/scummvm
+ROUX_EMU_BIN=scummvm-$ROUX_EMU_VARIANT
+mkdir -p "$ROUX_EMU_DIR" "$OBJ/package"
+"$ROUX_TARGET-strip" -o "$OBJ/package/$ROUX_EMU_BIN" "$SRC/scummvm"
+(cd "$OBJ/package" && md5sum "$ROUX_EMU_BIN" | cut -d ' ' -f 1 >"$ROUX_EMU_DIR/$ROUX_EMU_BIN.md5" && tar -cf "$ROUX_EMU_DIR/$ROUX_EMU_BIN.tar" "$ROUX_EMU_BIN")
+install -Dm644 "$FILES/manifest.json" "$PKG/opt/muos/share/emulator/scummvm/manifest.json"
+mkdir -p "$PKG/opt/muos/share/application"
+cp -a "$FILES/application/." "$PKG/opt/muos/share/application/"
+rm -rf "$OBJ/dist"
+make -C "$SRC" install DESTDIR="$OBJ/dist"
+ROUX_SV_DATA=$OBJ/dist/usr/share/scummvm
+mkdir -p "$ROUX_EMU_DIR/Theme" "$ROUX_EMU_DIR/Extra" "$ROUX_EMU_DIR/doc"
+for ROUX_SV_FILE in "$ROUX_SV_DATA"/*.zip "$ROUX_SV_DATA"/gui-icons.dat "$ROUX_SV_DATA"/shaders.dat "$ROUX_SV_DATA"/translations.dat; do
+	[ ! -f "$ROUX_SV_FILE" ] || mv "$ROUX_SV_FILE" "$ROUX_EMU_DIR/Theme/"
+done
+[ ! -f "$ROUX_EMU_DIR/Theme/vkeybd_default.zip" ] || mv "$ROUX_EMU_DIR/Theme/vkeybd_default.zip" "$ROUX_EMU_DIR/Extra/"
+cp -a "$ROUX_SV_DATA/." "$ROUX_EMU_DIR/Extra/"
+cp -a "$OBJ/dist/usr/share/doc/scummvm/." "$ROUX_EMU_DIR/doc/"
+(cd "$SRC/dists/engine-data" && tar --exclude='*.mk' --exclude='*.sh' --exclude=README -cf - .) | (cd "$ROUX_EMU_DIR/Extra" && tar -xf -)
+mkdir -p "$ROUX_EMU_DIR/Extra/shaders"
+for ROUX_SV_SHADER in "$SRC"/engines/*/shaders/*; do
+	[ ! -f "$ROUX_SV_SHADER" ] || cp "$ROUX_SV_SHADER" "$ROUX_EMU_DIR/Extra/shaders/"
+done

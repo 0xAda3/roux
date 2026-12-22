@@ -25,14 +25,14 @@ class Roux:
         self.boards = set(env.get("ROUX_BOARD_NAMES", "").split())
         self.flags = "".join(env[key] + "\n" for key in
                              ("ROUX_OPT_FLAGS", "ROUX_SPEED_FLAGS", "ROUX_LTO_FLAGS", "ROUX_LINK_FLAGS")).encode()
-        self.platforms = {name[:-5] for name in os.listdir(os.path.join(self.root, "config", "platform"))
-                          if name.endswith(".conf")}
+        self.platforms = {name for name in os.listdir(os.path.join(self.root, "device", "platform"))
+                          if os.path.isfile(os.path.join(self.root, "device", "platform", name, "platform.conf"))}
         self.recipes, self.variants, self.hashes, self.fresh = {}, {}, {}, {}
         self.board_variants = {}
         self.texts = {}
         self.moves = {}
         try:
-            with open(os.path.join(self.root, "config", "source-moves.list"), encoding="utf-8") as handle:
+            with open(os.path.join(self.root, "packages", "moves.list"), encoding="utf-8") as handle:
                 for line in handle:
                     fields = line.rstrip("\n").split("\t")
                     if len(fields) == 5:
@@ -62,11 +62,11 @@ class Roux:
             fields["path"] = path
             fields["body"] = body.split(b"\n", 1)[1] if b"\n" in body else b""
             libretro = "/recipes/libretro/" in fields["RECIPE"] and name.startswith("libretro-")
-            base = os.path.join(self.root, "patches", "libretro", name[9:]) if libretro else \
-                os.path.join(self.root, "patches", name)
+            base = os.path.join(self.root, "packages/patches", "libretro", name[9:]) if libretro else \
+                os.path.join(self.root, "packages/patches", name)
             fields["patches"] = base
-            fields["files"] = os.path.join(self.root, "files", "libretro", name[9:]) if libretro else \
-                os.path.join(self.root, "files", name)
+            fields["files"] = os.path.join(self.root, "packages/files", "libretro", name[9:]) if libretro else \
+                os.path.join(self.root, "packages/files", name)
             self.recipes[name] = fields
         return self.recipes[name]
 
@@ -106,6 +106,9 @@ class Roux:
         else:
             out = self.out
         return os.path.join(out, "stamp", name)
+
+    def settings(self, path, prefix):
+        return b"".join(line for line in self.text(path).splitlines(True) if line.startswith(prefix))
 
     def patch_files(self, recipe):
         dirs = [recipe["patches"], os.path.join(recipe["patches"], self.arch)]
@@ -150,12 +153,12 @@ class Roux:
         host = self.kind(name) == "host"
         digest = hashlib.sha256()
         if not host:
-            digest.update(self.text(self.arch_conf))
+            digest.update(self.settings(self.arch_conf, b"ROUX_"))
         if recipe.get("STYLE") == "libretro":
-            digest.update(self.text(os.path.join(self.root, "config", "arch", self.arch + ".libretro")))
+            digest.update(self.settings(self.arch_conf, b"LIBRETRO_"))
         board = self.board_variant(name)
         if self.variant(name) or board:
-            digest.update(self.text(self.platform_conf))
+            digest.update(self.settings(self.platform_conf, b"ROUX_"))
         if board:
             digest.update(f"board {self.board}\n".encode())
         if not host:

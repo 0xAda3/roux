@@ -1,0 +1,32 @@
+{
+  "source": "https://github.com/TASEmulators/freej2me-plus",
+  "commit": "240ca7fa13bedbf86a5608596bc2dce2ce9c6f5a",
+  "outputs": [
+    "freej2me_plus-lr.jar",
+    "freej2me_libretro.so"
+  ],
+  "systems": {
+    "Mobile": {
+      "Java J2ME": {
+        "catalogue": "Java J2ME",
+        "lookup": 0,
+        "default": "freej2me",
+        "friendly": [
+          "java",
+          "mobile",
+          "j2me"
+        ],
+        "bios": [],
+        "runtime": "libretro",
+        "extra": 0,
+        "libretro": {
+          "freej2me": {
+            "name": "FreeJ2ME",
+            "core": "freej2me_libretro.so",
+            "config": "FreeJ2ME-Plus"
+          }
+        }
+      }
+    }
+  }
+}

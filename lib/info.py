@@ -9,20 +9,11 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
+import devices as device_files
 import host
 
 
-def platforms():
-    table = {}
-    with open(os.path.join(ROOT, "config/release/platforms.conf"), encoding="utf-8") as handle:
-        for line in handle:
-            parts = line.split("#", 1)[0].strip().split("|")
-            if len(parts) >= 2 and parts[0]:
-                table[parts[0].lower()] = parts[1]
-    return table
-
-
-CHIPS = platforms()
+CHIPS = device_files.chips(ROOT)
 
 
 def human(size):
@@ -91,36 +82,18 @@ def table(rows, header):
 
 
 def devices_conf():
-    rows = []
-    with open(os.path.join(ROOT, "config/release/image.conf"), encoding="utf-8") as handle:
-        for line in handle:
-            line = line.split("#", 1)[0].strip()
-            parts = line.split("|")
-            if len(parts) >= 3 and parts[0]:
-                rows.append({"platform": parts[0].lower(), "device": parts[1], "partition": parts[2]})
-    return rows
+    return device_files.devices(ROOT)
 
 
 def release_name():
-    values = {}
-    for path in ("config/release/release.conf", "config/local/builder.conf"):
-        try:
-            with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
-                for line in handle:
-                    key, sep, value = line.strip().partition("=")
-                    if sep and key in ("MUOS_VERSION", "MUOS_CODENAME"):
-                        values[key] = value.strip("'\"")
-        except OSError:
-            pass
-    return (os.environ.get("ROUX_RELEASE_VERSION") or values.get("MUOS_VERSION", ""),
-            os.environ.get("ROUX_RELEASE_CODENAME") or values.get("MUOS_CODENAME", ""))
+    return os.environ.get("ROUX_RELEASE_VERSION", ""), os.environ.get("ROUX_RELEASE_CODENAME", "")
 
 
 def device_state(entry, workspace):
     name = entry["device"]
     lower = name.lower()
-    kit = os.path.join(ROOT, "images/base", lower)
-    boot = os.path.join(ROOT, "boot", lower, "boot.json")
+    kit = os.path.join(ROOT, "device", lower, "base")
+    boot = os.path.join(ROOT, "device", lower, "boot/boot.json")
     version, codename = release_name()
     found = glob.glob(os.path.join(workspace, "device", f"*_{name}_{version}_{codename}.img"))
     image = max(found, key=os.path.getmtime) if found else ""
@@ -137,13 +110,13 @@ def devices(workspace):
     for entry in devices_conf():
         state = device_state(entry, workspace)
         built = time.strftime("%Y-%m-%d %H:%M", time.localtime(state["image_time"])) if state["image"] else "-"
-        rows.append([state["device"], state["platform"], state["chip"], state["partition"], "yes" if state["kit"] else "no",
+        rows.append([state["device"], state["platform"], state["chip"], state["partition"], state["vulkan"], "yes" if state["kit"] else "no",
                      "yes" if state["boot"] else "no", built])
-    print(table(rows, ["DEVICE", "PLATFORM", "CHIP", "ROOTFS", "BASE KIT", "BOOT", "IMAGE BUILT"]))
-    extra = sorted(set(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(ROOT, "boot/*/boot.json")))
+    print(table(rows, ["DEVICE", "PLATFORM", "CHIP", "ROOTFS", "VULKAN", "BASE KIT", "BOOT", "IMAGE BUILT"]))
+    extra = sorted(set(p.split(os.sep)[-3] for p in glob.glob(os.path.join(ROOT, "device/*/boot/boot.json")))
                    - {e["device"].lower() for e in devices_conf()})
     if extra:
-        print(f"\nBoot sources for devices not in config/release/image.conf yet: {', '.join(extra)}")
+        print(f"\nBoot sources for devices without a device.conf yet: {', '.join(extra)}")
 
 
 def menu_rows(workspace):
@@ -159,11 +132,11 @@ def menu_rows(workspace):
 def device(workspace, name):
     match = [e for e in devices_conf() if e["device"].lower() == name.lower()]
     if not match:
-        sys.exit(f"No device named {name} in config/release/image.conf")
+        sys.exit(f"No device named {name} in device/")
     state = device_state(match[0], workspace)
     lower = state["device"].lower()
-    lines = [f"Platform  {state['platform']}, {state['chip']}", f"Rootfs    partition {state['partition']}"]
-    kit = os.path.join(ROOT, "images/base", lower, "layout.json")
+    lines = [f"Platform  {state['platform']}, {state['chip']}", f"Rootfs    partition {state['partition']}", f"Vulkan    {state['vulkan']}"]
+    kit = os.path.join(ROOT, "device", lower, "base/layout.json")
     if os.path.exists(kit):
         with open(kit, encoding="utf-8") as handle:
             layout = json.load(handle)
@@ -179,17 +152,19 @@ def device(workspace, name):
             lines.append(f"Rootfs id {fs.get('kind', '')} {fs.get('value', '')}".rstrip())
     else:
         lines.append("Base kit  none yet; ./roux base rip can make one from a stock card")
-    boot = os.path.join(ROOT, "boot", lower, "boot.json")
+    boot = os.path.join(ROOT, "device", lower, "boot/boot.json")
     if os.path.exists(boot):
         with open(boot, encoding="utf-8") as handle:
             info = json.load(handle)
         what = f"kernel {info['kernel']}" if info.get("kernel") else "vendor kernel, device tree, boot package"
-        lines.append(f"Boot      boot/{lower}: {what}")
+        lines.append(f"Boot      device/{lower}/boot: {what}")
         built = os.path.join(workspace, "boot", lower, "SHA256SUMS")
         if os.path.exists(built):
             lines.append(f"          built {time.strftime('%Y-%m-%d %H:%M', time.localtime(os.stat(built).st_mtime))} into workspace/boot/{lower}")
-    internal = os.path.join(os.path.dirname(ROOT), "internal", "device", lower)
-    lines.append(f"Internal  {'internal/device/' + lower if os.path.isdir(internal) else 'no internal/device folder'}")
+    control = os.path.join(os.environ.get("ROUX_REPO_ROOT") or os.path.dirname(ROOT), "internal", "device", lower, "control")
+    settings = f"device/{lower}/settings.json"
+    lines.append(f"Settings  {settings if os.path.exists(os.path.join(ROOT, settings)) else 'no ' + settings}")
+    lines.append(f"Buttons   {'internal/device/' + lower + '/control' if os.path.isdir(control) else 'no internal/device/' + lower + '/control'}")
     if state["image"]:
         lines.append(f"Image     {os.path.basename(state['image'])}, {human(state['image_size'])}, "
                      f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(state['image_time']))}")
@@ -206,7 +181,7 @@ def device(workspace, name):
 
 def recipe_names():
     names = set()
-    for path in glob.glob(os.path.join(ROOT, "recipes/**/*.roux"), recursive=True):
+    for path in glob.glob(os.path.join(ROOT, "packages/recipes/**/*.roux"), recursive=True):
         names.add(os.path.basename(path)[:-5])
     return names
 
@@ -227,7 +202,7 @@ def candidates(out_root, workspace):
     names = recipe_names()
     found = {"sources": [], "builds": [], "orphans": [], "base": []}
     used = source_files(out_root)
-    sources = os.path.join(ROOT, "sources")
+    sources = (os.environ.get("ROUX_SOURCES") or os.path.join(ROOT, "workspace/sources"))
     for entry in os.scandir(sources) if os.path.isdir(sources) else []:
         if entry.is_file() and (entry.name not in used or entry.name.endswith(".part")):
             found["sources"].append(entry.path)
@@ -258,7 +233,7 @@ WHAT = {
     "sources": "Source archives no recipe names any more, and unfinished downloads",
     "builds": "Build trees of packages already built; their installed files stay, and kernel trees are kept for modules",
     "orphans": "Build trees, installs, stamps and logs of recipes that no longer exist, and the old downloaded core cache",
-    "base": "Base images joined from images/base; the next image build joins them again",
+    "base": "Base images joined from device/*/base; the next image build joins them again",
 }
 
 
@@ -293,9 +268,9 @@ def disk(out_root, workspace, cached=False):
             print("Not measured yet. Run ./roux disk to measure.")
             sys.exit(2)
     places = [
-        ("Sources", os.path.join(ROOT, "sources")),
+        ("Sources", (os.environ.get("ROUX_SOURCES") or os.path.join(ROOT, "workspace/sources"))),
         ("Host tools", os.path.join(out_root, "host")),
-        ("ccache", os.path.join(out_root, "ccache")),
+        ("ccache", os.environ.get("ROUX_CCACHE_DIR") or os.path.join(out_root, "ccache")),
     ]
     for arch in sorted(glob.glob(os.path.join(out_root, "*", "stamp"))):
         arch = os.path.dirname(arch)
@@ -446,9 +421,9 @@ def health(out_root, workspace, repo_root):
     host_fixes = {
         "Host bootstrap programs": advice,
         "Optional host programs": advice,
-        "ccache": "Install ccache, or set ccache to Never in Settings > Builder settings",
+        "ccache": "Install ccache, or set ccache to Never in Settings > All settings > Building",
         "Build folders": "Keep Roux and its folders on a Linux file system, in paths without spaces; "
-                         "Settings > Builder settings can move the workspace",
+                         "Settings > All settings > Building can move the workspace",
         "Built host tools": "",
         "User": "Run Roux as your own user",
     }
@@ -465,6 +440,13 @@ def health(out_root, workspace, repo_root):
     free = shutil.disk_usage(out_root)[2]
     check(results, "ok" if free > 50 << 30 else "warn" if free > 15 << 30 else "fail", "Free space", f"{human(free)} where output/ lives",
           "Free space with ./roux tidy builds and ./roux tidy sources, or Information > Disk use and cleanup")
+    import machine
+    where, note = machine.describe()
+    if where:
+        check(results, "fail" if machine.detect()[0] == "wsl1" else "ok", "Running in", where, note)
+    import storage
+    slow, advice = storage.report()
+    check(results, "warn" if slow else "ok", "Storage speed", slow or "fast", advice)
     for arch in ("aarch64", "x86_64"):
         built = os.path.exists(os.path.join(out_root, arch, "stamp", "toolchain"))
         if arch == "aarch64" or built:
@@ -481,40 +463,40 @@ def health(out_root, workspace, repo_root):
     check(results, "warn" if absent else "ok", "MustardOS repositories",
           f"missing {' '.join(absent)}" if absent else f"{len(repos)} present in {repo_root}",
           "./roux repos, or Settings > Update the MustardOS repositories")
-    cores = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools/check-cores.py"), ROOT, repo_root],
+    cores = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "lib/tools/check-cores.py"), ROOT, repo_root],
                            capture_output=True, text=True)
     check(results, "ok" if cores.returncode == 0 else "fail", "Libretro cores", (cores.stdout or cores.stderr).strip().splitlines()[0] if (cores.stdout or cores.stderr).strip() else "",
           "./roux check-cores lists every problem")
     kits_bad = []
-    for layout in glob.glob(os.path.join(ROOT, "images/base/*/layout.json")):
+    for layout in glob.glob(os.path.join(ROOT, "device/*/base/layout.json")):
         folder = os.path.dirname(layout)
         try:
             with open(layout, encoding="utf-8") as handle:
                 data = json.load(handle)
         except ValueError:
-            kits_bad.append(os.path.basename(folder))
+            kits_bad.append(os.path.basename(os.path.dirname(folder)))
             continue
         wanted = [r["file"] for r in data.get("regions", [])] + [p["file"] for p in data.get("partitions", []) if p.get("file")]
         if any(not os.path.exists(os.path.join(folder, name)) for name in wanted):
-            kits_bad.append(os.path.basename(folder))
-    kits = len(glob.glob(os.path.join(ROOT, "images/base/*/layout.json")))
+            kits_bad.append(os.path.basename(os.path.dirname(folder)))
+    kits = len(glob.glob(os.path.join(ROOT, "device/*/base/layout.json")))
     check(results, "fail" if kits_bad else "ok", "Base kits", f"parts missing in {' '.join(kits_bad)}" if kits_bad else f"{kits} kits complete",
-          "Restore the missing files in images/base from the Roux repository")
+          "Restore the missing files in device/ from the Roux repository")
     boots_bad = []
-    for meta in glob.glob(os.path.join(ROOT, "boot/*/boot.json")):
+    for meta in glob.glob(os.path.join(ROOT, "device/*/boot/boot.json")):
         try:
             with open(meta, encoding="utf-8") as handle:
                 info = json.load(handle)
         except ValueError:
-            boots_bad.append(os.path.basename(os.path.dirname(meta)))
+            boots_bad.append(meta.split(os.sep)[-3])
             continue
         folder = os.path.dirname(meta)
         needed = info.get("files", [])
         if any(not os.path.exists(os.path.join(folder, name)) for name in needed):
-            boots_bad.append(os.path.basename(folder))
-    boots = len(glob.glob(os.path.join(ROOT, "boot/*/boot.json")))
+            boots_bad.append(os.path.basename(os.path.dirname(folder)))
+    boots = len(glob.glob(os.path.join(ROOT, "device/*/boot/boot.json")))
     check(results, "fail" if boots_bad else "ok", "Boot sources", f"pieces missing in {' '.join(boots_bad)}" if boots_bad else f"{boots} devices complete",
-          "Restore the missing files in boot/ from the Roux repository")
+          "Restore the missing files in device/ from the Roux repository")
     sections.append(("Builds and updates", len(results)))
     updates = os.path.join(out_root, "updates.json")
     if os.path.exists(updates):

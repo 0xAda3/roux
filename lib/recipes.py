@@ -566,7 +566,7 @@ def prepare_update(recipe, old_expected, new, sources, tag=""):
         file_template = file_template.replace(old[:12], new[:12])
     manifest = data = None
     if recipe["CORE"]:
-        manifest = os.path.join(ROOT, "files", "libretro", name.removeprefix("libretro-"), "manifest.json")
+        manifest = os.path.join(ROOT, "packages/files", "libretro", name.removeprefix("libretro-"), "manifest.json")
         with open(manifest, encoding="utf-8") as handle:
             data = json.load(handle)
         if data.get("commit") != old:
@@ -767,7 +767,7 @@ def record_update(state_path, state, name, result):
     os.replace(state_path + ".new", state_path)
 
 
-GITLINKS = os.path.join(ROOT, "output", "gitlinks.json")
+GITLINKS = os.path.join(os.environ.get("ROUX_OUT_ROOT") or os.path.join(ROOT, "workspace/output"), "gitlinks.json")
 
 
 def pkt(line):

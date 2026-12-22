@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.png" alt="Roux" width="640"></p>
+<p align="center"><img src="docs/logo.png" alt="Roux" width="640"></p>
 
 - Builds the MustardOS root filesystem and device images from source.
 - Recipes describe each package, and cookbooks pick the packages and settings
@@ -23,7 +23,54 @@
 - Images go in `workspace/device`, with compressed copies in
   `workspace/compress`.
 - `./roux release all` builds every supported device.
-- Start with [Base images](#base-images) for an unsupported device.
+- Start with [Adding a device](#adding-a-device) for an unsupported one.
+
+## How it works
+
+1. A recipe in `packages/recipes/` says how to build one package.
+2. A list in `packages/sets/` or `packages/cookbooks/` picks the packages for
+   an image.
+3. A platform in `device/platform/` covers every device with the same chip.
+4. A device in `device/` names its platform and anything it does
+   differently.
+5. `./roux image DEVICE` builds the packages and puts them on the device's base
+   kit from `device/<device>/base/`.
+
+| To change | Edit |
+| --- | --- |
+| How a package builds | `packages/recipes/<group>/<package>.roux` |
+| A package's code | `packages/patches/<package>/` |
+| What goes in an image | `packages/cookbooks/<name>.list` |
+| One device's hardware | `device/<device>/settings.json` |
+| Every device's hardware defaults | `device/common/settings.json` |
+| How one device's image is made | `device/<device>/device.conf` |
+| Its kernel, boot files and modules | `device/<device>/files/` |
+| Every device with one chip | `device/platform/<platform>/platform.conf` |
+| Your own machine's build | `config/local.conf` |
+
+## Adding a device
+
+```sh
+# read its stock card into a base kit
+./roux base rip MY-HANDHELD /dev/sdX
+
+# name its platform, and see what is left to do
+./roux device add MY-HANDHELD a133
+
+# build it, then write it to a card
+./roux image MY-HANDHELD
+./roux flash MY-HANDHELD /dev/sdX
+```
+
+- Run `./roux devices` to find a device with the same chip, and use its
+  platform.
+- `device add` copies the hardware settings of a device with the same chip
+  into `device/<device>/settings.json`, ready for you to correct.
+- `./roux device settings DEVICE` prints every setting it ends up with.
+- Emulator button maps go in `internal/device/<device>/control`.
+- `device/README.md` explains the files.
+- A new chip also needs `device/platform/<platform>/platform.conf` and its
+  vendor GPU files in `packages/files/vendor/<platform>`.
 
 ## Getting help
 
@@ -88,7 +135,7 @@ sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
 	squashfs-tools acl openssh-clients qemu-x86
 ```
 
-- Keep the Roux folder, `output/`, `sources/` and the workspace on a Linux
+- Keep the Roux folder and its workspace on a Linux
   file system such as ext4, Btrfs or XFS, in paths without spaces.
 - Don't run Roux as root, or it leaves root-owned files behind.
 - 32-bit targets such as armhf and mipsel also need a host compiler for 32-bit
@@ -96,13 +143,15 @@ sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
   Fedora, `lib32-glibc lib32-gcc-libs` on Arch and
   `glibc-devel-32bit libgcc_s1-32bit` on openSUSE.
 - `./roux setup --check` checks the host offline and changes nothing.
-- When the host check fails, it writes the commands it ran and their output to
-  `output/diagnostics/host-check.txt`. Attach that file to a bug report.
+- When the host check fails, it writes the commands it ran and their output
+  to `workspace/output/diagnostics/host-check.txt`. Attach that file to a
+  bug report.
 - `./roux health` checks the host and the tools Roux has built, and names any
   to rebuild after a host upgrade.
-- Other tools, such as Meson, Ninja and curl, build into `output/host`.
+- Other tools, such as Meson, Ninja and curl, build into
+  `workspace/output/host`.
 - Nothing gets installed on the host, and `sudo` never runs for you.
-- `config/host.list` holds the program list and package names.
+- `lib/host.list` holds the program list and package names.
 
 ## Flashing a card
 
@@ -145,8 +194,10 @@ sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
   about how long they will take.
 - Settings > Architecture and platform picks the build target, and the menu
   remembers it.
-- Settings > Builder settings edits `config/local.conf`.
+- Settings > All settings changes anything about how Roux builds.
 - `ROUX_TUI=plain ./roux` uses numbered prompts instead.
+- Only one Roux runs at a time. A second one shows who is running the first, for
+  how long and what it is building, then stops.
 
 ## Command line
 
@@ -160,7 +211,7 @@ sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
 # what a build would rebuild and why
 ./roux -p h700 plan @base
 
-# sets/audio.list as a runtime tree, then as a tarball
+# packages/sets/audio.list as a runtime tree, then as a tarball
 ./roux rootfs audio
 ./roux overlay audio
 
@@ -181,8 +232,9 @@ sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
 ```
 
 - Commands build for `aarch64` unless given `-a`, `-p` or `-b`.
-- Output goes to `output/<arch>/`, platform builds to
-  `output/<arch>/platform/<platform>/` and host tools to `output/host/`.
+- Output goes to `workspace/output/<arch>/`, platform builds to
+  `workspace/output/<arch>/platform/<platform>/` and host tools to
+  `workspace/output/host/`.
 
 | Short | Long | Commands |
 | --- | --- | --- |
@@ -216,24 +268,43 @@ sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
   Meson, Autotools or Make package from a source archive.
 - During a menu build, Tab picks a package, Enter follows its log and Esc
   goes back.
-- `[options@<board>]`, `patches/<pkg>/<board>` or `files/<pkg>/<board>` tune a
-  package for one device.
+- `[options@<board>]`, `packages/patches/<pkg>/<board>` or
+  `packages/files/<pkg>/<board>` tune a package for one device.
 - Image builds leave manifests in `workspace/manifest` for `compare`, pruned
   after `ROUX_MANIFEST_DAYS` or past `ROUX_MANIFEST_KEEP` per image.
 
 ### Build settings
 
-Set these in `config/local.conf`:
+Change these under **Settings** in the menu, or with a command:
+
+```sh
+# every setting, in sections, with its current value
+./roux settings
+
+# save one, or go back to its default
+./roux settings set ROUX_PARALLEL 6
+./roux settings reset ROUX_PARALLEL
+```
+
+- They are saved in `config/local.conf`, for this computer only. You can edit
+  it by hand, with one `NAME=value` on each line.
+- `config/settings.conf` lists every setting, what it does and its default.
+- An environment variable wins for one run.
+
+The ones that affect build speed most:
 
 | Setting | Default | What it sets |
 | --- | --- | --- |
 | `ROUX_PARALLEL` | 4 | Packages built at once |
 | `ROUX_JOBS` | one per core | Compile jobs shared by those packages |
 | `ROUX_IMAGE_PARALLEL` | 3 | Device images built at once |
-| `ROUX_MEMORY_RESERVE_MIB` | 1024 | Memory left free for the host |
+| `ROUX_PRIORITY` | low | `normal` gives builds an equal share |
+| `ROUX_MEMORY_RESERVE_MIB` | a tenth | Memory left free for other programs |
+| `ROUX_DISK_RESERVE_GIB` | 20 | Disk space left free |
+| `ROUX_PAUSE_MINUTES` | 10 | Longest wait for memory or disk space |
 | `ROUX_MEMORY_PER_JOB_MIB` | 1536 | Memory allowed for each compile job |
 | `ROUX_CCACHE` | auto | `0` turns ccache off, `1` requires it |
-| `ROUX_CCACHE_SIZE` | 30G | Size of the ccache in `output/ccache` |
+| `ROUX_CCACHE_SIZE` | 30G | Size of the compiler cache |
 | `ROUX_LOG_HISTORY_LINES` | 5000 | Lines kept in the live log view |
 | `ROUX_LOG_HISTORY_MIB` | 4 | Text kept in the live log view |
 | `ROUX_LOG_READ_KIB` | 128 | Size of each log read |
@@ -241,9 +312,35 @@ Set these in `config/local.conf`:
 | `ROUX_MANIFEST_DAYS` | 30 | Days a manifest is kept |
 | `ROUX_DISK_REPORT_DAYS` | 3 | Days before the menu measures disk use again |
 
+- Other programs go first while Roux builds. It cannot use the memory you keep
+  free. When memory or disk space runs short, or other programs are kept waiting
+  for the disk, Roux pauses until that clears. It stops work only when a long
+  wait has not helped.
+- Stopping Roux also stops every program it started.
 - Fewer jobs start when memory runs short, so raise
   `ROUX_MEMORY_PER_JOB_MIB` if a big package still runs out.
-- Point `SQLITE_TMPDIR` elsewhere if the workspace is short of scratch space.
+
+### Storage folders
+
+Put these on your fastest disk, under **Storage folders** in the settings:
+
+| Setting | Default | What it holds |
+| --- | --- | --- |
+| `ROUX_WORKSPACE` | `workspace` | Images, releases and QEMU disks |
+| `ROUX_TEMP` | `workspace/tmp` | Temporary files from every build |
+| `ROUX_OUT_ROOT` | `workspace/output` | Toolchains and built packages |
+| `ROUX_SOURCES` | `workspace/sources` | Downloaded source archives |
+| `ROUX_CCACHE_DIR` | `workspace/output/ccache` | Compiler cache |
+
+- An `output/` or `sources/` folder from an older checkout is still used where
+  it is.
+- `ROUX_OUT_ROOT` and `ROUX_TEMP` make the most difference to build times.
+- The startup check says when these are on a hard drive, USB drive, network
+  share or anything else slow, and names a faster drive if one is mounted.
+- Roux never uses `/tmp`, and refuses a folder that is held in memory.
+- Changing a setting leaves the existing files where they are.
+- Move `sources` and the compiler cache yourself to keep using them. Built
+  packages remember their folder, so a new `ROUX_OUT_ROOT` builds again.
 
 ## Boot and kernels
 
@@ -261,11 +358,11 @@ Set these in `config/local.conf`:
 
 - Allwinner devices get the device tree, boot package and boot image around
   the vendor kernel.
-- Rockchip devices get the kernel from `recipes/kernel/`, its modules and the
-  vendor bootloader.
+- Rockchip devices get the kernel from `packages/recipes/kernel/`, its modules
+  and the vendor bootloader.
 - Ingenic devices get the kernel with the device tree attached, and its
   `rootcheck` repairs the root partition before startup.
-- [SCRATCH.md](SCRATCH.md) walks through a build from nothing, kernel and
+- [SCRATCH.md](docs/SCRATCH.md) walks through a build from nothing, kernel and
   userland included.
 
 ## Upkeep
@@ -311,7 +408,7 @@ Set these in `config/local.conf`:
 ./roux base name RK-G350-V 2 rootfs
 ```
 
-- `images/base/<device>/` holds `layout.json`, `loader.img.xz` and one
+- `device/<device>/base/` holds `layout.json`, `loader.img.xz` and one
   `.img.xz` per partition.
 - `rip` keeps the stock modules, firmware, vendor libraries, boot files and a
   report in `workspace/rip/<device>/`.
@@ -321,7 +418,7 @@ Set these in `config/local.conf`:
   the size and moves the later partitions down.
 - MustardOS names its partitions `rootfs` and `roms`, and leaves the names the
   bootloader looks up as the vendor set them.
-- `images/user/userdata.img.xz` holds the userdata shared by every device,
+- `device/common/userdata.img.xz` holds the userdata shared by every device,
   edited with `base unpack userdata` and `base pack userdata`.
 
 ### Trying a rootfs on a new device
@@ -347,13 +444,13 @@ Set these in `config/local.conf`:
 # the 32-bit ARM toolchain, beside the aarch64 one
 ./roux -a armhf toolchain
 
-# sets/lib32.list for h700, into output/armhf/platform/h700/lib32.sqfs
+# packages/sets/lib32.list for h700, into workspace/output/armhf/platform/h700/lib32.sqfs
 ./roux -a armhf -p h700 lib32
 ```
 
 - PortMaster and other 32-bit ARM programs need these libraries, which the
   device mounts read only at `/usr/lib32`.
-- `config/release/lib32.list` names the platforms that get the pack.
+- `PLATFORM_LIB32` in `device/platform/` picks the platforms that get the pack.
 - Packs hold the libraries in the set, the 32-bit SDL2 video driver and any
   vendor 32-bit GPU libraries.
 
@@ -413,21 +510,21 @@ Set these in `config/local.conf`:
 ## Optional packages
 
 ```sh
-# output/aarch64/platform/h700/packages/my-tool-h700.tar.gz
+# workspace/output/aarch64/platform/h700/packages/my-tool-h700.tar.gz
 ./roux -p h700 package my-tool
 
 # on the device, as root
 tar -xzf my-tool-h700.tar.gz -C /
 ```
 
-- Recipes in `recipes/custom/` add a package, or replace the built-in recipe
-  with the same name.
+- Recipes in `packages/recipes/custom/` add a package, or replace the built-in
+  recipe with the same name.
 - Archives carry the runtime libraries the package needs.
 
 ## Cookbooks
 
 ```sh
-# cookbooks/gb-only.list with one core, or everything but the cores
+# packages/cookbooks/gb-only.list with one core, or everything but the cores
 ./roux cookbook make gb-only libretro-gambatte
 ./roux cookbook make no-cores -e 'libretro-*'
 
@@ -455,7 +552,7 @@ tar -xzf my-tool-h700.tar.gz -C /
 
 ### The cookbook file
 
-`cookbooks/<name>.list` lists packages first, then optional sections:
+`packages/cookbooks/<name>.list` lists packages first, then optional sections:
 
 - `-name` lines leave a package out of what a `@set` brings in.
 - `[packages@jz4770]` changes the packages for one platform, where a name adds a
@@ -469,8 +566,8 @@ tar -xzf my-tool-h700.tar.gz -C /
   relative to the link.
 - `[init]` lists paths in `init/` to leave out of the first user data, such as
   unused BIOS folders.
-- Folders named after a cookbook, such as `cookbooks/low-fat-mustard/`, hold
-  files copied over the image root after `[prune]` and `[link]`.
+- Folders named after a cookbook, such as `packages/cookbooks/low-fat-mustard/`,
+  hold files copied over the image root after `[prune]` and `[link]`.
 - `init@jz4770/` inside that folder adds first user files for one platform,
   such as `init@jz4770/MUOS/pickles/settings/core/gpsp.ini`.
 
@@ -514,7 +611,7 @@ each group are off.
 
 ### Low Fat Mustard
 
-Read `cookbooks/low-fat-mustard.list` for a complete example:
+Read `packages/cookbooks/low-fat-mustard.list` for a complete example:
 
 - Pickles as the only emulator, with the plain No Frills theme.
 - JZ4770 devices use Snes9x 2005, gpSP and PCSX ReARMed with settings tuned for
@@ -529,10 +626,11 @@ Read `cookbooks/low-fat-mustard.list` for a complete example:
 
 ## Libretro cores
 
-- Core recipes go in `recipes/libretro/<core>/`, manifests in
-  `files/libretro/<core>/` and patches in `patches/libretro/<core>/`.
+- Core recipes go in `packages/recipes/libretro/<core>/`, manifests in
+  `packages/files/libretro/<core>/` and patches in
+  `packages/patches/libretro/<core>/`.
 - Releases check the core recipes before building images.
-- `recipes/libretro/README.md` explains how to add one.
+- `packages/recipes/libretro/README.md` explains how to add one.
 
 ## Staying up to date
 
@@ -563,22 +661,27 @@ Read `cookbooks/low-fat-mustard.list` for a complete example:
 
 ## Layout
 
-- Run everything through `roux`.
-- `lib/` holds the build logic, the glue of the entire operation.
+| Folder | What it holds |
+| --- | --- |
+| `device/` | One folder per device, with everything about it |
+| `packages/` | Recipes, their patches and files, and the lists that pick them |
+| `config/` | Settings, the release name and processor types |
+| `lib/` | The code behind `./roux`, with the image and card tools |
+| `docs/` | Longer guides and pictures |
+| `workspace/` | Everything Roux downloads, builds and writes |
+
+In `packages/`:
+
 - `recipes/<group>/` holds one `.roux` recipe per package, with settings and
   then `[options]`, `[configure]`, `[build]` and `[install]` sections.
 - `patches/<package>/` holds patches, with `<arch>/` and `<platform>/` folders
   for one architecture or platform.
-- `files/<package>/` holds a recipe's support files, such as
-  `files/busybox/busybox.config`.
+- `files/<package>/` holds a recipe's support files.
 - `sets/<name>.list` lists the packages in a rootfs or overlay.
-- `cookbooks/<name>.list` holds the cookbooks.
-- `config/` holds the shared, architecture, platform and release settings, and
-  `config/local.conf` overrides any of them.
-- `config/release/media-fit.list` names the backgrounds shrunk to each
-  device's screen, and the zoom each needs, so they load fast.
-- `release/` holds the release builder. Good for what ails you!
-- `tools/` holds the base image, rip, catalogue and inventory tools.
+- `cookbooks/<name>.list` lists what goes in an image.
+
+`config/backgrounds.list` names the backgrounds shrunk to each device's
+screen, and the zoom each needs, so they load fast.
 
 ## Sources
 
@@ -598,7 +701,8 @@ Read `cookbooks/low-fat-mustard.list` for a complete example:
 ```
 
 - Recipes pin a version and a SHA256 of the downloaded archive.
-- Sources come from `sources/`, the `ROUX_MIRROR` mirror, then upstream.
+- Sources come from `workspace/sources/`, the `ROUX_MIRROR` mirror, then
+  upstream.
 - Source URLs and mirrors must use https.
 - `{version}` in a URL or file name expands to the release, and
   `{version_underscore}` and `{version_compact}` turn `1.92.0` into `1_92_0`
@@ -606,16 +710,16 @@ Read `cookbooks/low-fat-mustard.list` for a complete example:
 - Prefer a release file the project uploads, or pin the tag's commit with
   `commit = HASH` and `{commit}` in the URL, since tags can move.
 - Downloads with different bytes still pass if their files match the hashes in
-  `config/sources.tree`.
+  `packages/sources.tree`.
 - Add the old `SOURCE=`, `FILE=` and `SHA256=` lines to
-  `config/source-moves.list` after a source only moves, so nothing rebuilds.
+  `packages/moves.list` after a source only moves, so nothing rebuilds.
 - `./roux bump` changes a recipe's version, commit and sha256 together.
 
 ## Licence
 
 - Licensed under the GNU General Public License v3.0, in `LICENSE`.
-- Packages Roux builds keep their own licences, and patches in `patches/` keep
-  their authors' licences.
-- `files/vendor/`, `boot/` and `images/base/` hold vendor parts from each
-  device's stock firmware, such as GPU drivers, bootloaders and kernels, which
-  belong to their makers.
+- Packages Roux builds keep their own licences, and patches in
+  `packages/patches/` keep their authors' licences.
+- `packages/files/vendor/`, `device/<device>/boot/` and `device/<device>/base/`
+  hold vendor parts from each device's stock firmware, such as GPU drivers,
+  bootloaders and kernels, which belong to their makers.

@@ -115,8 +115,9 @@ ROUX_REPOS_UPDATE() {
 		ROUX_RU_OLD=$(ROUX_REPO_GIT rev-parse --short HEAD)
 		if [ "$(ROUX_REPO_GIT rev-list --count '@{u}..HEAD')" -gt 0 ]; then
 			ROUX_WARN "$ROUX_RU_NAME has $ROUX_RU_BEHIND new commits upstream and its own commits too, so it stays at $ROUX_RU_OLD"
-		elif [ -n "$(ROUX_REPO_GIT status --porcelain --untracked-files=no)" ]; then
-			ROUX_WARN "$ROUX_RU_NAME has $ROUX_RU_BEHIND new commits upstream and uncommitted changes, so it stays at $ROUX_RU_OLD"
+		elif ! ROUX_RU_BLOCKED=$(python3 -I "$ROUX_ROOT/lib/repo.py" "$ROUX_REPO_ROOT/$ROUX_RU_NAME" "$ROUX_WORKSPACE/var/replaced"); then
+			ROUX_WARN "$ROUX_RU_NAME has $ROUX_RU_BEHIND new commits, but they change files you have changed too, so it stays at $ROUX_RU_OLD:
+$ROUX_RU_BLOCKED"
 		elif ROUX_REPO_GIT merge --ff-only --quiet '@{u}' >/dev/null 2>&1; then
 			ROUX_OK "Updated $ROUX_RU_NAME from $ROUX_RU_OLD to $(ROUX_REPO_GIT rev-parse --short HEAD) ($ROUX_RU_BEHIND new $([ "$ROUX_RU_BEHIND" -eq 1 ] && echo commit || echo commits))"
 		else

@@ -11,7 +11,7 @@ ROUX_MENU_RUN() {
 	shift
 	ROUX_MENU_LOGS
 	if UI_RUN_ACTION "$ROUX_MR_TITLE" "$ROUX_ROOT/roux" -a "$ROUX_ARCH" ${ROUX_PLATFORM:+-p "$ROUX_PLATFORM"} "$@"; then
-		UI_MESSAGE "$ROUX_MR_TITLE" "Finished in $UI_ELAPSED.\n\nLog: $UI_ACTION_LOG"
+		UI_MESSAGE "$ROUX_MR_TITLE" "Finished in $UI_ELAPSED.\n\n${ROUX_MR_NEXT:+$ROUX_MR_NEXT\n\n}Log: $UI_ACTION_LOG"
 	fi
 	return 0
 }
@@ -194,7 +194,7 @@ ROUX_MENU_COOKBOOKS() {
 			[ "${ROUX_MC_ROW%%	*}" = mustardos ] || set -- "$@" "${ROUX_MC_ROW%%	*}" "${ROUX_MC_ROW#*	}"
 		done
 		IFS=$ROUX_MC_IFS
-		ROUX_MC=$(UI_MENU "Cookbooks" "A cookbook picks the emulators, applications and libretro cores an image carries, such as a single core to test. Cookbooks live in cookbooks/*.list." "$@") || return 0
+		ROUX_MC=$(UI_MENU "Cookbooks" "A cookbook picks the emulators, applications and libretro cores an image carries, such as a single core to test. Cookbooks live in packages/cookbooks/*.list." "$@") || return 0
 		if [ "$ROUX_MC" = new ]; then
 			ROUX_MC_NAME=$(UI_INPUT "New cookbook" "Name, in lower case letters, numbers and dashes, such as gb-only" "") || continue
 			[ -n "$ROUX_MC_NAME" ] || continue
@@ -217,7 +217,7 @@ ROUX_MENU_COOKBOOKS() {
 					[ -z "${ROUX_MC_DEVICES% }" ] || ROUX_MENU_RUN "Building $ROUX_MC images" image --cookbook "$ROUX_MC" $ROUX_MC_DEVICES
 					;;
 				remove)
-					if UI_CONFIRM "Cookbook $ROUX_MC" "Delete cookbooks/$ROUX_MC.list? Built packages are kept."; then
+					if UI_CONFIRM "Cookbook $ROUX_MC" "Delete packages/cookbooks/$ROUX_MC.list? Built packages are kept."; then
 						ROUX_COOKBOOK remove "$ROUX_MC" >/dev/null
 						break
 					fi
@@ -229,12 +229,12 @@ ROUX_MENU_COOKBOOKS() {
 
 ROUX_MENU_SET() {
 	set --
-	for ROUX_MS_FILE in "$ROUX_ROOT"/sets/*.list; do
+	for ROUX_MS_FILE in "$ROUX_ROOT"/packages/sets/*.list; do
 		[ -f "$ROUX_MS_FILE" ] || continue
 		ROUX_MS_NAME=$(basename "$ROUX_MS_FILE" .list)
 		set -- "$@" "$ROUX_MS_NAME" "$(grep -cv '^[[:space:]]*\(#\|$\)' "$ROUX_MS_FILE") entries"
 	done
-	UI_MENU "$1" "Sets live in sets/*.list." "$@"
+	UI_MENU "$1" "Sets live in packages/sets/*.list." "$@"
 }
 
 ROUX_PLATFORM_DEVICES() {
@@ -243,7 +243,7 @@ ROUX_PLATFORM_DEVICES() {
 
 ROUX_MENU_TARGET() {
 	set --
-	for ROUX_MT_FILE in "$ROUX_ROOT"/config/platform/*.conf; do
+	for ROUX_MT_FILE in "$ROUX_ROOT"/device/platform/*/platform.conf; do
 		ROUX_MT_NAME=$(basename "$ROUX_MT_FILE" .conf)
 		ROUX_MT_DEVICES=$(ROUX_PLATFORM_DEVICES "$ROUX_MT_NAME")
 		ROUX_MT_DESC="$(sed -n 's/^ROUX_ARCH=//p' "$ROUX_MT_FILE")${ROUX_MT_DEVICES:+ · $ROUX_MT_DEVICES}"
@@ -257,9 +257,9 @@ ROUX_MENU_TARGET() {
 		set -- "$@" "$ROUX_MT_NAME" "$ROUX_MT_DESC"
 	done
 	ROUX_MT_PICK=$(UI_MENU "Architecture and platform" "Choose the platform listed beside your device. Choose an architecture alone for a generic package build." "$@") || return 0
-	if [ -f "$ROUX_ROOT/config/platform/$ROUX_MT_PICK.conf" ]; then
+	if [ -f "$ROUX_ROOT/device/platform/$ROUX_MT_PICK/platform.conf" ]; then
 		ROUX_PLATFORM=$ROUX_MT_PICK
-		ROUX_ARCH=$(sed -n 's/^ROUX_ARCH=//p' "$ROUX_ROOT/config/platform/$ROUX_PLATFORM.conf")
+		ROUX_ARCH=$(sed -n 's/^ROUX_ARCH=//p' "$ROUX_ROOT/device/platform/$ROUX_PLATFORM/platform.conf")
 	else
 		ROUX_ARCH=$ROUX_MT_PICK
 		ROUX_PLATFORM=
@@ -269,56 +269,12 @@ ROUX_MENU_TARGET() {
 }
 
 ROUX_LOCAL_SET() {
-	ROUX_LS_FILE=$ROUX_ROOT/config/local.conf
-	ROUX_LS_VALUE=$(printf '%s' "$2" | sed "s/'/'\\\\''/g")
-	touch "$ROUX_LS_FILE"
-	grep -v "^$1=" "$ROUX_LS_FILE" >"$ROUX_LS_FILE.new" || :
-	printf "%s=\${%s:-'%s'}\n" "$1" "$1" "$ROUX_LS_VALUE" >>"$ROUX_LS_FILE.new"
-	mv -f "$ROUX_LS_FILE.new" "$ROUX_LS_FILE"
-}
-
-ROUX_MENU_SETTINGS() {
-	ROUX_MS_RESULT=$(UI_FORM "Builder settings" "Saved to config/local.conf. Environment variables still win for a single run. Compile jobs are shared by every package building at once." \
-		ROUX_REPO_ROOT "Repositories folder" "$ROUX_REPO_ROOT" '' \
-		ROUX_WORKSPACE "Workspace folder" "$ROUX_WORKSPACE" '' \
-		ROUX_PARALLEL "Packages at once" "$ROUX_PARALLEL" '#' \
-		ROUX_JOBS "Compile jobs" "$ROUX_JOBS" '#' \
-		ROUX_CCACHE "ccache" "$ROUX_CCACHE" 'auto:When installed|1:Always|0:Never' \
-		ROUX_CCACHE_SIZE "ccache size" "$ROUX_CCACHE_SIZE" '' \
-		ROUX_RELEASE_TOOLCHAIN "Old builder toolchain" "$ROUX_RELEASE_TOOLCHAIN" 'roux:Roux|builder:Release builder' \
-		ROUX_SELF_UPDATE "Update Roux on launch" "$ROUX_SELF_UPDATE" 'yes:Yes|no:No' \
-		ROUX_SELF_UPDATE_MINUTES "Check for updates every (minutes)" "$ROUX_SELF_UPDATE_MINUTES" '#' \
-		ROUX_REPO_UPDATE "Update repositories on launch" "$ROUX_REPO_UPDATE" 'yes:Yes|no:No' \
-		ROUX_STARTUP_CHECK "Startup check" "$ROUX_STARTUP_CHECK" 'yes:Yes|no:No' \
-		ROUX_DISK_REPORT_DAYS "Disk report valid for (days)" "$ROUX_DISK_REPORT_DAYS" '#' \
-		ROUX_RELEASE_VERSION "Release version" "$ROUX_RELEASE_VERSION" '' \
-		ROUX_RELEASE_CODENAME "Release name" "$ROUX_RELEASE_CODENAME" '') || return 0
-	ROUX_MS_IFS=$IFS
-	IFS='
-'
-	ROUX_MS_CHANGED=0
-	for ROUX_MS_LINE in $ROUX_MS_RESULT; do
-		ROUX_MS_KEY=${ROUX_MS_LINE%%=*}
-		ROUX_MS_VALUE=${ROUX_MS_LINE#*=}
-		[ "$ROUX_MS_KEY" != ROUX_RELEASE_CODENAME ] || ROUX_MS_VALUE=$(printf '%s' "$ROUX_MS_VALUE" | tr '[:lower:] ' '[:upper:]-')
-		eval "ROUX_MS_OLD=\${$ROUX_MS_KEY:-}"
-		[ "$ROUX_MS_VALUE" != "$ROUX_MS_OLD" ] || continue
-		ROUX_LOCAL_SET "$ROUX_MS_KEY" "$ROUX_MS_VALUE"
-		eval "$ROUX_MS_KEY=\$ROUX_MS_VALUE"
-		ROUX_MS_CHANGED=$((ROUX_MS_CHANGED + 1))
-	done
-	IFS=$ROUX_MS_IFS
-	export ROUX_WORKSPACE ROUX_JOBS ROUX_RELEASE_VERSION ROUX_RELEASE_CODENAME
-	if [ "$ROUX_MS_CHANGED" -eq 0 ]; then
-		UI_MESSAGE "Builder settings" "Nothing changed, so nothing was saved."
-	else
-		UI_MESSAGE "Builder settings" "Saved $ROUX_MS_CHANGED $([ "$ROUX_MS_CHANGED" -eq 1 ] && echo change || echo changes) to $ROUX_ROOT/config/local.conf"
-	fi
+	ROUX_SAVE_SETTING "$ROUX_ROOT" "$1" "$2"
 }
 
 ROUX_MENU_CREATE_RECIPE() {
 	ROUX_NEW_GROUPS=
-	for ROUX_NEW_DIR in "$ROUX_ROOT"/recipes/*; do
+	for ROUX_NEW_DIR in "$ROUX_ROOT"/packages/recipes/*; do
 		[ -d "$ROUX_NEW_DIR" ] || continue
 		ROUX_NEW_GROUPS=${ROUX_NEW_GROUPS:+$ROUX_NEW_GROUPS|}${ROUX_NEW_DIR##*/}
 	done
@@ -364,7 +320,7 @@ ROUX_MENU_RECIPES() {
 			:create) ROUX_MENU_CREATE_RECIPE ;;
 			:category)
 				set -- :all "All recipes"
-				for ROUX_MR_DIR in "$ROUX_ROOT"/recipes/*; do
+				for ROUX_MR_DIR in "$ROUX_ROOT"/packages/recipes/*; do
 					[ -d "$ROUX_MR_DIR" ] && set -- "$@" "${ROUX_MR_DIR##*/}" ""
 				done
 				ROUX_MR_CHOICE=$(UI_MENU "Recipe category" "Choose a category" "$@") || continue
@@ -475,7 +431,7 @@ ROUX_MENU_BOOT() {
 		fi
 		while :; do
 			set -- build "Build the boot parts into workspace/boot/$ROUX_MB_PICK"
-			[ ! -d "$ROUX_ROOT/images/base/$ROUX_MB_PICK" ] || set -- "$@" unpack "Unpack the base kit's boot partition to compare"
+			[ ! -d "$ROUX_ROOT/device/$ROUX_MB_PICK/base" ] || set -- "$@" unpack "Unpack the base kit's boot partition to compare"
 
 			ROUX_MB_DO=$(UI_MENU "$ROUX_MB_PICK" "$(ROUX_BOOT_SHOW "$ROUX_MB_PICK" 2>&1)" "$@") || break
 			case "$ROUX_MB_DO" in
@@ -484,29 +440,6 @@ ROUX_MENU_BOOT() {
 			esac
 		done
 	done
-}
-
-ROUX_MENU_EMULATION_SETTINGS() {
-	ROUX_ME_RESULT=$(UI_FORM "Emulation settings" "Saved to config/local.conf. They apply the next time QEMU starts; the ROMS disk size applies when it is next made." \
-		ROUX_QEMU_CPUS "Processors" "$ROUX_QEMU_CPUS" '#' \
-		ROUX_QEMU_MEMORY_MIB "Memory (MiB)" "$ROUX_QEMU_MEMORY_MIB" '#' \
-		ROUX_QEMU_USERDATA_MIB "ROMS disk (MiB)" "$ROUX_QEMU_USERDATA_MIB" '#' \
-		ROUX_QEMU_DISPLAY "QEMU display" "$ROUX_QEMU_DISPLAY" '' \
-		ROUX_QEMU_SSH_PORT "SSH port" "$ROUX_QEMU_SSH_PORT" '#' \
-		ROUX_QEMU_WEB_PORT "Web dashboard port" "$ROUX_QEMU_WEB_PORT" '#' \
-		ROUX_QEMU_SFTP_PORT "SFTP port" "$ROUX_QEMU_SFTP_PORT" '#') || return 0
-	ROUX_ME_IFS=$IFS
-	IFS='
-'
-	for ROUX_ME_LINE in $ROUX_ME_RESULT; do
-		ROUX_ME_KEY=${ROUX_ME_LINE%%=*}
-		ROUX_ME_VALUE=${ROUX_ME_LINE#*=}
-		eval "ROUX_ME_OLD=\${$ROUX_ME_KEY:-}"
-		[ "$ROUX_ME_VALUE" != "$ROUX_ME_OLD" ] || continue
-		ROUX_LOCAL_SET "$ROUX_ME_KEY" "$ROUX_ME_VALUE"
-		eval "$ROUX_ME_KEY=\$ROUX_ME_VALUE"
-	done
-	IFS=$ROUX_ME_IFS
 }
 
 ROUX_MENU_EMULATION() {
@@ -529,14 +462,14 @@ ROUX_MENU_EMULATION() {
 					UI_MESSAGE "Emulation" "QEMU is already running $ROUX_MEM_BOOK."
 					continue
 				fi
-				setsid "$ROUX_ROOT/roux" emulate run "$ROUX_MEM_BOOK" >"$ROUX_MEM_DIR/qemu.log" 2>&1 </dev/null &
+				ROUX_KEEP=1 setsid "$ROUX_ROOT/roux" emulate run "$ROUX_MEM_BOOK" >"$ROUX_MEM_DIR/qemu.log" 2>&1 </dev/null &
 				UI_MESSAGE "Emulation" "MustardOS is starting in its own QEMU window. Close that window to stop it.\n\nSSH: ssh -p $ROUX_QEMU_SSH_PORT root@127.0.0.1\nConsole log: $ROUX_MEM_DIR/console.log\nQEMU log: $ROUX_MEM_DIR/qemu.log"
 				;;
 			reset)
 				UI_CONFIRM "Replace the ROMS disk" "This deletes everything on the $ROUX_MEM_BOOK ROMS disk, as flashing a card would. MustardOS sets it up again on the next start." || continue
 				ROUX_MENU_RUN "Replacing the ROMS disk" emulate reset "$ROUX_MEM_BOOK"
 				;;
-			settings) ROUX_MENU_EMULATION_SETTINGS ;;
+			settings) ROUX_MS_PICK=Emulation; ROUX_MENU_SETTING_SECTION ;;
 			show) ROUX_MENU_SHOW "Emulation" ROUX_EMU_SHOW "$ROUX_MEM_BOOK" ;;
 		esac
 	done
@@ -598,9 +531,31 @@ ROUX_MENU_HISTORY() {
 	done
 }
 
+ROUX_MENU_PAST_RUNS() {
+	ROUX_MENU_LOGS
+	while :; do
+		set --
+		for ROUX_PR_LOG in $(find "$UI_LOG_ROOT" -maxdepth 1 -type f -name '*.log' -printf '%f\n' | LC_ALL=C sort -r); do
+			ROUX_PR_END=$(tail -n 1 "$UI_LOG_ROOT/$ROUX_PR_LOG")
+			case "$ROUX_PR_END" in
+				Finished:*'(exit 0,'*) ROUX_PR_END="done in ${ROUX_PR_END##*took }" ROUX_PR_END=${ROUX_PR_END%)} ;;
+				Finished:*) ROUX_PR_END="failed after ${ROUX_PR_END##*took }" ROUX_PR_END=${ROUX_PR_END%)} ;;
+				Cancelled:*) ROUX_PR_END=cancelled ;;
+				*) ROUX_PR_END="did not finish" ;;
+			esac
+			set -- "$@" "$ROUX_PR_LOG" "$(head -n 1 "$UI_LOG_ROOT/$ROUX_PR_LOG"), $ROUX_PR_END"
+		done
+		[ $# -gt 0 ] || { UI_MESSAGE "Past runs" "Nothing has run from the menu yet."; return 0; }
+		ROUX_PR_LOG=$(UI_MENU "Past runs" "Pick one to read its full log. Roux keeps the last $UI_LOG_KEEP." "$@") || return 0
+		ROUX_PR_AT=top
+		tail -n 1 "$UI_LOG_ROOT/$ROUX_PR_LOG" | grep -q 'exit [1-9]' && ROUX_PR_AT=error
+		UI_TEXT_FILE "$ROUX_PR_LOG" "$UI_LOG_ROOT/$ROUX_PR_LOG" "$ROUX_PR_AT"
+	done
+}
+
 ROUX_MENU_BASE() {
 	while :; do
-		ROUX_MB_PICK=$(UI_MENU_CONTEXT=base UI_MENU "Base images" "Kits in images/base hold each device's stock partitions before the rootfs." \
+		ROUX_MB_PICK=$(UI_MENU_CONTEXT=base UI_MENU "Base images" "Kits in device/<device>/base hold each device's stock partitions before the rootfs." \
 			list "List the base images and their parts" \
 			probe "Inspect a stock card or image" \
 			trial "Create a first-boot image with your rootfs" \
@@ -630,7 +585,7 @@ ROUX_MENU_BASE() {
 
 ROUX_MENU_FLASH() {
 	ROUX_MENU_LOGS
-	ROUX_MF_ROWS=$(python3 -I "$ROUX_ROOT/tools/flash.py" images "$ROUX_WORKSPACE/device" 2>/dev/null)
+	ROUX_MF_ROWS=$(python3 -I "$ROUX_ROOT/lib/tools/flash.py" images "$ROUX_WORKSPACE/device" 2>/dev/null)
 	if [ -z "$ROUX_MF_ROWS" ]; then
 		UI_MESSAGE "Flash a card" "There are no images in $ROUX_WORKSPACE/device yet. Build one with Build device images first."
 		return 0
@@ -647,17 +602,17 @@ ROUX_MENU_FLASH() {
 		ROUX_MF_IMAGE=${ROUX_MF_IMAGES%%	*}
 	fi
 	ROUX_MF_IMAGE=$ROUX_WORKSPACE/device/$ROUX_MF_IMAGE
-	ROUX_MF_SIZE=$(python3 -I "$ROUX_ROOT/tools/flash.py" size "$ROUX_MF_IMAGE" 2>/dev/null) || {
+	ROUX_MF_SIZE=$(python3 -I "$ROUX_ROOT/lib/tools/flash.py" size "$ROUX_MF_IMAGE" 2>/dev/null) || {
 		UI_MESSAGE "Flash $ROUX_MF_DEVICE" "Could not read the size of $ROUX_MF_IMAGE."
 		return 0
 	}
 	while :; do
-		ROUX_MF_CARDS=$(python3 -I "$ROUX_ROOT/tools/flash.py" cards "$ROUX_MF_SIZE" 2>/dev/null)
+		ROUX_MF_CARDS=$(python3 -I "$ROUX_ROOT/lib/tools/flash.py" cards "$ROUX_MF_SIZE" 2>/dev/null)
 		ROUX_MF_CARD=$(ROUX_MENU_PICK_ROWS "$(printf 'rescan\tLook for cards again\n%s' "$ROUX_MF_CARDS")" "Flash $ROUX_MF_DEVICE" \
 			"Which card? Only removable, USB and SD disks that hold no host filesystem and fit the image ($(numfmt --to=iec-i --suffix=B "$ROUX_MF_SIZE" | sed 's/[KMGT]/ &/')) are listed.$([ -n "$ROUX_MF_CARDS" ] || printf '\n\nNo card found. Put one in the reader and choose Look for cards again.')") || return 0
 		[ "$ROUX_MF_CARD" = rescan ] || break
 	done
-	ROUX_MF_INFO=$(python3 -I "$ROUX_ROOT/tools/flash.py" check "$ROUX_MF_CARD" "$ROUX_MF_SIZE" 2>&1) || {
+	ROUX_MF_INFO=$(python3 -I "$ROUX_ROOT/lib/tools/flash.py" check "$ROUX_MF_CARD" "$ROUX_MF_SIZE" 2>&1) || {
 		UI_MESSAGE "Flash $ROUX_MF_DEVICE" "$ROUX_MF_INFO"
 		return 0
 	}
@@ -688,7 +643,8 @@ ROUX_MENU_DO() {
 			ROUX_MN_BOOK=$(ROUX_MENU_COOKBOOK_PICK) || return 0
 			ROUX_MENU_CONFIRM_PLAN "$ROUX_MN_BOOK" $ROUX_MN_DEVICES || return 0
 			if [ "$1" = image ]; then
-				ROUX_MENU_RUN "Building images" image --cookbook "$ROUX_MN_BOOK" $ROUX_MN_DEVICES
+				ROUX_MR_NEXT="Next, choose Flash an image to a card in the main menu. The images are in $ROUX_WORKSPACE/device." \
+					ROUX_MENU_RUN "Building images" image --cookbook "$ROUX_MN_BOOK" $ROUX_MN_DEVICES
 			else
 				ROUX_MENU_RUN "Building release images" release --cookbook "$ROUX_MN_BOOK" $ROUX_MN_DEVICES
 			fi
@@ -711,6 +667,7 @@ ROUX_MENU_DO() {
 		health) ROUX_MENU_SHOW "Health check" ROUX_INFO health ;;
 		disk) ROUX_MENU_DISK ;;
 		history) ROUX_MENU_HISTORY ;;
+		runs) ROUX_MENU_PAST_RUNS ;;
 		repos)
 			ROUX_MENU_REPO_FOLDER || return 0
 			ROUX_MENU_RUN "Updating the repositories" repos
@@ -811,11 +768,12 @@ ROUX_MENU() {
 					devices "Devices" \
 					health "Health check" \
 					disk "Disk use and cleanup" \
+					runs "Past runs and their logs" \
 					history "Build history"
 				;;
 			settings)
 				ROUX_MENU_GROUP "Settings" "How and for what Roux builds." \
-					settings "Builder settings" \
+					settings "All settings" \
 					target "Architecture and platform" \
 					repos "Update the MustardOS repositories" \
 					setup "Set up this workstation"

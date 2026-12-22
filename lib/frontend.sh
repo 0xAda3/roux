@@ -37,7 +37,6 @@ ROUX_FRONTEND_TOOL() {
 
 # The environment the frontend's Makefiles and external builds expect, which its old build.sh set up.
 ROUX_FRONTEND_ENV() {
-	. "$ROUX_ROOT/config/arch/$ROUX_ARCH.frontend"
 	CROSS_COMPILE=$ROUX_TOOLCHAIN/bin/$ROUX_TARGET-
 	SYSROOT=${ROUX_SYSROOT:-$("${CROSS_COMPILE}gcc" -print-sysroot)}
 	CC=${CROSS_COMPILE}gcc
@@ -45,7 +44,7 @@ ROUX_FRONTEND_ENV() {
 	AR=${CROSS_COMPILE}ar
 	LD=${CROSS_COMPILE}ld
 	STRIP=${CROSS_COMPILE}strip
-	CFLAGS="$ROUX_FRONTEND_CPU --sysroot=$SYSROOT -I$SYSROOT/usr/include"
+	CFLAGS="$ARCH_FRONTEND_CPU --sysroot=$SYSROOT -I$SYSROOT/usr/include"
 	CPPFLAGS="--sysroot=$SYSROOT -I$SYSROOT/usr/include"
 	CXXFLAGS=$CPPFLAGS
 	LDFLAGS="--sysroot=$SYSROOT -L$SYSROOT/lib -L$SYSROOT/usr/lib -L$SYSROOT/usr/local/lib"
@@ -102,9 +101,9 @@ ROUX_FRONTEND_PUSH() {
 	[ -x "$ROUX_FP_TREE/module/muxfrontend" ] || ROUX_DIE "The frontend build has no module/muxfrontend in $ROUX_FP_TREE"
 
 	ROUX_LOG "Pushing the frontend to $ROUX_FP_HOST"
-	ROUX_FP_TAR=$(mktemp "${TMPDIR:-/tmp}/roux-frontend.XXXXXX") || ROUX_DIE "Could not make a temporary file"
+	ROUX_FP_TAR=$(mktemp "$TMPDIR/roux-frontend.XXXXXX") || ROUX_DIE "Could not make a temporary file"
 	tar -C "$ROUX_FP_TREE" --owner=0 --group=0 -cf "$ROUX_FP_TAR" . || { rm -f "$ROUX_FP_TAR"; ROUX_DIE "Could not pack the frontend"; }
-	if ! ROUX_FP_SEND "$ROUX_ROOT/tools/frontend-push.sh" /tmp/roux-frontend-push.sh || ! ROUX_FP_SEND "$ROUX_FP_TAR" /tmp/roux-frontend.tar; then
+	if ! ROUX_FP_SEND "$ROUX_ROOT/lib/tools/frontend-push.sh" /tmp/roux-frontend-push.sh || ! ROUX_FP_SEND "$ROUX_FP_TAR" /tmp/roux-frontend.tar; then
 		rm -f "$ROUX_FP_TAR"
 		ROUX_DIE "Could not copy the frontend to $ROUX_FP_HOST"
 	fi

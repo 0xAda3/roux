@@ -1,0 +1,24 @@
+version = 9.0.2
+commit = fa8ce993c2852c59b7b864258beb04b6c2806d9e
+url = https://codeload.github.com/saitamasahil/2048plus/tar.gz/{commit}
+file = 2048plus-{version}.tar.gz
+sha256 = 7faedc522a1b0b997738e8253cbf081cf7d00fa351f98fe605a3ce7324fdac14
+style = custom
+depends = love
+host_depends = host-lame
+sysroot = no
+
+[install]
+ROUX_APP="$PKG/opt/muos/share/application/2048 Plus"
+mkdir -p "$ROUX_APP/glyph" "$ROUX_APP/.game/static"
+install -m 0755 "$SRC/mux_launch.sh" "$ROUX_APP/mux_launch.sh"
+install -m 0644 "$SRC/mux_lang.ini" "$ROUX_APP/mux_lang.ini"
+cp "$SRC"/*.lua "$ROUX_APP/.game/"
+cp -r "$SRC/licenses" "$SRC/assets" "$SRC/scripts" "$ROUX_APP/.game/"
+if [ -f "$SRC/assets/logo/logo_2048.svg" ]; then
+	install -m 0644 "$SRC/assets/logo/logo_2048.svg" "$ROUX_APP/glyph/"
+else
+	install -m 0644 "$SRC/assets/glyph/logo_2048.svg" "$ROUX_APP/glyph/"
+fi
+find "$ROUX_APP/.game/assets/music" -type f -name '*.mp3' -print0 |
+	xargs -0 -P "$ROUX_JOBS" -n 1 sh -c '"$0/bin/lame" --silent --mp3input --cbr -b 160 "$1" "$1.new" && mv -f "$1.new" "$1"' "$ROUX_HOST"

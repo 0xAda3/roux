@@ -1,0 +1,161 @@
+{
+  "audio": {
+    "control": "DAC Volume",
+    "jack_detect": "input",
+    "outputs": "LINEOUTL LINEOUTR SPK",
+    "outputs_hp": "HPOUT",
+    "pf_internal": "alsa_output.platform-soc_3000000_codec_mach.playback.0.0",
+    "prime_mode": "full",
+    "reset_level": 100,
+    "swap_cset": "DAC Swap",
+    "warmup": 500,
+    "warmup_off": "SPK"
+  },
+  "battery": {
+    "boot_mode": "/sys/class/power_supply/axp2202-battery/boot_mode",
+    "capacity": "/sys/class/power_supply/axp2202-battery/capacity",
+    "charger": "/sys/class/power_supply/axp2202-usb/online",
+    "health": "/sys/class/power_supply/axp2202-battery/health",
+    "size": 5000,
+    "voltage": "/sys/class/power_supply/axp2202-battery/voltage_now"
+  },
+  "bluetooth": {
+    "attach": "aic_hciattach -n ttyAS1 aic",
+    "diag_module": "xradio optional",
+    "module": "aic8800_btlpm",
+    "wake": "/proc/bluetooth/sleep/btwrite"
+  },
+  "board": {
+    "bluetooth": 1,
+    "controller_name": "TRIMUI Smart Pro S Controller",
+    "drastic_lib": "tui",
+    "emulator_variant": "tui",
+    "gpu_module": "mali_kbase",
+    "hdmi": 0,
+    "hotkey": "tui",
+    "lid": 0,
+    "modules_load": "dc_sunxi ax88179_178a",
+    "muinput": 1,
+    "name": "tui-smpro-s",
+    "network": 1,
+    "portmaster": 1,
+    "rumble_gpio_dir": "out",
+    "sdl_map": "060000006d750000040000006f730000,muOS-Keys,x:b2,a:b0,b:b1,y:b3,back:b8,guide:b10,start:b9,dpleft:h0.8,dpdown:h0.4,dpright:h0.2,dpup:h0.1,leftshoulder:b4,lefttrigger:b6,rightshoulder:b5,righttrigger:b7,leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Linux,",
+    "stick": 2,
+    "swap": "/run/muinput/input_dpad_to_joystick",
+    "swap_mode": "file",
+    "touch": 0,
+    "udc": "4100000.udc-controller"
+  },
+  "cpu": {
+    "cores": 8,
+    "io_is_busy": "/sys/devices/system/cpu/cpufreq/ondemand/io_is_busy",
+    "max_freq": "/sys/devices/system/cpu/cpufreq/policy4/scaling_max_freq",
+    "max_freq_default": 2160000,
+    "min_freq_default": 408000,
+    "path_thermal": "/sys/class/thermal/thermal_zone0/temp /sys/class/thermal/thermal_zone1/temp",
+    "sampling_down_factor": "/sys/devices/system/cpu/cpufreq/ondemand/sampling_down_factor",
+    "sampling_rate": "/sys/devices/system/cpu/cpufreq/ondemand/sampling_rate",
+    "up_threshold": "/sys/devices/system/cpu/cpufreq/ondemand/up_threshold"
+  },
+  "fan": {
+    "max": 31,
+    "poll": 2,
+    "state": "/sys/class/thermal/cooling_device0/cur_state",
+    "temp_max": 75,
+    "temp_min": 45,
+    "temp_off": 40,
+    "zones": "cpul_thermal_zone cpub_thermal_zone gpu_thermal_zone"
+  },
+  "gpu": {
+    "egl_proc_preload": 1,
+    "max_freq_default": 1008000000,
+    "path_clock": "/sys/kernel/debug/clk/pll_gpu/clk_rate"
+  },
+  "led": {
+    "low": "/sys/class/power_supply/axp2202-battery/lowpwr_led",
+    "normal": "/sys/class/power_supply/axp2202-battery/work_led",
+    "path_joypad": "/sys/devices/platform/singleadc-joypad",
+    "path_mcu": "/sys/class/power_supply/axp2202-battery/mcu_pwr",
+    "path_serial": "/dev/ttyS5",
+    "path_sysfs": "/sys/class/led_anim",
+    "rgb": 1
+  },
+  "mux": {
+    "height": 720,
+    "hide_task": "Network Tasks/Enable Wi-Fi (8188eu).sh|Storage Tasks/Mount Secondary Storage.sh|Storage Tasks/Eject Secondary Storage.sh",
+    "width": 1280
+  },
+  "network": {
+    "autoload": 1,
+    "iface": "wlan0",
+    "keep_module": 1,
+    "keep_on_sleep": 1,
+    "load_method": "module",
+    "module": "aic8800_fdrv.ko",
+    "name": "aic8800_fdrv",
+    "scan_stop": 1,
+    "type": "nl80211"
+  },
+  "screen": {
+    "boot_bar_height": 15,
+    "boot_bar_line": 12,
+    "bootlogo_rotate": 270,
+    "bright_invert": 0,
+    "colour": "/sys/class/disp/disp/attr/color_temperature",
+    "device": "/dev/fb0",
+    "dispdbg": 1,
+    "external": {
+      "height": 720,
+      "width": 1280
+    },
+    "height": 720,
+    "internal": {
+      "height": 720,
+      "width": 1280
+    },
+    "orientation": 0,
+    "path_disp": "/dev/disp",
+    "path_drm": "/dev/dri/card0",
+    "path_fb": "/dev/fb0",
+    "path_scanout": "/sys/class/disp/disp/attr/sys",
+    "refresh": "60.000",
+    "rotate": 0,
+    "splash_fb": "/dev/dri/card0",
+    "splash_rotate": 0,
+    "width": 1280
+  },
+  "sdl": {
+    "blitter_disabled": 1,
+    "name": "muOS-Keys",
+    "rotation": 0,
+    "scaler": 0
+  },
+  "storage": {
+    "boot": {
+      "active": 1,
+      "dev": "mmcblk0",
+      "num": 1
+    },
+    "emmc_install": 1,
+    "emmc_module": "/opt/muos/device/module/tui_emmc.ko",
+    "emmc_secondary": "mmcblk2",
+    "rom": {
+      "active": 1,
+      "dev": "mmcblk0",
+      "label": "ROMS",
+      "num": 5
+    },
+    "root": {
+      "dev": "mmcblk0",
+      "num": 4
+    },
+    "sdcard": {
+      "dev": "mmcblk1"
+    }
+  },
+  "swap": {
+    "zram_alg": "lzo",
+    "zram_modules": "zsmalloc zram"
+  }
+}

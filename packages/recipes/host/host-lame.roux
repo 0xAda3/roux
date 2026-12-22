@@ -1,0 +1,8 @@
+version = 4.0
+url = https://downloads.sourceforge.net/project/lame/lame/{version}/lame-{version}.tar.gz
+sha256 = 3df5124d5ad3a98312ffd7ba6a9b36230e4f8a3e66d3ce0f425e336c32d216eb
+kind = host
+host_depends = host-mpg123
+
+[options]
+--disable-gtktest

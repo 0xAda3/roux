@@ -1,11 +1,11 @@
 #!/bin/sh
 
-# Prints a platform's words from config/release/lib32.list, failing when it is not listed.
+# Prints a platform's PLATFORM_LIB32, failing when it has none.
 ROUX_LIB32_OPTIONS() {
-	sed -e 's/#.*//' "$ROUX_ROOT/config/release/lib32.list" | awk -v p="$1" '$1 == p { $1 = ""; print; found = 1 } END { exit !found }'
+	PLATFORM_VALUE "$ROUX_ROOT" "$1" PLATFORM_LIB32 | grep .
 }
 
-# Builds sets/lib32.list for armhf and packs its libraries, with the platform's own 32-bit SDL2 video
+# Builds packages/sets/lib32.list for armhf and packs its libraries, with the platform's own 32-bit SDL2 video
 # driver and vendor GPU libraries, into a squashfs that the device mounts at /usr/lib32.
 ROUX_LIB32() {
 	[ -n "$ROUX_PLATFORM" ] || ROUX_DIE "The 32-bit pack is per platform: ./roux -a armhf -p PLATFORM lib32"
@@ -15,7 +15,7 @@ ROUX_LIB32() {
 	[ -z "${ROUX_SDL_VIDEO:-}" ] || set -- "$@" sdl2-video
 	ROUX_BUILD_MANY "$@"
 
-	ROUX_L32_HOST=$(cat "$ROUX_ROOT/config/arch/$ROUX_ARCH.compat")
+	ROUX_L32_HOST=$(ARCH_VALUE "$ROUX_ROOT" "$ROUX_ARCH" ARCH_BESIDE)
 	"$ROUX_ROOT/roux" -a "$ROUX_L32_HOST" -p "$ROUX_PLATFORM" build vendor || ROUX_DIE "The $ROUX_PLATFORM vendor files did not build"
 	ROUX_L32_VENDOR=$ROUX_OUT_ROOT/$ROUX_L32_HOST/platform/$ROUX_PLATFORM/pkg/vendor/usr/lib32
 
@@ -36,7 +36,7 @@ ROUX_LIB32() {
 	case " $(ROUX_LIB32_OPTIONS "$ROUX_PLATFORM") " in
 		*" mugl "*)
 			"$ROUX_ROOT/roux" -a "$ROUX_L32_HOST" -p "$ROUX_PLATFORM" frontend || ROUX_DIE "The frontend, which carries mugl, did not build"
-			ROUX_L32_MUGL=$ROUX_OUT_ROOT/$ROUX_L32_HOST/pkg/frontend/opt/muos/frontend/lib32
+			ROUX_L32_MUGL=$ROUX_OUT_ROOT/$ROUX_L32_HOST/platform/$ROUX_PLATFORM/pkg/frontend/opt/muos/frontend/lib32
 			[ -f "$ROUX_L32_MUGL/libGLESv2.so.2" ] || ROUX_DIE "The frontend built no 32-bit mugl client in $ROUX_L32_MUGL"
 			cp -a --remove-destination "$ROUX_L32_MUGL/." "$ROUX_L32_STAGE/pack/"
 			;;

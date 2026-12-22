@@ -13,15 +13,15 @@ ROUX_SET_PACKAGES() {
 }
 
 ROUX_SET_SECTION() (
-	ROUX_SET_FILE=$ROUX_ROOT/sets/$1.list
-	[ -r "$ROUX_SET_FILE" ] || ROUX_SET_FILE=$ROUX_ROOT/cookbooks/$1.list
+	ROUX_SET_FILE=$ROUX_ROOT/packages/sets/$1.list
+	[ -r "$ROUX_SET_FILE" ] || ROUX_SET_FILE=$ROUX_ROOT/packages/cookbooks/$1.list
 	[ -r "$ROUX_SET_FILE" ] || exit 0
 	sed -e 's/#.*//' -e 's/[[:space:]]//g' "$ROUX_SET_FILE" | awk -v want="$2" '/^\[/ { on = $0 == want; next } on && $0 != ""'
 )
 
 ROUX_SET_EXPAND() {
-	ROUX_SET_FILE=$ROUX_ROOT/sets/$1.list
-	[ -r "$ROUX_SET_FILE" ] || ROUX_SET_FILE=$ROUX_ROOT/cookbooks/$1.list
+	ROUX_SET_FILE=$ROUX_ROOT/packages/sets/$1.list
+	[ -r "$ROUX_SET_FILE" ] || ROUX_SET_FILE=$ROUX_ROOT/packages/cookbooks/$1.list
 	[ -r "$ROUX_SET_FILE" ] || ROUX_DIE "No package set named $1 in sets or cookbooks"
 	awk '/^\[/ { section = $0; next } section == "" || section == "[packages]"' "$ROUX_SET_FILE" |
 		sed -e 's/#.*//' -e 's/[[:space:]]//g' | grep -v '^$' | while read -r ROUX_SET_ITEM; do
@@ -120,10 +120,10 @@ ROUX_ROOTFS() {
 	ROUX_RF_SET=$1
 	ROUX_RF_ROOT=$(ROUX_ROOTFS_DIR "$ROUX_RF_SET")
 
-	ROUX_COOKBOOK check "$ROUX_RF_SET" || ROUX_DIE "Fix cookbooks/$ROUX_RF_SET.list first"
+	ROUX_COOKBOOK check "$ROUX_RF_SET" || ROUX_DIE "Fix packages/cookbooks/$ROUX_RF_SET.list first"
 	ROUX_CHECK_SET "$ROUX_RF_SET"
 	if ROUX_SET_PACKAGES "$ROUX_RF_SET" | grep -q '^libretro-'; then
-		python3 -I "$ROUX_ROOT/tools/check-cores.py" "$ROUX_ROOT" "${ROUX_REPO_ROOT:-}" || ROUX_DIE "Fix the libretro cores above first"
+		python3 -I "$ROUX_ROOT/lib/tools/check-cores.py" "$ROUX_ROOT" "${ROUX_REPO_ROOT:-}" || ROUX_DIE "Fix the libretro cores above first"
 	fi
 	# shellcheck disable=SC2046
 	ROUX_BUILD_MANY $(ROUX_SET_PACKAGES "$ROUX_RF_SET")
@@ -134,7 +134,7 @@ ROUX_ROOTFS() {
 
 	ROUX_ROOTFS_COPY "$ROUX_RF_SET" "$ROUX_RF_ROOT"
 	ROUX_COOKBOOK apply "$ROUX_RF_SET" "$ROUX_RF_ROOT" || ROUX_DIE "The $ROUX_RF_SET cookbook did not apply"
-	python3 -I "$ROUX_ROOT/tools/catalogue.py" "$ROUX_RF_ROOT" "$ROUX_ROOT/files" || ROUX_DIE "The core catalogue for $ROUX_RF_SET did not build"
+	python3 -I "$ROUX_ROOT/lib/tools/catalogue.py" "$ROUX_RF_ROOT" "$ROUX_ROOT/packages/files" || ROUX_DIE "The core catalogue for $ROUX_RF_SET did not build"
 	if [ -f "$ROUX_RF_ROOT/etc/inittab" ]; then
 		for ROUX_RF_DIR in dev proc sys run; do mkdir -p "$ROUX_RF_ROOT/$ROUX_RF_DIR"; done
 		install -d -m 1777 "$ROUX_RF_ROOT/tmp"

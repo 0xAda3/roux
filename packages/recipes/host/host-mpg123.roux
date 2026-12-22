@@ -1,0 +1,8 @@
+version = 1.34.1
+url = https://downloads.sourceforge.net/project/mpg123/mpg123/{version}/mpg123-{version}.tar.bz2
+sha256 = e96ff1978a60511fa2e23c06bcd056d81f57e2a11de7d3dcbbaca71975fcb0ad
+kind = host
+
+[options]
+--with-audio=dummy
+--with-default-audio=dummy

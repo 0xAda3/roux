@@ -1,9 +1,9 @@
 #!/bin/sh
 
-ROUX_BASE_TOOL=$ROUX_ROOT/tools/basekit.py
+ROUX_BASE_TOOL=$ROUX_ROOT/lib/tools/basekit.py
 
 ROUX_BASE_KIT() {
-	printf '%s/images/base/%s' "$ROUX_ROOT" "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+	printf '%s/device/%s/base' "$ROUX_ROOT" "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
 }
 
 ROUX_BASE_EDIT() {
@@ -18,9 +18,9 @@ ROUX_BASE_PRINT() {
 ROUX_BASE_LIST() {
 	{
 		printf 'DEVICE\tPARTS\n'
-		for ROUX_BL_KIT in "$ROUX_ROOT"/images/base/*/; do
+		for ROUX_BL_KIT in "$ROUX_ROOT"/device/*/base/; do
 			[ -f "$ROUX_BL_KIT/layout.json" ] || continue
-			ROUX_BL_NAME=$(basename "$ROUX_BL_KIT")
+			ROUX_BL_NAME=$(basename "$(dirname "$ROUX_BL_KIT")")
 			ROUX_BL_PARTS=$(cd "$ROUX_BL_KIT" && ls ./*.img.xz | sed 's#^\./##; s#\.img\.xz$##' | tr '\n' ' ')
 			printf '%s\t%s\n' "$ROUX_BL_NAME" "${ROUX_BL_PARTS% }"
 		done
@@ -36,10 +36,7 @@ ROUX_BASE_NEW() {
 	ROUX_LOG "Made $ROUX_BN_KIT"
 	cat <<ROUX_BN_NEXT
 
-Next, for $1:
-  1. Add its line to config/release/image.conf: PLATFORM|$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')|<rootfs partition number>
-  2. Give it a device folder in the internal repository (internal/device/$(basename "$ROUX_BN_KIT")).
-  3. Check the partitions with ./roux base unpack $1, then build it with ./roux image $1.
+Next: ./roux device add $1 PLATFORM, which lists what is left to do.
 ROUX_BN_NEXT
 }
 
@@ -49,10 +46,10 @@ ROUX_BASE_UNPACK() {
 	mkdir -p "$(dirname "$ROUX_BU_EDIT")"
 	if [ "$1" = userdata ]; then
 		mkdir -p "$ROUX_BU_EDIT"
-		xz -dc "$ROUX_ROOT/images/user/userdata.img.xz" >"$ROUX_BU_EDIT/userdata.img" || ROUX_DIE "Could not unpack userdata"
+		xz -dc "$ROUX_ROOT/device/common/userdata.img.xz" >"$ROUX_BU_EDIT/userdata.img" || ROUX_DIE "Could not unpack userdata"
 	else
 		ROUX_BU_KIT=$(ROUX_BASE_KIT "$1")
-		[ -f "$ROUX_BU_KIT/layout.json" ] || ROUX_DIE "No base image for $1 in images/base (see ./roux base list)"
+		[ -f "$ROUX_BU_KIT/layout.json" ] || ROUX_DIE "No base image for $1 in device/ (see ./roux base list)"
 		python3 -I "$ROUX_BASE_TOOL" unpack "$ROUX_BU_KIT" "$ROUX_BU_EDIT" || ROUX_DIE "Could not unpack $1"
 	fi
 	ROUX_OK "Unpacked into $ROUX_BU_EDIT. Edit the .img files (or layout.json), then run ./roux base pack $1"
@@ -63,9 +60,9 @@ ROUX_BASE_PACK() {
 	ROUX_BK_EDIT=$(ROUX_BASE_EDIT "$1")
 	[ -d "$ROUX_BK_EDIT" ] || ROUX_DIE "Nothing unpacked for $1, so run ./roux base unpack $1 first"
 	if [ "$1" = userdata ]; then
-		xz -9e -T1 -c "$ROUX_BK_EDIT/userdata.img" >"$ROUX_ROOT/images/user/userdata.img.xz.new" || ROUX_DIE "Could not pack userdata"
-		mv -f "$ROUX_ROOT/images/user/userdata.img.xz.new" "$ROUX_ROOT/images/user/userdata.img.xz"
-		ROUX_OK "Packed images/user/userdata.img.xz"
+		xz -9e -T1 -c "$ROUX_BK_EDIT/userdata.img" >"$ROUX_ROOT/device/common/userdata.img.xz.new" || ROUX_DIE "Could not pack userdata"
+		mv -f "$ROUX_ROOT/device/common/userdata.img.xz.new" "$ROUX_ROOT/device/common/userdata.img.xz"
+		ROUX_OK "Packed device/common/userdata.img.xz"
 		return
 	fi
 	ROUX_BK_KIT=$(ROUX_BASE_KIT "$1")
@@ -99,13 +96,13 @@ ROUX_BASE_RIP() (
 	if ! mkdir "$ROUX_BR_OUT" 2>/dev/null; then
 		ROUX_BR_OUT=$(mktemp -d "$ROUX_BR_OUT.XXXXXX")
 	fi
-	ROUX_BR_PLAN=$(python3 -I "$ROUX_ROOT/tools/rip.py" plan "$ROUX_BR_SOURCE" ${3:+"$3"} 2>"$ROUX_BR_OUT/table.txt") || {
+	ROUX_BR_PLAN=$(python3 -I "$ROUX_ROOT/lib/tools/rip.py" plan "$ROUX_BR_SOURCE" ${3:+"$3"} 2>"$ROUX_BR_OUT/table.txt") || {
 		cat "$ROUX_BR_OUT/table.txt"
 		ROUX_DIE "Could not find the rootfs on $ROUX_BR_SOURCE"
 	}
 	sed 's/^# //' "$ROUX_BR_OUT/table.txt"
 	set -- "$1" "$ROUX_BR_SOURCE" $ROUX_BR_PLAN
-	python3 -I "$ROUX_ROOT/tools/rip.py" boot "$2" "$ROUX_BR_OUT" >/dev/null || ROUX_DIE "Could not inspect the stock boot configuration"
+	python3 -I "$ROUX_ROOT/lib/tools/rip.py" boot "$2" "$ROUX_BR_OUT" >/dev/null || ROUX_DIE "Could not inspect the stock boot configuration"
 	ROUX_LOG "Copying everything before the rootfs ($(($4 / 1048576)) MiB)"
 	dd if="$2" of="$ROUX_BR_OUT/head.img" iflag=count_bytes count="$4" bs=4M conv=sparse status=none || ROUX_DIE "Could not copy the start of $2"
 	ROUX_LOG "Copying the stock rootfs ($(($5 / 1048576)) MiB, sparse)"
@@ -116,25 +113,25 @@ ROUX_BASE_RIP() (
 	fi
 	ROUX_LOG "Looking through the stock rootfs"
 	ROUX_BR_RC=0
-	python3 -I "$ROUX_ROOT/tools/rip.py" analyse "$ROUX_BR_OUT/rootfs.img" "$ROUX_BR_OUT/rootfs" >/dev/null || ROUX_BR_RC=$?
+	python3 -I "$ROUX_ROOT/lib/tools/rip.py" analyse "$ROUX_BR_OUT/rootfs.img" "$ROUX_BR_OUT/rootfs" >/dev/null || ROUX_BR_RC=$?
 	ROUX_BR_NOTE=
 	ROUX_BR_PART=
 	ROUX_BR_FILE=
 	if [ "$ROUX_BR_RC" = 3 ]; then
 		rm -rf "${ROUX_BR_OUT:?}/rootfs"
-		ROUX_BR_FOUND=$(python3 -I "$ROUX_ROOT/tools/rip.py" embedded "$ROUX_BR_OUT/head.img" "$4" "$ROUX_BR_OUT") || ROUX_DIE "Partition $3 holds no system, and no system image was found in the boot partitions"
+		ROUX_BR_FOUND=$(python3 -I "$ROUX_ROOT/lib/tools/rip.py" embedded "$ROUX_BR_OUT/head.img" "$4" "$ROUX_BR_OUT") || ROUX_DIE "Partition $3 holds no system, and no system image was found in the boot partitions"
 		ROUX_BR_PART=$(printf '%s' "$ROUX_BR_FOUND" | cut -d ' ' -f 1)
 		ROUX_BR_OFFSET=$(printf '%s' "$ROUX_BR_FOUND" | cut -d ' ' -f 2)
 		ROUX_BR_FILE=$(printf '%s' "$ROUX_BR_FOUND" | cut -d ' ' -f 3-)
 		ROUX_LOG "Partition $3 is a data partition, so looking through $ROUX_BR_FILE on partition $ROUX_BR_PART instead"
-		python3 -I "$ROUX_ROOT/tools/rip.py" analyse "$ROUX_BR_OUT/system.img" "$ROUX_BR_OUT/rootfs" >/dev/null || ROUX_DIE "Could not read the stock system image"
+		python3 -I "$ROUX_ROOT/lib/tools/rip.py" analyse "$ROUX_BR_OUT/system.img" "$ROUX_BR_OUT/rootfs" >/dev/null || ROUX_DIE "Could not read the stock system image"
 		rm -f "$ROUX_BR_OUT/system.img"
 		mdel -i "$ROUX_BR_OUT/head.img@@$ROUX_BR_OFFSET" "$ROUX_BR_FILE" || ROUX_DIE "Could not take the stock system image out of the boot partition"
 		ROUX_BR_NOTE="Partition $3 holds no full system (no C library). The stock system is the squashfs $ROUX_BR_FILE on partition $ROUX_BR_PART, which the stock boot loads from there. The base image's copy of partition $ROUX_BR_PART leaves it out."
 	elif [ "$ROUX_BR_RC" != 0 ]; then
 		ROUX_DIE "Could not read the stock rootfs"
 	fi
-	ROUX_BR_SCRUBBED=$(python3 -I "$ROUX_ROOT/tools/rip.py" scrub "$ROUX_BR_OUT/head.img" "$4" ${ROUX_BR_PART:+"$ROUX_BR_PART" "$ROUX_BR_FILE"}) || ROUX_DIE "Could not clean the boot partitions"
+	ROUX_BR_SCRUBBED=$(python3 -I "$ROUX_ROOT/lib/tools/rip.py" scrub "$ROUX_BR_OUT/head.img" "$4" ${ROUX_BR_PART:+"$ROUX_BR_PART" "$ROUX_BR_FILE"}) || ROUX_DIE "Could not clean the boot partitions"
 	if [ -n "$ROUX_BR_SCRUBBED" ]; then
 		ROUX_LOG "Left out of the base image, as they belong to the stock system:"
 		printf '%s\n' "$ROUX_BR_SCRUBBED" | sed 's/^/\t/'
@@ -142,7 +139,7 @@ ROUX_BASE_RIP() (
 }Left out of the base image: $(printf '%s' "$ROUX_BR_SCRUBBED" | tr '\n' ';' | sed 's/;/; /g')"
 	fi
 	if [ "$6" = 1 ]; then
-		python3 -I "$ROUX_ROOT/tools/basekit.py" from-rip "$ROUX_BR_OUT/head.img" "$ROUX_BR_KIT" "$3" "$ROUX_BR_OUT/root.json" || ROUX_DIE "Could not make the base image"
+		python3 -I "$ROUX_ROOT/lib/tools/basekit.py" from-rip "$ROUX_BR_OUT/head.img" "$ROUX_BR_KIT" "$3" "$ROUX_BR_OUT/root.json" || ROUX_DIE "Could not make the base image"
 		ROUX_LOG "Made $ROUX_BR_KIT"
 		find "$ROUX_BR_KIT" -name '*.xz' -size +95M | while read -r ROUX_BR_BIG; do
 			ROUX_WARN "$(basename "$ROUX_BR_BIG") is $(($(stat -c %s "$ROUX_BR_BIG") / 1048576)) MiB, over GitHub's 100MB file limit. Trim it with ./roux base unpack $1 and ./roux base pack $1"
@@ -154,13 +151,14 @@ ROUX_BASE_RIP() (
 	rm -f "$ROUX_BR_OUT/head.img" "$ROUX_BR_OUT/rootfs.img" "$ROUX_BR_OUT/table.txt"
 	cat "$ROUX_BR_OUT/report.txt"
 	ROUX_OK "The report, boot files, stock modules, firmware and vendor libraries are in $ROUX_BR_OUT"
+	ROUX_LOG "Next: ./roux device add $ROUX_BR_NAME PLATFORM, which lists what is left to do"
 )
 
 ROUX_BASE_NAME() {
 	[ "$#" -eq 3 ] || ROUX_DIE "Usage: ./roux base name DEVICE PARTITION NAME, such as ./roux base name RK-G350-V 2 rootfs"
 	ROUX_BN_KIT=$(ROUX_BASE_KIT "$1")
 	[ -r "$ROUX_BN_KIT/layout.json" ] || ROUX_DIE "No base image at $ROUX_BN_KIT"
-	python3 -I "$ROUX_ROOT/tools/basekit.py" name "$ROUX_BN_KIT" "$2" "$3" || ROUX_DIE "The partition was not renamed"
+	python3 -I "$ROUX_ROOT/lib/tools/basekit.py" name "$ROUX_BN_KIT" "$2" "$3" || ROUX_DIE "The partition was not renamed"
 }
 
 ROUX_BASE_BOOTFS() {
@@ -169,7 +167,7 @@ ROUX_BASE_BOOTFS() {
 	[ -r "$ROUX_BF_KIT/layout.json" ] || ROUX_DIE "No base image at $ROUX_BF_KIT"
 	shift
 	ROUX_LOG "Rebuilding partition $1 of $ROUX_BF_KIT as a $2 MiB FAT labelled BOOT"
-	python3 -I "$ROUX_ROOT/tools/basekit.py" bootfs "$ROUX_BF_KIT" "$1" "$2" BOOT "$@" || ROUX_DIE "The boot partition was not rebuilt"
+	python3 -I "$ROUX_ROOT/lib/tools/basekit.py" bootfs "$ROUX_BF_KIT" "$1" "$2" BOOT "$@" || ROUX_DIE "The boot partition was not rebuilt"
 }
 
 ROUX_BASE() {
@@ -182,7 +180,7 @@ ROUX_BASE() {
 		unpack) ROUX_BASE_UNPACK "$@" ;;
 		pack) ROUX_BASE_PACK "$@" ;;
 		rip) ROUX_BASE_RIP "$@" ;;
-		probe | trial) MTOOLS_SKIP_CHECK=1 python3 -I "$ROUX_ROOT/tools/rip.py" "$ROUX_BA_ACTION" "$@" ;;
+		probe | trial) MTOOLS_SKIP_CHECK=1 python3 -I "$ROUX_ROOT/lib/tools/rip.py" "$ROUX_BA_ACTION" "$@" ;;
 		bootfs) ROUX_BASE_BOOTFS "$@" ;;
 		name) ROUX_BASE_NAME "$@" ;;
 		*) ROUX_DIE "Unknown base action $ROUX_BA_ACTION, use list, new, rip, probe, trial, unpack, pack, bootfs or name" ;;

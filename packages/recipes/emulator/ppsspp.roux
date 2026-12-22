@@ -1,0 +1,50 @@
+version = 1.20.4
+url = https://github.com/hrydgard/ppsspp/releases/download/v{version}/ppsspp-{version}.tar.xz
+sha256 = 4de21db3105d9d81a465a8a7e78c68ee3c0e0bf6597d1c1d530f7555f3ad8b31
+style = cmake
+per_platform = yes
+optimise = speed
+host_depends = host-ninja
+depends = toolchain sdl2 sdl2-video sdl2-ttf libglvnd zlib libpng zstd bzip2 ffmpeg
+
+[options]
+-DUSING_EGL=ON
+-DUSING_GLES2=ON
+-DUSING_FBDEV=ON
+-DVULKAN=OFF
+-DARM_NO_VULKAN=ON
+-DUSING_X11_VULKAN=OFF
+-DUSE_WAYLAND_WSI=OFF
+-DUSING_X11=OFF
+-DCMAKE_DISABLE_FIND_PACKAGE_Vulkan=ON
+-DCMAKE_DISABLE_FIND_PACKAGE_X11=ON
+-DUSE_FFMPEG=ON
+-DUSE_SYSTEM_FFMPEG=ON
+-DUSE_DISCORD=OFF
+-DUNITTEST=OFF
+-DSIMULATOR=OFF
+-DBUILD_SHARED_LIBS=OFF
+-DCMAKE_C_FLAGS_RELEASE=-O3 -mtune=$ROUX_EMU_TUNE
+-DCMAKE_CXX_FLAGS_RELEASE=-O3 -mtune=$ROUX_EMU_TUNE
+-Wno-dev
+
+[options@a133]
+-DVULKAN=ON
+-DARM_NO_VULKAN=OFF
+-DUSE_VULKAN_DISPLAY_KHR=ON
+
+[install]
+ROUX_EMU_DIR=$PKG/opt/muos/share/emulator/ppsspp
+ROUX_EMU_BIN=PPSSPP-$ROUX_EMU_VARIANT
+mkdir -p "$ROUX_EMU_DIR" "$OBJ/package"
+"$ROUX_TARGET-strip" -o "$OBJ/package/$ROUX_EMU_BIN" "$OBJ/PPSSPPSDL"
+(cd "$OBJ/package" && md5sum "$ROUX_EMU_BIN" | cut -d ' ' -f 1 >"$ROUX_EMU_DIR/$ROUX_EMU_BIN.md5" && tar -cf "$ROUX_EMU_DIR/$ROUX_EMU_BIN.tar" "$ROUX_EMU_BIN")
+if [ "$ROUX_EMU_VARIANT" = tui ]; then
+	mkdir -p "$ROUX_EMU_DIR/libs"
+	$CC $CFLAGS -shared -fPIC -s -o "$ROUX_EMU_DIR/libs/libeglproc.so" "$FILES/eglproc.c" -ldl
+fi
+install -Dm644 "$FILES/manifest.json" "$PKG/opt/muos/share/emulator/ppsspp/manifest.json"
+mkdir -p "$PKG/opt/muos/share/application"
+cp -a "$FILES/application/." "$PKG/opt/muos/share/application/"
+mkdir -p "$ROUX_EMU_DIR"
+(cd "$SRC/assets" && tar --exclude=./debugger --exclude=./upload -cf - .) | (cd "$ROUX_EMU_DIR" && tar -xf -)

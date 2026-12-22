@@ -1,9 +1,0 @@
-version = 862840471fcc0ad964246cc4b7159a69c3cdcc3c
-url = https://codeload.github.com/libretro/mame2003-plus-libretro/tar.gz/{version}
-file = mame2003-plus-libretro-862840471fcc.tar.gz
-sha256 = da7bb9a8a7147f8c8475f3aa62a60272792f9227ad79d75b77c5cf50302ceb2f
-style = libretro
-depends = toolchain
-sysroot = no
-makefile = Makefile
-outputs = mame2003_plus_libretro.so

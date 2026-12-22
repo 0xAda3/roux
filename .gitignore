@@ -3,6 +3,6 @@ output/
 /ffbuild/
 workspace/
 config/local.conf
-config/local/*
-!config/local/.gitkeep
+config/local/
+.state/
 __pycache__

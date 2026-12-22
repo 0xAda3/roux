@@ -1,0 +1,97 @@
+{
+  "audio": {
+    "jack_detect": "input",
+    "prime_mode": "full",
+    "speaker_gpio": 230,
+    "speaker_sync": 1,
+    "swap_cset": "DAC Swap"
+  },
+  "battery": {
+    "boot_mode": "/sys/class/power_supply/axp2202-battery/boot_mode",
+    "size": 3000
+  },
+  "bluetooth": {
+    "attach": "rtk_hciattach -n -s 115200 ttyS1 xradio",
+    "diag_module": "xradio optional",
+    "xr_mac": "/etc/bluetooth/xr_bt.conf"
+  },
+  "board": {
+    "bluetooth": 1,
+    "controller_name": "TRIMUI Brick Controller",
+    "drastic_lib": "tui",
+    "hotkey": "tui",
+    "modules_load": "dc_sunxi ax88179_178a",
+    "name": "tui-brick",
+    "network": 1,
+    "portmaster": 1,
+    "rumble": "/sys/class/gpio/gpio227/value",
+    "rumble_gpio_dir": "out",
+    "sdl_map": "060000006d750000020000006f730000,muOS-Keys,x:b6,a:b5,b:b4,y:b7,back:b12,guide:b14,start:b13,dpleft:h0.8,dpdown:h0.4,dpright:h0.2,dpup:h0.1,leftshoulder:b8,lefttrigger:b10,rightshoulder:b9,righttrigger:b11,leftstick:b15,rightstick:b16,leftx:a0,lefty:a1,platform:Linux,",
+    "stick": 0,
+    "swap": "/run/muinput/input_dpad_to_joystick",
+    "swap_mode": "file"
+  },
+  "cpu": {
+    "max_freq_default": 2000000,
+    "min_freq_default": 408000
+  },
+  "gpu": {
+    "egl_proc_preload": 1
+  },
+  "led": {
+    "backend": "sysfs",
+    "frame": "brick",
+    "low_battery": "-b SYSFS 1 10 255 0 0 255 0 0 255 0 0 255 0 0 255 0 0",
+    "path_sysfs": "/sys/class/led_anim",
+    "rgb": 1,
+    "zones": "m f1 f2 shl1 shl2 shr2 shr1"
+  },
+  "mux": {
+    "height": 768,
+    "hide_task": "Network Tasks/Enable Wi-Fi (8188eu).sh|Storage Tasks/Mount Secondary Storage.sh|Storage Tasks/Eject Secondary Storage.sh",
+    "width": 1024
+  },
+  "network": {
+    "autoload": 1,
+    "load_method": "module",
+    "module": "kernel/drivers/net/wireless/xradio/xradio_wlan.ko",
+    "name": "xradio_wlan",
+    "scan_stop": 1
+  },
+  "screen": {
+    "boot_bar_height": 16,
+    "boot_bar_line": 13,
+    "bright_invert": 0,
+    "dispdbg": 1,
+    "height": 768,
+    "internal": {
+      "height": 768,
+      "width": 1024
+    },
+    "orientation": 0,
+    "refresh": "60.002",
+    "set_alpha": 1,
+    "width": 1024
+  },
+  "sdl": {
+    "name": "muOS-Keys",
+    "rotation": 0
+  },
+  "storage": {
+    "boot": {
+      "active": 1,
+      "num": 4
+    },
+    "emmc_install": 1,
+    "emmc_module": "/opt/muos/device/module/tui_emmc.ko",
+    "emmc_secondary": "mmcblk2",
+    "rom": {
+      "active": 1,
+      "label": "ROMS"
+    }
+  },
+  "swap": {
+    "zram_alg": "lzo",
+    "zram_modules": "zsmalloc zram"
+  }
+}
