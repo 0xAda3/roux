@@ -11,15 +11,15 @@ In `platform.conf`:
   lines never do.
 - A device can set its own `PLATFORM_VULKAN`, when its GPU driver differs.
 
-| Setting | What it sets |
-| --- | --- |
-| `ROUX_ARCH` | Architecture, from `config/arch/` |
-| `ROUX_SDL_VIDEO` | SDL video driver, `kmsdrm` when unset |
-| `ROUX_EMU_VARIANT` | Suffix of the emulator programs, such as `retroarch-rg` |
-| `ROUX_EMU_TUNE` | CPU the emulators are tuned for |
-| `PLATFORM_CHIP` | Chip name shown in lists |
-| `PLATFORM_VULKAN` | `yes` when the vendor GPU driver includes Vulkan, `no` when not |
-| `PLATFORM_CEDAR` | `yes` to ship the Allwinner Cedar video runtime |
-| `PLATFORM_LIB32` | `yes` for a 32-bit library pack, `mugl` to add the GLES forwarder |
-| `PLATFORM_XTOOL` | Name of the toolchain `./roux xtool` writes |
-| `PLATFORM_XTOOL_TUNE` | CPU that toolchain is tuned for |
+| Setting               | What it sets                                    |
+| --------------------- | ----------------------------------------------- |
+| `ROUX_ARCH`           | Architecture, from `config/arch/`               |
+| `ROUX_SDL_VIDEO`      | SDL video driver, `kmsdrm` when unset           |
+| `ROUX_EMU_VARIANT`    | Emulator name ending, such as `rg`              |
+| `ROUX_EMU_TUNE`       | CPU the emulators are tuned for                 |
+| `PLATFORM_CHIP`       | Chip name shown in lists                        |
+| `PLATFORM_VULKAN`     | `yes` or `no`, by the vendor GPU driver         |
+| `PLATFORM_CEDAR`      | `yes` to ship the Allwinner Cedar video runtime |
+| `PLATFORM_LIB32`      | `yes` for 32-bit libraries, `mugl` for GLES too |
+| `PLATFORM_XTOOL`      | Name of the toolchain `./roux xtool` writes     |
+| `PLATFORM_XTOOL_TUNE` | CPU that toolchain is tuned for                 |

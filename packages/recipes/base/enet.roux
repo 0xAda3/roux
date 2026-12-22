@@ -5,7 +5,7 @@ file = enet-{version}.tar.gz
 sha256 = 37381831c5ccbb41c3c71e867203fee847670f67717f297f930290d18985ad5f
 style = cmake
 depends = toolchain
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 
 [options]
 -DCMAKE_POLICY_VERSION_MINIMUM=3.5

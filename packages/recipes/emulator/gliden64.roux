@@ -4,7 +4,7 @@ file = GLideN64-{version}.tar.gz
 sha256 = ef76a7d40edb7f170a5573d20b7fbbd495df3b1a49c4f5f8d02c9a8eb48079e6
 style = custom
 optimise = speed
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 depends = toolchain mupen64plus libglvnd libpng zlib freetype
 
 [configure]

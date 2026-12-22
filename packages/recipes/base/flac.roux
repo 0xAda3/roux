@@ -5,7 +5,7 @@ optimise = speed
 lto = yes
 style = cmake
 depends = toolchain libogg
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 
 [options]
 -DBUILD_TESTING=OFF

@@ -3,7 +3,7 @@ url = https://snapshot.debian.org/archive/debian/20250311T215724Z/pool/main/u/un
 file = unzip_{version}.orig.tar.gz
 sha256 = 036d96991646d0449ed0aa952e4fbe21b476ce994abc276e49d30e686708bd37
 style = cmake
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 depends = toolchain bzip2
 
 [options]

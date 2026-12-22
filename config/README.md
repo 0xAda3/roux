@@ -1,13 +1,14 @@
 # Settings
 
-| File | What it is for |
-| --- | --- |
-| `local.conf` | Your own settings, for this computer only |
-| `settings.conf` | Every setting, what it does and its default |
-| `repos.list` | The MustardOS repositories Roux fetches |
-| `trackers.list` | Trackers added to release torrents |
-| `backgrounds.list` | Backgrounds shrunk to fit each screen |
-| `arch/` | Compiler settings for each processor type |
+| File               | What it is for                              |
+| ------------------ | ------------------------------------------- |
+| `local.conf`       | Your own settings, for this computer only   |
+| `settings.conf`    | Every setting, what it does and its default |
+| `repos.list`       | The MustardOS repositories Roux fetches     |
+| `trackers.list`    | Trackers added to release torrents          |
+| `backgrounds.list` | Backgrounds shrunk to fit each screen       |
+| `userdata.list`    | Card folders filled from a system folder    |
+| `arch/`            | Compiler settings for each processor type   |
 
 To change a setting, find its name in `settings.conf` and put your value in
 `local.conf`. Make the file if it isn't there:

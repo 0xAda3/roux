@@ -3,6 +3,7 @@ url = https://codeload.github.com/libretro/arduous/tar.gz/{version}
 file = arduous-831b83e67ad4.tar.gz
 sha256 = 4ad0094603021c5882e88254caa7f97a862eef5cf3e13b54d29e30c830aa5836
 style = libretro
+host_depends = host-cmake
 depends = toolchain
 sysroot = no
 makefile = Makefile

@@ -1,0 +1,10 @@
+version = 5.8.5
+url = https://github.com/tukaani-project/xz/releases/download/v{version}/xz-{version}.tar.bz2
+sha256 = 68510a9bfaf7ab6b76d2020dcbe1500d8d242b2f5fcb1402e18d31e3b8b58273
+kind = host
+
+[options]
+--disable-doc
+--disable-scripts
+--disable-lzmadec
+--disable-lzmainfo

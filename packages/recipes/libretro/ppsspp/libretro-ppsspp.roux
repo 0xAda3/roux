@@ -3,6 +3,7 @@ url = https://codeload.github.com/hrydgard/ppsspp/tar.gz/{version}
 file = ppsspp-cff8ff8fc30f.tar.gz
 sha256 = f9bd1f8099adfe5bd41fe8b15898b7ecd30c66c7088074837aa2dcd90906b55f
 style = libretro
+host_depends = host-cmake
 depends = toolchain libglvnd libpng zlib
 sysroot = no
 makefile = Makefile

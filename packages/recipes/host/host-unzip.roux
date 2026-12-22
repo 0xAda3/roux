@@ -4,7 +4,7 @@ file = unzip_{version}.orig.tar.gz
 sha256 = 036d96991646d0449ed0aa952e4fbe21b476ce994abc276e49d30e686708bd37
 style = cmake
 kind = host
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 
 [options]
 -DCMAKE_C_FLAGS=-O2 -DLARGE_FILE_SUPPORT

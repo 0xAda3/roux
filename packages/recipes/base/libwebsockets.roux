@@ -4,7 +4,7 @@ url = https://codeload.github.com/warmcat/libwebsockets/tar.gz/{commit}
 file = libwebsockets-{version}.tar.gz
 sha256 = 1ec4e69fbd9fb2f81e9f59ec62bf6eb12e304c93c4675ca9714d85d64d71155d
 style = cmake
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 depends = toolchain openssl zlib libuv
 
 [options]

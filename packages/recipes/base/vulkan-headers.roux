@@ -5,7 +5,7 @@ file = vulkan-headers-{version}.tar.gz
 sha256 = f8824478c88810ab1430de1a603874158fdcf45ab9784dc4d0c30b693ccede13
 style = cmake
 rootfs = no
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 depends = toolchain
 
 [options]

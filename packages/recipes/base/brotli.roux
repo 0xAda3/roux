@@ -5,7 +5,7 @@ file = brotli-{version}.tar.gz
 sha256 = 113b9685dfc14dd2f3360d077283266eec2fbdfb0fe3e5600f11be151da0d68e
 style = cmake
 depends = toolchain
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 
 [options]
 -DBROTLI_DISABLE_TESTS=ON

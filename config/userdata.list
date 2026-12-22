@@ -1,0 +1,5 @@
+# Folders on the card that hold the same data as a system folder.
+# Roux fills them from the system, so both always match.
+# System folder | Card folder
+share/emulator/scummvm/Extra | MUOS/bios/scummvm/extra
+share/emulator/scummvm/Theme | MUOS/bios/scummvm/theme

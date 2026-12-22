@@ -5,7 +5,7 @@ file = fluidsynth-{version}.tar.gz
 sha256 = 2a0ddb3563ae72830f0020923186e505260544031a285cc37699833eb9908813
 style = cmake
 depends = toolchain glib2 alsa-lib libsndfile readline
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 extra = gcem
 
 [options]

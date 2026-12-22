@@ -1,0 +1,14 @@
+version = 4.14.4
+url = https://github.com/ccache/ccache/releases/download/v{version}/ccache-{version}.tar.gz
+sha256 = 8363eae5113ba3d11671fc71ef12f80bcd4c7fa68b5caf9a3ac184f8b9c03da1
+style = cmake
+kind = host
+host_depends = host-cmake host-ninja host-xxhash host-zstd
+
+[options]
+-DDEPS=LOCAL
+-DENABLE_TESTING=OFF
+-DENABLE_DOCUMENTATION=OFF
+-DREDIS_STORAGE_BACKEND=OFF
+-DCMAKE_PREFIX_PATH=$ROUX_HOST
+-DCMAKE_INSTALL_RPATH=$ROUX_HOST/lib

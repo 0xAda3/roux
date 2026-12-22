@@ -1,4 +1,6 @@
-<p align="center"><img src="docs/logo.png" alt="Roux" width="640"></p>
+<p align="center">
+  <img src="docs/logo.png" alt="Roux" width="640">
+</p>
 
 - Builds the MustardOS root filesystem and device images from source.
 - Recipes describe each package, and cookbooks pick the packages and settings
@@ -31,22 +33,21 @@
 2. A list in `packages/sets/` or `packages/cookbooks/` picks the packages for
    an image.
 3. A platform in `device/platform/` covers every device with the same chip.
-4. A device in `device/` names its platform and anything it does
-   differently.
+4. A device in `device/` names its platform and anything it does differently.
 5. `./roux image DEVICE` builds the packages and puts them on the device's base
    kit from `device/<device>/base/`.
 
-| To change | Edit |
-| --- | --- |
-| How a package builds | `packages/recipes/<group>/<package>.roux` |
-| A package's code | `packages/patches/<package>/` |
-| What goes in an image | `packages/cookbooks/<name>.list` |
-| One device's hardware | `device/<device>/settings.json` |
-| Every device's hardware defaults | `device/common/settings.json` |
-| How one device's image is made | `device/<device>/device.conf` |
-| Its kernel, boot files and modules | `device/<device>/files/` |
-| Every device with one chip | `device/platform/<platform>/platform.conf` |
-| Your own machine's build | `config/local.conf` |
+| To change                      | Edit                                       |
+| ------------------------------ | ------------------------------------------ |
+| How a package builds           | `packages/recipes/<group>/<package>.roux`  |
+| A package's code               | `packages/patches/<package>/`              |
+| What goes in an image          | `packages/cookbooks/<name>.list`           |
+| One device's hardware          | `device/<device>/settings.json`            |
+| Default hardware settings      | `device/common/settings.json`              |
+| How one device's image is made | `device/<device>/device.conf`              |
+| Its kernel, boot and modules   | `device/<device>/files/`                   |
+| Every device with one chip     | `device/platform/<platform>/platform.conf` |
+| Your own machine's build       | `config/local.conf`                        |
 
 ## Adding a device
 
@@ -62,8 +63,8 @@
 ./roux flash MY-HANDHELD /dev/sdX
 ```
 
-- Run `./roux devices` to find a device with the same chip, and use its
-  platform.
+- Run `./roux devices` to find a device with the same chip, and use
+  its platform.
 - `device add` copies the hardware settings of a device with the same chip
   into `device/<device>/settings.json`, ready for you to correct.
 - `./roux device settings DEVICE` prints every setting it ends up with.
@@ -94,19 +95,19 @@
 Runs on any Linux host with these programs, whatever the distribution:
 
 - GCC 11 or newer (`cc`, `gcc` and `g++`), able to build programs that run.
-- GNU Make 4.0 or newer, CMake 3.24 or newer and Python 3.9 or newer.
+- GNU Make 4.0 or newer and Python 3.9 or newer.
 - `awk`, `patch`, `git` and `curl` with HTTPS support.
-- `perl` with the core modules OpenSSL needs: `IPC::Cmd`, `FindBin`,
-  `File::Compare` and `File::Copy`.
 - `tar`, `gzip`, `xz` and `bzip2` to unpack source archives.
 - `sha256sum`, `dd` and `flock`.
 
+Roux builds its other tools itself on the first run, such as CMake, Ninja,
+Perl, ccache and squashfs-tools.
+
 Install these as well for the commands that use them:
 
-- Install `ccache` for much faster rebuilds, and Roux picks it up by itself.
 - `./roux shrink` and `./roux release` need `pv` and `transmission-create`.
 - `./roux verify` runs without root when `fuse2fs` is installed.
-- `./roux base rip` needs `unsquashfs` and `setfacl`.
+- `./roux base rip` needs `setfacl`.
 - `./roux flash` needs `setfacl`, `lsblk` and `udisksctl`.
 - `./roux frontend push` needs `ssh` or `adb`.
 - `./roux emulate run` and the Emulation menu need `qemu-system-x86_64`.
@@ -115,24 +116,21 @@ Install everything, optional programs included:
 
 ```sh
 # Debian, Ubuntu and Linux Mint
-sudo apt install build-essential cmake python3 perl gawk patch curl git \
-	xz-utils bzip2 ccache pv transmission-cli fuse2fs squashfs-tools acl \
-	openssh-client qemu-system-x86
+sudo apt install build-essential python3 gawk patch curl git xz-utils bzip2 \
+	pv transmission-cli fuse2fs acl openssh-client qemu-system-x86
 
 # Fedora
-sudo dnf install @c-development @development-tools cmake python3 perl gawk \
-	patch curl git xz bzip2 ccache pv transmission-common e2fsprogs \
-	squashfs-tools acl openssh-clients qemu-system-x86
+sudo dnf install @c-development @development-tools python3 gawk patch \
+	curl git xz bzip2 pv transmission-common e2fsprogs acl \
+	openssh-clients qemu-system-x86
 
 # Arch Linux and Manjaro
-sudo pacman -S --needed base-devel cmake python perl gawk patch curl git \
-	xz bzip2 ccache pv transmission-cli e2fsprogs squashfs-tools acl \
-	openssh qemu-system-x86
+sudo pacman -S --needed base-devel python gawk patch curl git xz bzip2 \
+	pv transmission-cli e2fsprogs acl openssh qemu-system-x86
 
 # openSUSE
-sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
-	patch curl git xz bzip2 ccache pv transmission-utils fuse2fs \
-	squashfs-tools acl openssh-clients qemu-x86
+sudo zypper install pattern:devel_basis gcc-c++ python3 gawk patch curl \
+	git xz bzip2 pv transmission-utils fuse2fs acl openssh-clients qemu-x86
 ```
 
 - Keep the Roux folder and its workspace on a Linux
@@ -151,7 +149,7 @@ sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
 - Other tools, such as Meson, Ninja and curl, build into
   `workspace/output/host`.
 - Nothing gets installed on the host, and `sudo` never runs for you.
-- `lib/host.list` holds the program list and package names.
+- `lib/host/host.list` holds the program list and package names.
 
 ## Flashing a card
 
@@ -196,8 +194,38 @@ sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
   remembers it.
 - Settings > All settings changes anything about how Roux builds.
 - `ROUX_TUI=plain ./roux` uses numbered prompts instead.
-- Only one Roux runs at a time. A second one shows who is running the first, for
-  how long and what it is building, then stops.
+
+The main menu shows icons in terminals that can draw Sixel pictures. For other
+terminals, add a small font that holds only the icons:
+
+```sh
+./roux icons add
+```
+
+- Your terminal keeps its own font, and `./roux icons remove` undoes it.
+- Open a new terminal window if the icons show as boxes.
+- Over SSH, add the font on the computer you are sitting at, then set
+  `ROUX_ICONS` to `font` where Roux runs.
+- Set `ROUX_ICONS` to `no` to hide them.
+- The icons come from the MustardOS theme, and are drawn by
+  [Lineicons](https://lineicons.com).
+
+## While Roux is running
+
+Only one Roux can run at a time. Starting another shows what the first one is
+doing, and offers to watch it or stop it.
+
+```sh
+# follow the running build without affecting it
+./roux watch
+
+# stop it and remove what it left unfinished
+./roux stop
+```
+
+- Watching is read-only. Tab and Enter open a package's own log, and Esc leaves.
+- Stopping keeps every finished package and image, so the next build carries
+  on from there.
 
 ## Command line
 
@@ -233,20 +261,20 @@ sudo zypper install pattern:devel_basis gcc-c++ cmake python3 perl gawk \
 
 - Commands build for `aarch64` unless given `-a`, `-p` or `-b`.
 - Output goes to `workspace/output/<arch>/`, platform builds to
-  `workspace/output/<arch>/platform/<platform>/` and host tools to
-  `workspace/output/host/`.
+  `workspace/output/<arch>/platform/<platform>/` and host tools
+  to `workspace/output/host/`.
 
-| Short | Long | Commands |
-| --- | --- | --- |
-| `-c` | `--cookbook` | image, release, verify, shrink, flash |
-| `-k` | `--kernel` | image, release |
-| `-y` | `--yes` | flash, tidy |
-| `-n` | `--no-verify` | flash |
-| `-r` | `--reboot` | frontend push |
-| `-u` | `--upstream` | check-sources |
-| `-f` | `--failed` | updates |
-| `-e` | `--except` | cookbook make |
-| `-o` | `--only` | cookbook platform |
+| Short | Long          | Commands                              |
+| ----- | ------------- | ------------------------------------- |
+| `-c`  | `--cookbook`  | image, release, verify, shrink, flash |
+| `-k`  | `--kernel`    | image, release                        |
+| `-y`  | `--yes`       | flash, tidy, stop                     |
+| `-n`  | `--no-verify` | flash                                 |
+| `-r`  | `--reboot`    | frontend push                         |
+| `-u`  | `--upstream`  | check-sources                         |
+| `-f`  | `--failed`    | updates                               |
+| `-e`  | `--except`    | cookbook make                         |
+| `-o`  | `--only`      | cookbook platform                     |
 
 ### Recipes and builds
 
@@ -290,32 +318,36 @@ Change these under **Settings** in the menu, or with a command:
   it by hand, with one `NAME=value` on each line.
 - `config/settings.conf` lists every setting, what it does and its default.
 - An environment variable wins for one run.
+- `ROUX_JOBS` uses half of the processor cores unless you set a number.
 
 The ones that affect build speed most:
 
-| Setting | Default | What it sets |
-| --- | --- | --- |
-| `ROUX_PARALLEL` | 4 | Packages built at once |
-| `ROUX_JOBS` | one per core | Compile jobs shared by those packages |
-| `ROUX_IMAGE_PARALLEL` | 3 | Device images built at once |
-| `ROUX_PRIORITY` | low | `normal` gives builds an equal share |
-| `ROUX_MEMORY_RESERVE_MIB` | a tenth | Memory left free for other programs |
-| `ROUX_DISK_RESERVE_GIB` | 20 | Disk space left free |
-| `ROUX_PAUSE_MINUTES` | 10 | Longest wait for memory or disk space |
-| `ROUX_MEMORY_PER_JOB_MIB` | 1536 | Memory allowed for each compile job |
-| `ROUX_CCACHE` | auto | `0` turns ccache off, `1` requires it |
-| `ROUX_CCACHE_SIZE` | 30G | Size of the compiler cache |
-| `ROUX_LOG_HISTORY_LINES` | 5000 | Lines kept in the live log view |
-| `ROUX_LOG_HISTORY_MIB` | 4 | Text kept in the live log view |
-| `ROUX_LOG_READ_KIB` | 128 | Size of each log read |
-| `ROUX_MANIFEST_KEEP` | 20 | Manifests kept per image |
-| `ROUX_MANIFEST_DAYS` | 30 | Days a manifest is kept |
-| `ROUX_DISK_REPORT_DAYS` | 3 | Days before the menu measures disk use again |
+| Setting                   | Default | What it sets                          |
+| ------------------------- | ------- | ------------------------------------- |
+| `ROUX_PARALLEL`           | 4       | Packages built at once                |
+| `ROUX_JOBS`               | half    | Compile jobs shared by those packages |
+| `ROUX_IMAGE_PARALLEL`     | 3       | Device images built at once           |
+| `ROUX_PRIORITY`           | low     | `normal` gives builds an equal share  |
+| `ROUX_MEMORY_RESERVE_MIB` | a tenth | Memory left free for other programs   |
+| `ROUX_DISK_RESERVE_GIB`   | 20      | Disk space left free                  |
+| `ROUX_KEEP_BUILDS`        | no      | `yes` keeps finished build folders    |
+| `ROUX_PAUSE_MINUTES`      | 10      | Longest wait for memory or disk space |
+| `ROUX_MEMORY_PER_JOB_MIB` | 1536    | Memory allowed for each compile job   |
+| `ROUX_CCACHE`             | auto    | `0` turns ccache off, `1` requires it |
+| `ROUX_CCACHE_SIZE`        | 30G     | Size of the compiler cache            |
+| `ROUX_LOG_HISTORY_LINES`  | 5000    | Lines kept in the live log view       |
+| `ROUX_LOG_HISTORY_MIB`    | 4       | Text kept in the live log view        |
+| `ROUX_LOG_READ_KIB`       | 128     | Size of each log read                 |
+| `ROUX_MANIFEST_KEEP`      | 20      | Manifests kept per image              |
+| `ROUX_MANIFEST_DAYS`      | 30      | Days a manifest is kept               |
+| `ROUX_DISK_REPORT_DAYS`   | 3       | Days between disk checks              |
 
 - Other programs go first while Roux builds. It cannot use the memory you keep
   free. When memory or disk space runs short, or other programs are kept waiting
   for the disk, Roux pauses until that clears. It stops work only when a long
   wait has not helped.
+- Packages building together share one pool of compile jobs, so a big one uses
+  the jobs others leave free.
 - Stopping Roux also stops every program it started.
 - Fewer jobs start when memory runs short, so raise
   `ROUX_MEMORY_PER_JOB_MIB` if a big package still runs out.
@@ -324,13 +356,13 @@ The ones that affect build speed most:
 
 Put these on your fastest disk, under **Storage folders** in the settings:
 
-| Setting | Default | What it holds |
-| --- | --- | --- |
-| `ROUX_WORKSPACE` | `workspace` | Images, releases and QEMU disks |
-| `ROUX_TEMP` | `workspace/tmp` | Temporary files from every build |
-| `ROUX_OUT_ROOT` | `workspace/output` | Toolchains and built packages |
-| `ROUX_SOURCES` | `workspace/sources` | Downloaded source archives |
-| `ROUX_CCACHE_DIR` | `workspace/output/ccache` | Compiler cache |
+| Setting           | Default                   | What it holds                |
+| ----------------- | ------------------------- | ---------------------------- |
+| `ROUX_WORKSPACE`  | `workspace`               | Images, releases, QEMU disks |
+| `ROUX_TEMP`       | `workspace/tmp`           | Temporary files from builds  |
+| `ROUX_OUT_ROOT`   | `workspace/output`        | Toolchains and packages      |
+| `ROUX_SOURCES`    | `workspace/sources`       | Downloaded source archives   |
+| `ROUX_CCACHE_DIR` | `workspace/output/ccache` | Compiler cache               |
 
 - An `output/` or `sources/` folder from an older checkout is still used where
   it is.
@@ -444,7 +476,8 @@ Put these on your fastest disk, under **Storage folders** in the settings:
 # the 32-bit ARM toolchain, beside the aarch64 one
 ./roux -a armhf toolchain
 
-# packages/sets/lib32.list for h700, into workspace/output/armhf/platform/h700/lib32.sqfs
+# packages/sets/lib32.list for h700, into
+# workspace/output/armhf/platform/h700/lib32.sqfs
 ./roux -a armhf -p h700 lib32
 ```
 
@@ -661,14 +694,14 @@ Read `packages/cookbooks/low-fat-mustard.list` for a complete example:
 
 ## Layout
 
-| Folder | What it holds |
-| --- | --- |
-| `device/` | One folder per device, with everything about it |
-| `packages/` | Recipes, their patches and files, and the lists that pick them |
-| `config/` | Settings, the release name and processor types |
-| `lib/` | The code behind `./roux`, with the image and card tools |
-| `docs/` | Longer guides and pictures |
-| `workspace/` | Everything Roux downloads, builds and writes |
+| Folder       | What it holds                                      |
+| ------------ | -------------------------------------------------- |
+| `device/`    | One folder per device, with everything about it    |
+| `packages/`  | Recipes, patches, and the lists that pick packages |
+| `config/`    | Settings, the release name and processor types     |
+| `lib/`       | The code behind `./roux`, see `lib/README.md`      |
+| `docs/`      | Longer guides and pictures                         |
+| `workspace/` | Everything Roux downloads, builds and writes       |
 
 In `packages/`:
 
@@ -701,16 +734,16 @@ screen, and the zoom each needs, so they load fast.
 ```
 
 - Recipes pin a version and a SHA256 of the downloaded archive.
-- Sources come from `workspace/sources/`, the `ROUX_MIRROR` mirror, then
-  upstream.
+- Sources come from `workspace/sources/`, the `ROUX_MIRROR` mirror,
+  then upstream.
 - Source URLs and mirrors must use https.
 - `{version}` in a URL or file name expands to the release, and
   `{version_underscore}` and `{version_compact}` turn `1.92.0` into `1_92_0`
   and `1920`.
 - Prefer a release file the project uploads, or pin the tag's commit with
   `commit = HASH` and `{commit}` in the URL, since tags can move.
-- Downloads with different bytes still pass if their files match the hashes in
-  `packages/sources.tree`.
+- Downloads with different bytes still pass if their files match the hashes
+  in `packages/sources.tree`.
 - Add the old `SOURCE=`, `FILE=` and `SHA256=` lines to
   `packages/moves.list` after a source only moves, so nothing rebuilds.
 - `./roux bump` changes a recipe's version, commit and sha256 together.

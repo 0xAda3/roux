@@ -1,0 +1,23 @@
+version = 3.31.12
+url = https://github.com/Kitware/CMake/releases/download/v{version}/cmake-{version}.tar.gz
+sha256 = 5f3fd5a54dfa65602bdbed64f981a72673cc19f2d304cc2955cf0dfa0cfd8272
+style = custom
+kind = host
+
+[configure]
+mkdir -p "$OBJ"
+cd "$OBJ"
+ROUX_CM_JOBS=--parallel=$ROUX_JOBS
+if [ -n "${ROUX_JOB_POOL:-}" ]; then
+	ROUX_CM_JOBS=
+	export MAKEFLAGS="--jobserver-auth=fifo:$ROUX_JOB_POOL"
+fi
+"$SRC/bootstrap" --prefix="$ROUX_HOST" $ROUX_CM_JOBS --no-system-libs --no-qt-gui \
+	-- -DCMAKE_USE_OPENSSL=OFF -DBUILD_CursesDialog=OFF -DBUILD_TESTING=OFF
+unset MAKEFLAGS
+
+[build]
+make -C "$OBJ" $ROUX_MAKE_J
+
+[install]
+make -C "$OBJ" install

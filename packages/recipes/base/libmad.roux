@@ -3,7 +3,7 @@ url = https://codeberg.org/tenacityteam/libmad/releases/download/{version}/libma
 sha256 = f401b2ccf49c26ad0c3a6ef0179b1cbbff2406338b0603bb2033e6dcaf706114
 style = cmake
 depends = toolchain
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 upstream = release-monitoring libmad
 
 [options]

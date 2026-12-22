@@ -5,7 +5,7 @@ sha256 = 6485a6178a4a1554a30d7f7f68b55c3af4d2a52daea489bb09d3b479626c4d1a
 style = autotools
 per_platform = yes
 optimise = speed
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 depends = toolchain sdl2 alsa-lib eudev libdrm
 extra = sdl2 librga@rga
 

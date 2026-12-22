@@ -4,7 +4,7 @@ url = https://codeload.github.com/json-c/json-c/tar.gz/{commit}
 file = json-c-{version}.tar.gz
 sha256 = c1bd272eada097536379081c6a49041b58fbedb742dcd4479e6063784595ad59
 style = cmake
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 depends = toolchain
 
 [options]

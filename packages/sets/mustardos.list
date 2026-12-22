@@ -7,3 +7,8 @@ frontend
 @emulator
 @application
 @libretro
+
+# These need a 64-bit processor.
+[packages@jz4770]
+-libretro-armsx2
+-libretro-arqn64

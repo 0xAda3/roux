@@ -1,6 +1,6 @@
 #!/bin/sh
 
-. "$(dirname "$0")/../../temp.sh"
+. "$(dirname "$0")/../../core/temp.sh"
 ROUX_USE_TEMP "$(CDPATH='' cd "$(dirname "$0")/../../.." && pwd)" || exit 1
 
 printf "\nMustardOS Boot Package Tool\n\n"

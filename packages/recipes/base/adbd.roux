@@ -3,7 +3,7 @@ url = https://github.com/nmeum/android-tools/releases/download/{version}/android
 sha256 = 38e8a84b739480141de0836bf6d581b3339ac7d53d0f7ce8c044a3368c8c2f8f
 style = cmake
 optimise = speed
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 depends = toolchain gcc-runtime brotli lz4 zstd
 upstream = https://github.com/nmeum/android-tools
 

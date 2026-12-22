@@ -3,7 +3,7 @@ url = https://www.libsdl.org/release/SDL2-{version}.tar.gz
 sha256 = 5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165
 style = cmake
 optimise = speed
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 depends = toolchain libdrm gbm-headers libglvnd alsa-lib pipewire pulseaudio eudev dbus
 optional = pipewire pulseaudio
 

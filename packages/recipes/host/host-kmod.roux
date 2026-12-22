@@ -1,0 +1,19 @@
+version = 34.4
+url = https://www.kernel.org/pub/linux/utils/kernel/kmod/kmod-{version}.tar.xz
+sha256 = 4c7942dda4793d08f975270322db582c9701438afd4d76ed9e6e7cf4094cb967
+style = meson
+kind = host
+host_depends = host-meson host-ninja host-pkgconf host-xz host-zlib host-zstd
+
+[options]
+--sbindir=$ROUX_HOST/bin
+-Dmanpages=false
+-Ddocs=false
+-Dbashcompletiondir=no
+-Dfishcompletiondir=no
+-Dzshcompletiondir=no
+-Dzlib=enabled
+-Dxz=enabled
+-Dzstd=enabled
+-Dopenssl=disabled
+-Dtools=true

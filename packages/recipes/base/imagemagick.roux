@@ -3,6 +3,7 @@ commit = dcec873ede2912a1b045a50fd54cd138ee5f3fa4
 url = https://codeload.github.com/ImageMagick/ImageMagick/tar.gz/{commit}
 file = imagemagick-{version}.tar.gz
 sha256 = 4c818ef467d7ea5ecec83bf8ad521d38e32218edbe0e635687e1706953b3c0d7
+host_depends = host-perl
 depends = toolchain libxml2 libpng jpeg-turbo libwebp freetype fontconfig zlib bzip2 xz zstd libzip
 
 [options]

@@ -5,7 +5,7 @@ file = tinyalsa-{version}.tar.gz
 sha256 = 7c74ba17ef7192f32de229db0e6880b1b3f7d9086387152b13f4d1fb66a9f92e
 style = cmake
 depends = toolchain
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 
 [options]
 -DCMAKE_POLICY_VERSION_MINIMUM=3.5

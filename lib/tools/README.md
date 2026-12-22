@@ -1,7 +1,8 @@
 # Roux tools
 
-Handy maintainer tools that are simply extras left over from merging the
-other repos.
+Handy maintainer tools to run by hand, left over from merging the other repos.
+Roux itself uses only `boot/dragonsecboot`, and
+[the guide to `lib`](../README.md) covers the rest of its files.
 
 ## Folders
 
@@ -24,18 +25,8 @@ other repos.
 - `theme/` - glyph tools for themes: `gen_glyph.sh`, `svg2png.sh`,
   `check_csv.sh` and `glyph.csv`.
 
-## Scripts Roux runs for you
+## Stock images
 
-- `device-image.sh` builds one complete device image, behind
-  `./roux image DEVICE`.
-- `rootfs-ext4.sh` writes a rootfs tree into an ext4 image under `fakeroot`.
-- `bootimg.py` unpacks and packs Android boot images (headers 0 to 2), behind
-  `./roux boot`.
-- `catalogue.py` merges each installed core's manifest into the system
-  definitions while a rootfs is assembled.
-- `frontend-push.sh` runs on the device for `./roux frontend push`.
-- `check-cores.py`, `basekit.py` and `rip.py` sit behind `./roux check-cores`
-  and `./roux base`.
 - `collect.py` and `inventory.py` take an inventory of stock images.
 
 ## Coming from the old tool repository

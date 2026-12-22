@@ -19,7 +19,8 @@ one is a handful of pieces:
 - Its manifest: `packages/files/libretro/<core>/manifest.json`.
 - Its patches: `packages/patches/libretro/<core>/*.patch`, with `<arch>/` or
   `<platform>/` folders below that when needed.
-- Its place in the image: a `libretro-<core>` line in `packages/sets/libretro.list`.
+- Its place in the image: a `libretro-<core>` line in
+  `packages/sets/libretro.list`.
 - `<core>` is the core's short name, such as `2048` or `snes9x2010`.
 - Each core owns all of its sources, even when another core uses the same
   repository at the same commit.

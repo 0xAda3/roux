@@ -3,6 +3,7 @@ url = https://codeload.github.com/aduros/wasm4/tar.gz/{version}
 file = wasm4-a79314df03c7.tar.gz
 sha256 = 5b231ec09ed42b87ea547040793703b11161bcd4009957ea42cfaae472f18f80
 style = libretro
+host_depends = host-cmake
 depends = toolchain
 sysroot = no
 makefile = Makefile

@@ -13,7 +13,7 @@ RESET='\033[0m'
 GROW="${GROW:-./grow_rootfs.sh}"
 ROUX_ROOT="${ROUX_ROOT:-$(CDPATH='' cd "$(dirname "$0")/../../.." && pwd)}"
 if [ -z "${VERSION:-}" ]; then
-	. "$ROUX_ROOT/lib/config.sh"
+	. "$ROUX_ROOT/lib/core/config.sh"
 	ROUX_READ_SETTINGS "$ROUX_ROOT"
 	VERSION="${ROUX_RELEASE_VERSION}_${ROUX_RELEASE_CODENAME}"
 fi
@@ -22,7 +22,7 @@ BUFFER_MIB="${BUFFER_MIB:-12}"
 EXFAT_MIB="${EXFAT_MIB:-4}"
 LABEL="${LABEL:-ROMS}"
 ROUX_ROOT="${ROUX_ROOT:-$(CDPATH='' cd "$(dirname "$0")/../../.." && pwd)}"
-. "$ROUX_ROOT/lib/devices.sh"
+. "$ROUX_ROOT/lib/device/devices.sh"
 ROOTFS_DIR="${ROOTFS_DIR:-.}"
 
 printf "\n=============== %b%b MustardOS RootFS Grower (MURG) %b===============\n\n" "$BLUE" "$BOLD" "$RESET"

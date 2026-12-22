@@ -1,0 +1,11 @@
+version = 1.6.0
+url = https://github.com/facebook/zstd/releases/download/v{version}/zstd-{version}.tar.gz
+sha256 = 2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8
+style = custom
+kind = host
+
+[build]
+make -C "$SRC/lib" $ROUX_MAKE_J PREFIX="$ROUX_HOST" libzstd
+
+[install]
+make -C "$SRC/lib" PREFIX="$ROUX_HOST" LIBDIR="$ROUX_HOST/lib" install-pc install-includes install-shared

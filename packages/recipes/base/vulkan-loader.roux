@@ -6,7 +6,7 @@ sha256 = 5216c3f6325ca7697ec92dad3bdc89bd76339500268415d70300d8b06ac53269
 optimise = speed
 style = cmake
 depends = toolchain vulkan-headers
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 
 [options]
 -DBUILD_TESTS=OFF

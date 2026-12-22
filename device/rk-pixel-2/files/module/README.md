@@ -10,15 +10,15 @@ reconstructed copy of the kernel's config. `script/device/module.sh` loads it
 (inside the `rk*` case) at boot, in `S01init.sh`, and again on resume.
 Never unload it on suspend: it is the wake source.
 
-The stock muhotkey has no power event for this board (`board.c` `pwr_event =
-nop`, and the event index changes between boots), so `module.sh` also starts
-`script/device/rk-pixel-2/pwrkey.sh`. It finds the key by name and sends `SLEEP_SHORT`
-to the hotkey FIFO on release. It starts from `module.sh` rather than
-`S05device.sh` because the async init pool runs three scripts at a time and
-`S05device.sh` queues behind `S02network.sh`, which put the listener about
-60 s into boot. Taps before the frontend is up (`progress_done`) are ignored.
-`suspend.sh` gives the board `--power-device "rk805 pwrkey"` so the same key
-wakes it.
+The stock muhotkey has no power event for this board (`board.c`
+`pwr_event = nop`, and the event index changes between boots), so `module.sh`
+also starts `script/device/rk-pixel-2/pwrkey.sh`. It finds the key by name and
+sends `SLEEP_SHORT` to the hotkey FIFO on release. It starts from `module.sh`
+rather than `S05device.sh` because the async init pool runs three scripts at a
+time and `S05device.sh` queues behind `S02network.sh`, which put the listener
+about 60 s into boot. Taps before the frontend is up (`progress_done`) are
+ignored. `suspend.sh` gives the board `--power-device "rk805 pwrkey"` so the
+same key wakes it.
 
 Behaviour: tap = sleep and wake. A long hold is left to the RK817's own
 long-press power cut (at or before 5 s), the same as the H700 boards. No
@@ -53,12 +53,12 @@ the same version number, because `uname -v` changes with every build.
 The real kernel config is not public, so it was reconstructed by matching
 struct layouts against a module the kernel does ship (`gpio_keys.ko`):
 
-| Check                           | Kernel | This build |
-|---------------------------------|--------|------------|
-| `sizeof(struct module)`         | 0x380  | 0x380      |
-| `module.init` / `module.exit`   | 0x170 / 0x350 | 0x170 / 0x350 |
-| `input_dev.dev`                 | 584    | 584        |
-| `device.driver_data`            | 120    | 120        |
+| Check                         | Kernel        | This build    |
+| ----------------------------- | ------------- | ------------- |
+| `sizeof(struct module)`       | 0x380         | 0x380         |
+| `module.init` / `module.exit` | 0x170 / 0x350 | 0x170 / 0x350 |
+| `input_dev.dev`               | 584           | 584           |
+| `device.driver_data`          | 120           | 120           |
 
 Every struct offset the module's code uses (`objdump -d`) is in that validated
 set. **If you change the driver source, recheck this**, because other

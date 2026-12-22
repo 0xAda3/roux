@@ -3,7 +3,7 @@ url = https://www.libsdl.org/projects/SDL_net/release/SDL2_net-{version}.tar.gz
 sha256 = 9cbca2527feb3f1a622d48ba65cc7dee9b1e3f2c55ceafb7d7720bb058aafb30
 style = cmake
 depends = toolchain sdl2
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 upstream = https://github.com/libsdl-org/SDL_net release-2.
 
 [options]

@@ -3,6 +3,7 @@ url = https://codeload.github.com/icculus/DirkSimple/tar.gz/{version}
 file = DirkSimple-d5d75f97af34.tar.gz
 sha256 = 680d94f1b494bf76300f95eae755c3b62c777a860541c39c35b9a5f7a68aec2c
 style = libretro
+host_depends = host-cmake
 depends = toolchain
 sysroot = no
 makefile = none

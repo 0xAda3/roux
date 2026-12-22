@@ -5,7 +5,7 @@ file = physfs-{version}.tar.gz
 sha256 = 148b6a1b48e73f29e304cb44d2c9192c0a6fc746211671b31327521988948ca7
 style = cmake
 depends = toolchain
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 
 [options]
 -DCMAKE_POLICY_VERSION_MINIMUM=3.5

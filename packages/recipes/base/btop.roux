@@ -5,7 +5,7 @@ file = btop-{version}.tar.gz
 sha256 = 84f8e744785eb29fe5e5c13936dbf9f39bdb3c1c5cc28ec994ddb74529d91190
 style = cmake
 depends = toolchain
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 
 [options]
 -DBTOP_GPU=OFF

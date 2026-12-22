@@ -5,7 +5,7 @@ file = libcec-{version}.tar.gz
 sha256 = 1c25f1b8404949790fc06477bfb710a5ccb32eddef10e12bfe09a974fcd133e4
 style = cmake
 depends = toolchain eudev
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 
 [options]
 -DHAVE_LINUX_API=OFF

@@ -2,7 +2,7 @@ version = 3.2.6
 url = https://github.com/libsdl-org/SDL_mixer/releases/download/release-{version}/SDL3_mixer-{version}.tar.gz
 sha256 = 21ae2d101350e0aae075383c01a51aa5a66f18bf87181fd83df1707926b50569
 style = cmake
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 depends = toolchain sdl3 fluidsynth
 upstream = https://github.com/libsdl-org/SDL_mixer release-3.
 

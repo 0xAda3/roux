@@ -3,6 +3,7 @@ url = https://codeload.github.com/flyinghead/flycast/tar.gz/{version}
 file = flycast-fbe185a06475.tar.gz
 sha256 = d14e31b58777df4417f5bdfbad5b8860ae8dfed11652700e81cd9dd6d1c20a04
 style = libretro
+host_depends = host-cmake
 depends = toolchain
 sysroot = no
 makefile = Makefile

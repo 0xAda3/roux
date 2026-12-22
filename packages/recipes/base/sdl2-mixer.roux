@@ -2,7 +2,7 @@ version = 2.8.2
 url = https://github.com/libsdl-org/SDL_mixer/releases/download/release-{version}/SDL2_mixer-{version}.tar.gz
 sha256 = 938dff531d00ace2296557a6599abe6f34599e2f34f0a4a08a397e2ccac8b8f7
 style = cmake
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 depends = toolchain sdl2 fluidsynth
 upstream = https://github.com/libsdl-org/SDL_mixer release-2.
 

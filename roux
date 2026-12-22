@@ -5,31 +5,32 @@ set -eu
 ROUX_ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 export ROUX_ROOT
 
-. "$ROUX_ROOT/lib/temp.sh"
-. "$ROUX_ROOT/lib/config.sh"
-. "$ROUX_ROOT/lib/common.sh"
-. "$ROUX_ROOT/lib/host.sh"
-. "$ROUX_ROOT/lib/fetch.sh"
-. "$ROUX_ROOT/lib/styles.sh"
-. "$ROUX_ROOT/lib/build.sh"
-. "$ROUX_ROOT/lib/rootfs.sh"
-. "$ROUX_ROOT/lib/release.sh"
-. "$ROUX_ROOT/lib/ui.sh"
-. "$ROUX_ROOT/lib/menu.sh"
-. "$ROUX_ROOT/lib/settings.sh"
-. "$ROUX_ROOT/lib/xtool.sh"
-. "$ROUX_ROOT/lib/image.sh"
-. "$ROUX_ROOT/lib/flash.sh"
-. "$ROUX_ROOT/lib/base.sh"
-. "$ROUX_ROOT/lib/boot.sh"
-. "$ROUX_ROOT/lib/emulation.sh"
-. "$ROUX_ROOT/lib/update.sh"
-. "$ROUX_ROOT/lib/frontend.sh"
-. "$ROUX_ROOT/lib/devices.sh"
-. "$ROUX_ROOT/lib/lib32.sh"
-. "$ROUX_ROOT/lib/self.sh"
-. "$ROUX_ROOT/lib/startup.sh"
-. "$ROUX_ROOT/lib/instance.sh"
+. "$ROUX_ROOT/lib/core/temp.sh"
+. "$ROUX_ROOT/lib/core/config.sh"
+. "$ROUX_ROOT/lib/core/common.sh"
+. "$ROUX_ROOT/lib/host/host.sh"
+. "$ROUX_ROOT/lib/build/fetch.sh"
+. "$ROUX_ROOT/lib/build/styles.sh"
+. "$ROUX_ROOT/lib/build/build.sh"
+. "$ROUX_ROOT/lib/build/rootfs.sh"
+. "$ROUX_ROOT/lib/image/release.sh"
+. "$ROUX_ROOT/lib/menu/ui.sh"
+. "$ROUX_ROOT/lib/menu/menu.sh"
+. "$ROUX_ROOT/lib/core/settings.sh"
+. "$ROUX_ROOT/lib/build/xtool.sh"
+. "$ROUX_ROOT/lib/image/image.sh"
+. "$ROUX_ROOT/lib/image/flash.sh"
+. "$ROUX_ROOT/lib/image/base.sh"
+. "$ROUX_ROOT/lib/image/boot.sh"
+. "$ROUX_ROOT/lib/device/emulation.sh"
+. "$ROUX_ROOT/lib/build/update.sh"
+. "$ROUX_ROOT/lib/device/frontend.sh"
+. "$ROUX_ROOT/lib/device/devices.sh"
+. "$ROUX_ROOT/lib/build/lib32.sh"
+. "$ROUX_ROOT/lib/core/self.sh"
+. "$ROUX_ROOT/lib/host/startup.sh"
+. "$ROUX_ROOT/lib/run/instance.sh"
+. "$ROUX_ROOT/lib/menu/icons.sh"
 
 USAGE_TEXT() {
 	cat <<USAGE_TEXT
@@ -65,7 +66,7 @@ Release images:
                         progress, then read it back to check it. Only removable, USB or SD disks are accepted, and
                         it asks for the target's name before writing unless --yes is given
   release [-k|--kernel stock|roux] [-c|--cookbook NAME] DEVICE...|all
-                        Build, verify and shrink in one go, stopping at the first failure
+                        Build, verify and shrink in one go. A device that fails does not stop the others
   cookbook list         List cookbooks: chosen emulators, applications and libretro cores for an image
   cookbook show NAME    What a cookbook includes (mustardos is everything)
   cookbook make NAME [-e|--except] PACKAGE...
@@ -122,6 +123,9 @@ Building:
                         measurement at once instead of measuring again
   tidy KIND [-y|--yes]  Remove unused sources, finished build trees, leftovers of removed recipes or joined base
                         images (KIND is sources, builds, orphans or base); without --yes it only lists them
+  watch                 Show what the Roux already running is doing, without affecting it
+  stop [-y|--yes]       Stop the Roux already running and remove what it left unfinished; finished packages
+                        and images are kept. --yes does not ask first
   history [recent|failed|slow]
                         Package builds Roux has recorded: the latest, those failing now, or the slowest
   updates -f|--failed   Retry recipes whose last upstream check failed
@@ -130,6 +134,8 @@ Building:
                         sha256 and change version and sha256 in the recipe. A core's submodule recipes,
                         and recipes sharing its source, move with it; recipes with hold = stay put
   sync [CORE]...        Bring cores' submodule recipes in line with the commits the cores pin
+  icons [add|remove]    Add or remove a small font that lets the menu show icons in terminals that cannot
+                        draw pictures. It is added for this user alone
   settings              Show every setting and its value
   settings set KEY VALUE
                         Save one setting for this computer
@@ -228,7 +234,7 @@ ROUX_LONG_OPTION() {
 		-c:image | -c:release | -c:verify | -c:shrink | -c:flash) echo --cookbook ;;
 		-k:image | -k:release) echo --kernel ;;
 		-n:flash) echo --no-verify ;;
-		-y:flash | -y:tidy) echo --yes ;;
+		-y:flash | -y:tidy | -y:stop) echo --yes ;;
 		-r:frontend) echo --reboot ;;
 		-u:check-sources) echo --upstream ;;
 		-f:updates) echo --failed ;;
@@ -300,21 +306,32 @@ ROUX_MAIN() {
 			ROUX_HOST_PRECHECK python3 || exit 1
 		fi
 		ROUX_PC_STAMP=$ROUX_ROOT/.state/python
-		ROUX_PC_KEY=$(stat -L -c '%n %Y %s' "$(command -v python3)" "$ROUX_ROOT/lib/host.list" "$ROUX_ROOT/lib/host.py" 2>/dev/null) || ROUX_PC_KEY=
+		ROUX_PC_KEY=$(stat -L -c '%n %Y %s' "$(command -v python3)" "$ROUX_ROOT/lib/host/host.list" "$ROUX_ROOT/lib/host/host.py" 2>/dev/null) || ROUX_PC_KEY=
 		if [ "${1:-}" = setup ] || [ -z "$ROUX_PC_KEY" ] || [ "$(cat "$ROUX_PC_STAMP" 2>/dev/null)" != "$ROUX_PC_KEY" ]; then
-			python3 -I "$ROUX_ROOT/lib/host.py" python || exit 1
+			python3 -I "$ROUX_ROOT/lib/host/host.py" python || exit 1
 			mkdir -p "$ROUX_ROOT/.state"
 			[ -z "$ROUX_PC_KEY" ] || printf '%s\n' "$ROUX_PC_KEY" >"$ROUX_PC_STAMP"
 		fi
 		ROUX_PYTHON_CHECKED=1
 		export ROUX_PYTHON_CHECKED
 	fi
+	case "${1:-}" in
+		icons)
+			shift
+			ROUX_READ_SETTINGS "$ROUX_ROOT"
+			ROUX_REPO_ROOT=$(realpath -m -- "${ROUX_REPO_ROOT:-$(ROUX_REPO_DEFAULT)}")
+			ROUX_ICONS_COMMAND "$@"
+			exit 0
+			;;
+		watch) [ "$#" -eq 1 ] || USAGE; ROUX_SCREENS ROUX_WATCH; exit $? ;;
+		stop) [ "$#" -eq 1 ] || [ "$*" = "stop --yes" ] || USAGE; ROUX_SCREENS ROUX_STOP "${2:-}"; exit $? ;;
+	esac
 	ROUX_ONE_INSTANCE "$@"
 
 	if [ "${1:-}" = relocate ]; then
 		shift
 		[ "$#" -le 1 ] || USAGE
-		exec python3 "$ROUX_ROOT/lib/relocate.py" "$@"
+		exec python3 "$ROUX_ROOT/lib/core/relocate.py" "$@"
 	fi
 
 	ROUX_LOCATION=$ROUX_ROOT/.state/root
@@ -329,7 +346,7 @@ ROUX_MAIN() {
 	ROUX_INSTANCE_PLACES
 	case "${1:-}" in devices | device | list | owns | why | compare | plan | disk | history | health | mirror) ;; *) false ;; esac ||
 	if [ -z "${ROUX_SESSION:-}" ]; then
-		ROUX_SWAP_NOTE=$(python3 -I "$ROUX_ROOT/lib/memory.py" noswap $$ 2>&1) || ROUX_WARN "$ROUX_SWAP_NOTE"
+		ROUX_SWAP_NOTE=$(python3 -I "$ROUX_ROOT/lib/build/memory.py" noswap $$ 2>&1) || ROUX_WARN "$ROUX_SWAP_NOTE"
 	fi
 	# Only the Roux started by hand checks for updates; the ones it runs inherit its session and its lock.
 	[ -n "${ROUX_SESSION:-}" ] || [ "${1:-} ${2:-}" = "setup --check" ] || ROUX_SELF_UPDATE_CHECK "$@"
@@ -339,7 +356,8 @@ ROUX_MAIN() {
 		ROUX_SESSION=$(mktemp -d "$ROUX_OUT/.session.XXXXXX")
 		ROUX_SESSION_KEY=$ROUX_ARCH/$ROUX_PLATFORM
 		export ROUX_SESSION ROUX_SESSION_KEY
-		trap 'rm -rf "$ROUX_SESSION"' EXIT INT TERM
+		trap 'rm -rf "$ROUX_SESSION"' EXIT
+		trap 'exit 130' INT TERM
 	fi
 	[ -z "$ROUX_PLATFORM_OUT" ] || rm -f "$ROUX_PLATFORM_OUT/variants"
 
@@ -364,27 +382,27 @@ ROUX_MAIN() {
 		build | rebuild)
 			[ "$#" -gt 0 ] || USAGE
 			if [ -z "${ROUX_TRACKED_BUILD:-}" ]; then
-				python3 -I "$ROUX_ROOT/lib/build_report.py" record "$ROUX_ROOT" "$ROUX_WORKSPACE" "$ROUX_ARCH" "$ROUX_PLATFORM${ROUX_BOARD:+@$ROUX_BOARD}" "$COMMAND" "$@"
+				python3 -I "$ROUX_ROOT/lib/build/build_report.py" record "$ROUX_ROOT" "$ROUX_WORKSPACE" "$ROUX_ARCH" "$ROUX_PLATFORM${ROUX_BOARD:+@$ROUX_BOARD}" "$COMMAND" "$@"
 				return $?
 			fi ;;
 		base)
 			case "${1:-}" in probe | trial) ROUX_BASE "$@"; return $? ;; esac ;;
 		retry) [ "$#" -eq 0 ] || USAGE
-			python3 -I "$ROUX_ROOT/lib/build_report.py" retry "$ROUX_ROOT" "$ROUX_WORKSPACE"; return $? ;;
+			python3 -I "$ROUX_ROOT/lib/build/build_report.py" retry "$ROUX_ROOT" "$ROUX_WORKSPACE"; return $? ;;
 		owns) [ "$#" -eq 1 ] || USAGE
-			python3 -I "$ROUX_ROOT/lib/build_report.py" owns "$1" "$ROUX_RECIPE_CACHE" "$ROUX_OUT" "$ROUX_PLATFORM_OUT"; return $? ;;
+			python3 -I "$ROUX_ROOT/lib/build/build_report.py" owns "$1" "$ROUX_RECIPE_CACHE" "$ROUX_OUT" "$ROUX_PLATFORM_OUT"; return $? ;;
 		why) [ "$#" -eq 2 ] || USAGE
 			case "$1" in @*) ROUX_WHY_ROOTS=$(ROUX_SET_PACKAGES "${1#@}"); set -- "$2" $ROUX_WHY_ROOTS ;;
 				*) set -- "$2" "$1" ;; esac
-			python3 -I "$ROUX_ROOT/lib/build_report.py" why "$ROUX_RECIPE_CACHE" "$@"; return $? ;;
+			python3 -I "$ROUX_ROOT/lib/build/build_report.py" why "$ROUX_RECIPE_CACHE" "$@"; return $? ;;
 		compare) [ "$#" -eq 2 ] || USAGE
-			python3 -I "$ROUX_ROOT/lib/image_manifest.py" compare "$@"; return $? ;;
+			python3 -I "$ROUX_ROOT/lib/image/image_manifest.py" compare "$@"; return $? ;;
 	esac
 
 	if [ -z "${ROUX_HOST_CHECKED:-}" ]; then
 		case "$COMMAND" in
 			fetch | fetch-all | updates | bump | sync | build | rebuild | toolchain | package | rootfs | image | verify | shrink | test-image | overlay | xtool | release | base | boot | update | frontend | lib32)
-				python3 -I "$ROUX_ROOT/lib/memory.py" disk || exit 1
+				python3 -I "$ROUX_ROOT/lib/build/memory.py" disk || exit 1
 				ROUX_HOST_CHECK quick || exit 1
 				ROUX_HOST_CHECKED=1
 				export ROUX_HOST_CHECKED
@@ -398,7 +416,7 @@ ROUX_MAIN() {
 	esac
 	[ -n "$ROUX_LISTING" ] || case "$COMMAND" in
 		fetch | fetch-all | updates | bump | sync) ROUX_BUILD host-curl ;;
-		build | toolchain | package | rootfs | image | verify | shrink | test-image | overlay | xtool | release | base | boot | update | frontend | lib32 | emulate) ROUX_BUILD host-tools ;;
+		build | toolchain | package | rootfs | image | verify | shrink | test-image | overlay | xtool | release | base | boot | update | frontend | lib32 | emulate) ROUX_BUILD_MANY host-tools ;;
 	esac
 
 	case "$COMMAND" in
@@ -425,7 +443,7 @@ ROUX_MAIN() {
 				ROUX_DEVICE_ADD "$@"
 			elif [ "${1:-}" = settings ]; then
 				[ $# -eq 2 ] || USAGE
-				python3 -I "$ROUX_ROOT/lib/devicetree.py" list "$ROUX_ROOT" "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"
+				python3 -I "$ROUX_ROOT/lib/device/devicetree.py" list "$ROUX_ROOT" "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"
 			else
 				[ $# -eq 1 ] || USAGE
 				ROUX_INFO device "$1"
@@ -448,9 +466,9 @@ ROUX_MAIN() {
 		bump) [ $# -eq 1 ] || USAGE; ROUX_BUMP "$1" ;;
 		settings) ROUX_SETTINGS "$@" ;;
 		check-settings) [ $# -eq 0 ] || USAGE; ROUX_CHECK_SETTINGS ;;
-		check-devices) [ $# -eq 0 ] || USAGE; python3 -I "$ROUX_ROOT/lib/devicetree.py" check "$ROUX_ROOT" ;;
-		check-cores) python3 -I "$ROUX_ROOT/lib/tools/check-cores.py" "$ROUX_ROOT" "${ROUX_REPO_ROOT:-}" "$@" ;;
-		check-deps) python3 -I "$ROUX_ROOT/lib/tools/check-deps.py" "$ROUX_RECIPE_CACHE" "$ROUX_OUT" "$@" ;;
+		check-devices) [ $# -eq 0 ] || USAGE; python3 -I "$ROUX_ROOT/lib/device/devicetree.py" check "$ROUX_ROOT" ;;
+		check-cores) python3 -I "$ROUX_ROOT/lib/build/check-cores.py" "$ROUX_ROOT" "${ROUX_REPO_ROOT:-}" "$@" ;;
+		check-deps) python3 -I "$ROUX_ROOT/lib/build/check-deps.py" "$ROUX_RECIPE_CACHE" "$ROUX_OUT" "$@" ;;
 		clean) [ $# -gt 0 ] || USAGE; for P in "$@"; do ROUX_CLEAN "$P"; done ;;
 		release)
 			case "${1:-}" in

@@ -3,7 +3,7 @@ url = https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/l
 sha256 = dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c
 style = custom
 kind = host
-host_depends = host-ninja host-python host-zlib
+host_depends = host-cmake host-ninja host-python host-zlib
 
 [configure]
 cmake -S "$SRC/llvm" -B "$OBJ" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$ROUX_HOST" \

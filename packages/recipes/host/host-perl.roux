@@ -1,0 +1,16 @@
+version = 5.42.3
+url = https://www.cpan.org/src/5.0/perl-{version}.tar.xz
+sha256 = c9387e1473a1866935cb047ece7c2e0a80767a3acdecb79d4a375f8a95970ddc
+style = custom
+kind = host
+
+[configure]
+cd "$SRC"
+sh Configure -des -Dprefix="$ROUX_HOST" -Dvendorprefix="$ROUX_HOST" -Dman1dir=none -Dman3dir=none \
+	-Dcc=gcc -Doptimize=-O2 -Uinstallusrbinperl
+
+[build]
+make -C "$SRC" $ROUX_MAKE_J
+
+[install]
+make -C "$SRC" install

@@ -4,5 +4,5 @@ url = https://codeload.github.com/tsl0922/ttyd/tar.gz/{commit}
 file = ttyd-{version}.tar.gz
 sha256 = 1f6f53a5021a2cee4af9b975f3dc7a3185bd261c23a84f7b680285f6c1a50341
 style = cmake
-host_depends = host-ninja
+host_depends = host-cmake host-ninja
 depends = toolchain libwebsockets json-c libuv zlib openssl

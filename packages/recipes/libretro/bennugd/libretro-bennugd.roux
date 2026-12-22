@@ -3,6 +3,7 @@ url = https://codeload.github.com/diekleinekuh/BennuGD_libretro/tar.gz/{version}
 file = BennuGD_libretro-5fba764ac709.tar.gz
 sha256 = 81239217e620e7d2128ebc2f68e3b78815dbc8ca4fabd1207aa9a9a6c77a2b9f
 style = libretro
+host_depends = host-cmake
 depends = toolchain
 sysroot = no
 makefile = none

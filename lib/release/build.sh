@@ -2,7 +2,7 @@
 set -eu
 
 BUILDER_ROOT=$(CDPATH='' cd "$(dirname "$0")" && pwd)
-SCRIPT_ROOT=$BUILDER_ROOT/script
+SCRIPT_ROOT=$BUILDER_ROOT
 
 for BUILDER_MODULE in config.sh common.sh action.sh menu.sh; do
 	[ -r "$SCRIPT_ROOT/$BUILDER_MODULE" ] || {
