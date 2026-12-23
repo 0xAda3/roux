@@ -1,0 +1,26 @@
+png: swap 16-bit images without transparency
+
+PNG stores 16-bit samples high byte first. Only RGBA64 was swapped on
+little endian, so RGB48 images came out striped.
+
+--- a/src/IMG_libpng.c
++++ b/src/IMG_libpng.c
+@@ -505,11 +505,13 @@
+     lib.png_read_image(vars->png_ptr, vars->row_pointers);
+ 
+ #if SDL_BYTEORDER != SDL_BIG_ENDIAN
+-    if (vars->format == SDL_PIXELFORMAT_RGBA64) {
+-        Uint16 *pixels = (Uint16 *)vars->surface->pixels;
+-        int num_pixels = vars->width * vars->height * 4;
+-        for (int i = 0; i < num_pixels; i++) {
+-            pixels[i] = SDL_Swap16(pixels[i]);
++    if (vars->format == SDL_PIXELFORMAT_RGBA64 || vars->format == SDL_PIXELFORMAT_RGB48) {
++        const png_uint_32 samples = vars->width * (vars->format == SDL_PIXELFORMAT_RGBA64 ? 4 : 3);
++        for (png_uint_32 y = 0; y < vars->height; y++) {
++            Uint16 *pixels = (Uint16 *)vars->row_pointers[y];
++            for (png_uint_32 i = 0; i < samples; i++) {
++                pixels[i] = SDL_Swap16(pixels[i]);
++            }
+         }
+     }
+ #endif
