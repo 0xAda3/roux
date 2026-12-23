@@ -176,19 +176,20 @@ def download(url, target):
 
 
 def git_archive(url, target):
-    """Packs the same bytes as GitHub's own archive of one commit or tag, for when GitHub refuses that archive."""
-    found = re.fullmatch(r"https://codeload\.github\.com/([^/]+/([^/]+))/tar\.gz/(.+)", url) or \
-        re.fullmatch(r"https://github\.com/([^/]+/([^/]+))/archive/(.+)\.tar\.gz", url)
+    """Packs one commit or tag with git, for when a site's own archive cannot be used. GitHub's comes out byte for byte the same."""
+    found = re.fullmatch(r"https://codeload\.(github\.com)/([^/]+/([^/]+))/tar\.gz/(.+)", url) or \
+        re.fullmatch(r"https://(github\.com|codeberg\.org)/([^/]+/([^/]+))/archive/(.+)\.tar\.gz", url) or \
+        re.fullmatch(r"https://([^/]+)/(.+/([^/]+))/-/archive/([^/]+)/[^/]+", url)
     if not found:
         return False
-    project, name, ref = found.groups()
+    host, project, name, ref = found.groups()
     short = re.sub(r"^refs/(tags|heads)/", "", ref)
     label = re.sub(r"^v(?=\d)", "", short).replace("/", "-")
-    say(f"GitHub refused the archive, so Roux fetches {project} at {short[:12] if re.fullmatch('[0-9a-f]{40}', short) else short} with git")
+    say(f"The archive from {host} cannot be used, so Roux fetches {project} at {short[:12] if re.fullmatch('[0-9a-f]{40}', short) else short} with git")
     environ = dict(os.environ, GIT_TERMINAL_PROMPT="0")
     with tempfile.TemporaryDirectory(dir=os.path.dirname(target), prefix=".git.") as work:
         git = ["git", "-C", work]
-        for command in (["init", "-q"], ["fetch", "-q", "--depth", "1", "--no-tags", f"https://github.com/{project}", ref]):
+        for command in (["init", "-q"], ["fetch", "-q", "--depth", "1", "--no-tags", f"https://{host}/{project}", ref]):
             if subprocess.run(git + command, env=environ).returncode:
                 return False
         with open(target, "wb") as out:

@@ -11,6 +11,9 @@ ROUX_CHECK_SOURCE() {
 		return 0
 	fi
 	printf 'Checksum mismatch for %s from %s\n  Expected: %s\n  Received: %s\n' "$FILE" "$2" "$SHA256" "$ROUX_ACTUAL_SHA" >&2
+	if head -c 1024 "$1" | tr -d '\0' | grep -qiE '<(!doctype html|html)'; then
+		printf '  The site sent a web page instead of the file\n' >&2
+	fi
 	return 1
 }
 
@@ -24,12 +27,14 @@ ROUX_DOWNLOAD() (
 		[ ! -e "$ROUX_DL_CURL" ] || ROUX_WARN "Roux's curl no longer runs, so the workstation curl downloads $FILE; ./roux rebuild host-curl"
 		ROUX_DL_CURL=curl
 	fi
-	if ! "$ROUX_DL_CURL" --silent --show-error --fail --location --max-redirs 10 --proto =https --proto-redir =https --retry 5 \
-		--connect-timeout 20 --speed-limit 1024 --speed-time 60 -o "$ROUX_DL_PART" "$ROUX_DL_URL"; then
-		python3 -I "$ROUX_ROOT/lib/build/sources.py" archive "$ROUX_DL_URL" "$ROUX_DL_PART" || return 1
-		ROUX_DL_URL="git at $ROUX_DL_URL"
+	if "$ROUX_DL_CURL" --silent --show-error --fail --location --max-redirs 10 --proto =https --proto-redir =https --retry 5 \
+		--connect-timeout 20 --speed-limit 1024 --speed-time 60 -o "$ROUX_DL_PART" "$ROUX_DL_URL" &&
+		ROUX_CHECK_SOURCE "$ROUX_DL_PART" "$ROUX_DL_URL"; then
+		mv -f "$ROUX_DL_PART" "$ROUX_SOURCES/$FILE"
+		return
 	fi
-	ROUX_CHECK_SOURCE "$ROUX_DL_PART" "$ROUX_DL_URL" || return 1
+	python3 -I "$ROUX_ROOT/lib/build/sources.py" archive "$ROUX_DL_URL" "$ROUX_DL_PART" || return 1
+	ROUX_CHECK_SOURCE "$ROUX_DL_PART" "git at $ROUX_DL_URL" || return 1
 	mv -f "$ROUX_DL_PART" "$ROUX_SOURCES/$FILE"
 )
 

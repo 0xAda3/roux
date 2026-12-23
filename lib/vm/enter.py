@@ -8,7 +8,8 @@ import stat
 import sys
 import tempfile
 
-NEWUSER, NEWNS, NEWPID, NEWIPC = 0x10000000, 0x20000, 0x20000000, 0x08000000
+NEWUSER, NEWNS, NEWPID, NEWIPC, NEWUTS = 0x10000000, 0x20000, 0x20000000, 0x08000000, 0x04000000
+NAME = b"localhost"
 READ_ONLY, REMOUNT, BIND, RECURSIVE, UNBINDABLE, SLAVE = 1, 32, 4096, 16384, 1 << 17, 1 << 19
 KEPT_FLAGS = {2: 2, 4: 4, 8: 8, 1024: 1024, 2048: 2048, 4096: 1 << 21}
 DETACH, PIVOT_ROOT, DEATH_SIGNAL = 2, 155, 1
@@ -197,10 +198,13 @@ def environment(home):
     return kept
 
 
-def separate():
+def separate(window=False):
     user, group = os.getuid(), os.getgid()
     become(0, 0, user, group)
     call("unshare", NEWPID | NEWIPC)
+    if not window:
+        call("unshare", NEWUTS)
+        call("sethostname", NAME, len(NAME))
     return user, group
 
 
@@ -231,7 +235,7 @@ def main():
     shared, here = folders(shared + extra), os.path.realpath(".")
     scratch = scratch_folder(home)
     try:
-        user, group = separate()
+        user, group = separate(window)
         signal.signal(signal.SIGINT, signal.SIG_IGN)
         child = os.fork()
         if child == 0:

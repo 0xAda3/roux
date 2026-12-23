@@ -38,14 +38,28 @@ ROUX_PRUNE_RUNTIME() {
 		"$ROUX_PR_ROOT/usr/share/doc" "$ROUX_PR_ROOT/usr/share/gtk-doc" "$ROUX_PR_ROOT/usr/share/aclocal" \
 		"$ROUX_PR_ROOT/usr/share/bash-completion" "$ROUX_PR_ROOT/usr/share/zsh" "$ROUX_PR_ROOT/usr/share/gettext" \
 		"$ROUX_PR_ROOT/usr/lib/pkgconfig" "$ROUX_PR_ROOT/usr/share/pkgconfig" "$ROUX_PR_ROOT/usr/lib/cmake" \
-		"$ROUX_PR_ROOT/usr/libexec/installed-tests" "$ROUX_PR_ROOT/usr/share/installed-tests"
+		"$ROUX_PR_ROOT/usr/libexec/installed-tests" "$ROUX_PR_ROOT/usr/share/installed-tests" \
+		"$ROUX_PR_ROOT/usr/man" "$ROUX_PR_ROOT/usr/share/i18n" "$ROUX_PR_ROOT/usr/bin/localedef" \
+		"$ROUX_PR_ROOT/usr/lib/udev/hwdb.d" "$ROUX_PR_ROOT/usr/share/boost_predef" \
+		"$ROUX_PR_ROOT/usr/lib/glib-2.0/include" "$ROUX_PR_ROOT/usr/lib/dbus-1.0/include" \
+		"$ROUX_PR_ROOT/usr/lib/bash/loadables.h" "$ROUX_PR_ROOT/usr/lib/bash/Makefile.inc" \
+		"$ROUX_PR_ROOT"/usr/lib/icu/*/*.inc "$ROUX_PR_ROOT"/usr/lib/python3.*/config-3.* "$ROUX_PR_ROOT/usr/bin/bashbug"
+	find "$ROUX_PR_ROOT" -path "$ROUX_PR_ROOT/usr/bin/*-config" ! -name pw-config -delete
 	find "$ROUX_PR_ROOT" \( -name '*.a' -o -name '*.la' -o -name '*.o' \) -type f -delete
 	find "$ROUX_PR_ROOT" -depth -type d -empty -delete
 }
 
 ROUX_STRIP_RUNTIME() {
 	python3 -I "$ROUX_ROOT/lib/build/elf.py" "$1" |
-		xargs -0 -r -n 16 -P "$ROUX_JOBS" "$ROUX_TOOLCHAIN/bin/$ROUX_TARGET-strip" --strip-unneeded 2>/dev/null || :
+		xargs -0 -r -n 16 -P "$ROUX_JOBS" sh -c '
+			for ROUX_SR_FILE do [ -w "$ROUX_SR_FILE" ] || chmod u+w "$ROUX_SR_FILE"; done
+			exec "$0" --strip-unneeded "$@"
+		' "$ROUX_TOOLCHAIN/bin/$ROUX_TARGET-strip" 2>/dev/null || :
+}
+
+ROUX_NEUTRAL_RUNTIME() {
+	python3 -I "$ROUX_ROOT/lib/build/neutral.py" "$1" "$ROUX_ROOT" "$ROUX_WORKSPACE" "$ROUX_OUT_ROOT" \
+		"${ROUX_REPO_ROOT:-}" "${ROUX_REPO_ROOT:-}/frontend" "${ROUX_REPO_ROOT:-}/internal"
 }
 
 ROUX_CHECK_ROOT() {
@@ -56,8 +70,8 @@ ROUX_CHECK_ROOT() {
 		ROUX_DIE "root's password in $1 is not root, which every MustardOS rootfs needs"
 }
 
-# Bump when ROUX_PRUNE_RUNTIME or ROUX_STRIP_RUNTIME change what they leave behind.
-ROUX_RUNTIME_FORMAT=1
+# Bump when ROUX_PRUNE_RUNTIME, ROUX_STRIP_RUNTIME or ROUX_NEUTRAL_RUNTIME change what they leave behind.
+ROUX_RUNTIME_FORMAT=4
 
 ROUX_COPY_RUNTIME() {
 	if [ "${NO_STRIP:-0}" = 1 ]; then
@@ -77,6 +91,7 @@ ROUX_COPY_RUNTIME() {
 		ROUX_PRUNE_RUNTIME "$2/pkg" || exit 1
 		if [ -d "$2/pkg" ]; then
 			ROUX_STRIP_RUNTIME "$2/pkg"
+			ROUX_NEUTRAL_RUNTIME "$2/pkg" || exit 1
 		else
 			mkdir "$2/pkg" || exit 1
 		fi
