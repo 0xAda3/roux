@@ -110,6 +110,13 @@ ROUX_COPY_PACKAGES() (
 	done
 )
 
+ROUX_LICENCES() {
+	ROUX_LI_ROOT=$1
+	shift
+	python3 -I "$ROUX_ROOT/lib/build/licences.py" "$ROUX_LI_ROOT" "$ROUX_OUT_ROOT/licences" "$ROUX_SOURCES" "$ROUX_RECIPE_CACHE" \
+		"${ROUX_REPO_ROOT:-}" "$ROUX_ROOT/packages/licences.list" "$@" || ROUX_DIE "Could not collect the licences"
+}
+
 ROUX_CHECK_SET() {
 	# shellcheck disable=SC2046
 	ROUX_CS_MISSING=$(ROUX_FRESH check-set $(ROUX_SET_PACKAGES "$1")) || ROUX_DIE "Could not check set $1"
@@ -135,6 +142,7 @@ ROUX_ROOTFS() {
 	ROUX_ROOTFS_COPY "$ROUX_RF_SET" "$ROUX_RF_ROOT"
 	ROUX_COOKBOOK apply "$ROUX_RF_SET" "$ROUX_RF_ROOT" || ROUX_DIE "The $ROUX_RF_SET cookbook did not apply"
 	python3 -I "$ROUX_ROOT/lib/build/catalogue.py" "$ROUX_RF_ROOT" "$ROUX_ROOT/packages/files" || ROUX_DIE "The core catalogue for $ROUX_RF_SET did not build"
+	ROUX_LICENCES "$ROUX_RF_ROOT" $(ROUX_SET_PACKAGES "$ROUX_RF_SET")
 	if [ -f "$ROUX_RF_ROOT/etc/inittab" ]; then
 		for ROUX_RF_DIR in dev proc sys run; do mkdir -p "$ROUX_RF_ROOT/$ROUX_RF_DIR"; done
 		install -d -m 1777 "$ROUX_RF_ROOT/tmp"

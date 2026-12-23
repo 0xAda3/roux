@@ -26,36 +26,11 @@ ROUX_DOWNLOAD() (
 	fi
 	if ! "$ROUX_DL_CURL" --silent --show-error --fail --location --max-redirs 10 --proto =https --proto-redir =https --retry 5 \
 		--connect-timeout 20 --speed-limit 1024 --speed-time 60 -o "$ROUX_DL_PART" "$ROUX_DL_URL"; then
-		ROUX_GIT_ARCHIVE "$ROUX_DL_URL" "$ROUX_DL_PART" || return 1
+		python3 -I "$ROUX_ROOT/lib/build/sources.py" archive "$ROUX_DL_URL" "$ROUX_DL_PART" || return 1
 		ROUX_DL_URL="git at $ROUX_DL_URL"
 	fi
 	ROUX_CHECK_SOURCE "$ROUX_DL_PART" "$ROUX_DL_URL" || return 1
 	mv -f "$ROUX_DL_PART" "$ROUX_SOURCES/$FILE"
-)
-
-ROUX_GIT_ARCHIVE() (
-	case $1 in
-		https://codeload.github.com/*/*/tar.gz/*)
-			ROUX_GA_PATH=${1#https://codeload.github.com/}
-			ROUX_GA_REF=${ROUX_GA_PATH#*/*/tar.gz/}
-			;;
-		https://github.com/*/*/archive/*.tar.gz)
-			ROUX_GA_PATH=${1#https://github.com/}
-			ROUX_GA_REF=${ROUX_GA_PATH#*/*/archive/}
-			ROUX_GA_REF=${ROUX_GA_REF%.tar.gz}
-			;;
-		*) return 1 ;;
-	esac
-	ROUX_GA_OWNER=${ROUX_GA_PATH%%/*}
-	ROUX_GA_REPO=${ROUX_GA_PATH#*/}
-	ROUX_GA_REPO=${ROUX_GA_REPO%%/*}
-	[ -n "$(python3 -I "$ROUX_ROOT/lib/build/sources.py" tree "$SHA256" 2>/dev/null)" ] || return 1
-	ROUX_LOG "GitHub's archive download failed, so Roux fetches $ROUX_GA_OWNER/$ROUX_GA_REPO at $ROUX_GA_REF with git"
-	ROUX_GA_DIR=$(mktemp -d "$ROUX_SOURCES/.git.XXXXXXXX") || return 1
-	trap 'rm -rf "${ROUX_GA_DIR:?}"' EXIT
-	git -C "$ROUX_GA_DIR" init -q &&
-		git -C "$ROUX_GA_DIR" fetch -q --depth 1 --no-tags "https://github.com/$ROUX_GA_OWNER/$ROUX_GA_REPO" "$ROUX_GA_REF" &&
-		git -C "$ROUX_GA_DIR" archive --format=tar --prefix="$ROUX_GA_REPO/" FETCH_HEAD | gzip -n >"$2"
 )
 
 ROUX_FETCH() {
