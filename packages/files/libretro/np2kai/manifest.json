@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/NP2kai",
-  "commit": "1ea561cd7fd62b33f4e7b3f1c2e30fc3e6089f28",
+  "commit": "1f9d90c521670ad9dc1df170786f0b854eab8815",
   "outputs": [
     "np2kai_libretro.so"
   ],

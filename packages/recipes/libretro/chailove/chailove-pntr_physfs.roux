@@ -1,5 +1,5 @@
-version = c30fefeedd782221997bc5d2b48659e5c32dc8ad
+version = 33edfde0217ce822da289bd515841d3318abe394
 url = https://codeload.github.com/RobLoach/pntr_physfs/tar.gz/{version}
-file = pntr_physfs-c30fefeedd78.tar.gz
-sha256 = e1ce31cd29882887f202afc4e86e66e48e37c24b79c962dfe89861cf5e862c24
+file = pntr_physfs-33edfde0217c.tar.gz
+sha256 = 3dc046a5d3385672452327f7fef82be19e462320496f874d6f2ad5d2e3d4d6b0
 kind = source

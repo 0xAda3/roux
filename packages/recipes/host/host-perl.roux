@@ -1,6 +1,6 @@
-version = 5.42.3
+version = 5.44.0
 url = https://www.cpan.org/src/5.0/perl-{version}.tar.xz
-sha256 = c9387e1473a1866935cb047ece7c2e0a80767a3acdecb79d4a375f8a95970ddc
+sha256 = 505cf43912e9480495c344c70260452e32aa2a73c546a026b3f100053b23ce91
 style = custom
 kind = host
 

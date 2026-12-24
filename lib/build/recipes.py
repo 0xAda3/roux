@@ -27,6 +27,7 @@ AGENT = {"User-Agent": "roux-updates"}
 PRERELEASE = re.compile(r"[a-z]", re.I)
 NUMBER = re.compile(r"\d+(?:\.\d+)*")
 COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
+ARCHIVE = re.compile(r"\.(tar|tgz|tbz2?|txz|zip|7z|gz|bz2|xz|zst)$|\.tar\.")
 PACKAGE_SITES = ("crates.io", "pypi.org", "rubygems.org", "hackage.haskell.org", "metacpan.org", "npmjs", "pub.dev")
 FIELDS = ("RECIPE", "NAME", "VERSION", "SOURCE", "KIND", "EXTRA", "DEPENDS", "HOST_DEPENDS", "FILE")
 
@@ -366,12 +367,17 @@ def check_all(every, state_path, names):
     print(f"Checking {total} recipes against upstream", flush=True)
     with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
         futures = {pool.submit(check, recipe): recipe for recipe in chosen}
-        for future in concurrent.futures.as_completed(futures):
-            recipe = futures[future]
-            results[recipe["NAME"]] = {**future.result(), "checked": time.strftime("%Y-%m-%d %H:%M")}
-            done += 1
-            if done % 25 == 0 or done == total:
-                print(f"Checked {done} of {total} ({done * 100 // total}%)", flush=True)
+        waiting = set(futures)
+        while waiting:
+            finished, waiting = concurrent.futures.wait(waiting, 3, concurrent.futures.FIRST_COMPLETED)
+            for future in finished:
+                results[futures[future]["NAME"]] = {**future.result(), "checked": time.strftime("%Y-%m-%d %H:%M")}
+                done += 1
+                if done % 25 == 0 or done == total:
+                    downloads.progress("Checked", done, total)
+            if not finished:
+                slow = " ".join(sorted(futures[future]["NAME"] for future in waiting if future.running()))
+                downloads.progress("Checked", done, total, f"waiting for {fit_words(slow, 4)}")
     print()
     stamp = time.strftime("%Y-%m-%d %H:%M")
     os.makedirs(os.path.dirname(state_path), exist_ok=True)
@@ -537,25 +543,59 @@ def actions(recipe, result, text):
     return out
 
 
-def bump(cache, state_path, name, sources, anyway=False):
+def bump_one(cache, state_path, name, sources, anyway, alone):
     packages = fresh({recipe["NAME"]: recipe for recipe in recipes(cache)})
     if name not in packages:
-        sys.exit(f"No recipe named {name}")
+        raise ValueError("there is no such recipe")
     recipe = packages[name]
     state = load(state_path)
     result = state.get("results", {}).get(name)
+    old = recipe["VERSION"]
     if recipe["PINNED"]:
-        print(f"Warning: {name} is pinned at {short(recipe['VERSION'])}{because(recipe)}", flush=True)
+        print(f"Warning: {name} is pinned at {short(old)}{because(recipe)}", flush=True)
         if not anyway:
-            sys.exit(f"Nothing was changed. To update it anyway, run ./roux bump --pinned {name}")
+            raise ValueError(f"Nothing was changed. To update it anyway, run ./roux bump --pinned {name}" if alone else "it is pinned")
+    if result and result.get("latest") == old and result.get("current") != old:
+        record_update(state_path, state, name, result)
+        return f"{name} is already at {short(old)}", []
     if not result or result["status"] not in ("update", "major"):
-        sys.exit(f"No update is known for {name}. Run ./roux updates {name} first")
-    try:
-        changed = update_together(recipe, result, packages, sources)
-    except ValueError as error:
-        sys.exit(str(error))
+        raise ValueError(f"No update is known for {name}. Run ./roux updates {name} first" if alone else "no update is known")
+    if alone:
+        print(f"Updating {name} from {short(old)} to {short(result['latest'])}", flush=True)
+    changed = update_together(recipe, result, packages, sources)
     record_update(state_path, state, name, result)
-    print(f"Rebuild with ./roux build {' '.join(changed)}")
+    others = [other for other in changed if other != name]
+    return f"{name} {short(old)} to {short(result['latest'])}" + (f", with {fit_words(' '.join(others), 6)}" if others else ""), changed
+
+
+def bump(cache, state_path, names, sources, anyway=False):
+    names = list(dict.fromkeys(names))
+    alone, total, began = len(names) == 1, len(names), time.monotonic()
+    changed, failed = [], []
+    for number, name in enumerate(names, 1):
+        if not alone:
+            downloads.overall(number - 1, total, "recipes", name)
+        try:
+            done, moved = bump_one(cache, state_path, name, sources, anyway, alone)
+        except (ValueError, OSError) as error:
+            if alone:
+                sys.exit(str(error))
+            print(f"Could not update {name}: {error}", flush=True)
+            failed.append(name)
+            continue
+        print(f"✓ Updated {done}" if alone else f"✓ {number}/{total} {done}", flush=True)
+        changed += [item for item in moved if item not in changed]
+    if alone:
+        print(f"Rebuild with ./roux build {' '.join(changed)}")
+        return
+    downloads.overall(total, total, "recipes", "done")
+    print(f"\n{total - len(failed)} of {total} recipes updated in {downloads.lasted(time.monotonic() - began)}")
+    if failed:
+        print(f"Kept their version: {' '.join(failed)}")
+    if changed and sys.stdout.isatty():
+        print(f"Rebuild with ./roux build {' '.join(changed)}")
+    if len(failed) == total:
+        sys.exit(1)
 
 
 def tag_commit(url, tag):
@@ -591,15 +631,15 @@ def prepare_update(recipe, old_expected, new, sources, tag=""):
         manifest = os.path.join(ROOT, "packages/files", "libretro", name.removeprefix("libretro-"), "manifest.json")
         with open(manifest, encoding="utf-8") as handle:
             data = json.load(handle)
-        if data.get("commit") != old:
+        if not old_commit and data.get("commit") != old:
             raise ValueError(f"{name}'s manifest differs from its recipe pin")
     new_file = source_name(file_template, new)
     if old_file == new_file:
         raise ValueError(f"{name}: both versions use the cache file {old_file}; give each version its own filename")
     target = os.path.join(sources, new_file)
     link = source_name(url, new).replace("{__commit__}", new_commit) if new_commit else source_name(url, new)
-    sha = download(link, target, name, old, new)
-    if sha == top_value(text, "sha256"):
+    sha = download(link, target)
+    if sha == top_value(text, "sha256") and ARCHIVE.search(new_file):
         raise ValueError(f"{name}: {new} has the same source checksum as {old}; verify the upstream release")
     lines = text.split("\n")
     for index, line in enumerate(lines):
@@ -615,13 +655,10 @@ def prepare_update(recipe, old_expected, new, sources, tag=""):
         elif key == "sha256":
             lines[index] = f"sha256 = {sha}"
     return {"name": name, "path": path, "text": "\n".join(lines), "manifest": manifest, "data": data,
-            "new": new, "sha": sha}
+            "new": new, "commit": new_commit or new, "sha": sha}
 
 
-def download(link, target, name, old, new):
-    # Pin the bytes served by the recipe URL even when a cache file already exists.
-    print(f"Updating {name} from {short(old)} to {short(new)}", flush=True)
-    print(f"Downloading {link}", flush=True)
+def download(link, target):
     try:
         return save(link, target)
     except ValueError as error:
@@ -629,60 +666,34 @@ def download(link, target, name, old, new):
 
 
 def save(link, target):
-    digest = hashlib.sha256()
-    try:
-        return fetch_archive(link, target, digest)
-    except Exception as error:
-        part = f"{target}.git"
-        try:
-            if downloads.git_archive(link, part):
-                os.replace(part, target)
-                return downloads.file_sha256(target)
-        finally:
-            if os.path.exists(part):
-                os.remove(part)
-        raise ValueError(f"Could not download {link}: {error}") from error
-
-
-def fetch_archive(link, target, digest):
-    request = urllib.request.Request(link, headers=AGENT)
     with tempfile.TemporaryDirectory(dir=os.path.dirname(target), prefix=".download.") as work:
         part = os.path.join(work, "archive")
-        with open_request(request, timeout=60) as response, open(part, "wb") as out:
-            total = int(getattr(response, "headers", {}).get("Content-Length") or 0)
-            got, shown = 0, -1
-            while True:
-                block = response.read(1 << 20)
-                if not block:
-                    break
-                out.write(block)
-                digest.update(block)
-                got += len(block)
-                if total >= 4 << 20 and got * 100 // total != shown:
-                    shown = got * 100 // total
-                    if shown % 5 == 0:
-                        print(f"Downloaded {got >> 20} of {total >> 20} MiB ({shown}%)", flush=True)
-            if not got or (total and got != total):
-                raise ValueError(f"incomplete archive ({got} bytes)")
+        failure = downloads.download(link, part, os.path.basename(target), 2)
+        if (failure or not os.path.getsize(part)) and not downloads.git_archive(link, part):
+            raise ValueError(f"Could not download {link}: {failure or 'the file is empty'}")
+        sha = downloads.file_sha256(part)
         os.replace(part, target)
-    return digest.hexdigest()
+    return sha
 
 
 def write_update(prepared):
     with open(prepared["path"] + ".new", "w", encoding="utf-8") as handle:
         handle.write(prepared["text"])
     os.replace(prepared["path"] + ".new", prepared["path"])
-    print(f"{prepared['name']}: version = {short(prepared['new'])}, sha256 = {prepared['sha']}")
     if prepared["manifest"]:
-        prepared["data"]["commit"] = prepared["new"]
+        prepared["data"]["commit"] = prepared["commit"]
         with open(prepared["manifest"] + ".new", "w", encoding="utf-8") as handle:
             json.dump(prepared["data"], handle, indent=2, ensure_ascii=False)
             handle.write("\n")
         os.replace(prepared["manifest"] + ".new", prepared["manifest"])
-        print(f"Updated the commit in {os.path.relpath(prepared['manifest'], ROOT)}")
+
+
+def commit_of(recipe):
+    return top_value(roux_text(recipe)[1], "commit") or recipe["VERSION"]
 
 
 def submodule_changes(recipe, commit, packages):
+    held = commit_of(recipe)
     extras = [entry.split("@", 1) for entry in recipe.get("EXTRA", "").split()]
     changes = []
     unpinned = []
@@ -716,7 +727,7 @@ def submodule_changes(recipe, commit, packages):
                 continue
             if name not in packages:
                 raise ValueError(f"no recipe named {name} for the submodule at {path}")
-            current = packages[name]["VERSION"]
+            current = commit_of(packages[name])
             if current != pins[inner]:
                 pinned = stays(packages[name], packages, recipe["NAME"])
                 if pinned:
@@ -724,10 +735,10 @@ def submodule_changes(recipe, commit, packages):
                 changes.append((packages[name], pins[inner]))
                 walk(packages[name]["SOURCE"], current, pins[inner], path + "/")
 
-    walk(recipe["SOURCE"], recipe["VERSION"], commit, "")
-    if unpinned and commit != recipe["VERSION"]:
-        print(f"Warning: {recipe['NAME']} moves to {short(commit)}, but {len(unpinned)} extra source(s) are not "
-              f"submodules and stay pinned, so check they still match: {' '.join(unpinned)}", flush=True)
+    walk(recipe["SOURCE"], held, commit, "")
+    if unpinned and commit != held:
+        print(f"Warning: {recipe['NAME']} also builds {' '.join(unpinned)}, which its update leaves alone, "
+              f"so check that they still match", flush=True)
     return changes
 
 
@@ -759,14 +770,15 @@ def sync(packages, names, sources):
     if missing:
         sys.exit(f"Not a core with submodules: {' '.join(sorted(missing))}")
     changed, failed = [], []
-    for recipe in cores:
+    for number, recipe in enumerate(cores):
+        downloads.overall(number, len(cores), "cores", recipe["NAME"])
         if recipe["PINNED"]:
             if not names:
                 print(f"Leaving the sources of {recipe['NAME']}, which is pinned{because(recipe)}", flush=True)
                 continue
             print(f"Warning: {recipe['NAME']} is pinned{because(recipe)}", flush=True)
         try:
-            plan = submodule_changes(recipe, recipe["VERSION"], packages)
+            plan = submodule_changes(recipe, commit_of(recipe), packages)
             prepared = [prepare_update(sub, sub["VERSION"], pin, sources) for sub, pin in plan]
         except ValueError as error:
             print(f"{recipe['NAME']}: {error}", flush=True)
@@ -775,27 +787,31 @@ def sync(packages, names, sources):
         for item in prepared:
             write_update(item)
         if prepared:
-            print(f"{recipe['NAME']}: {len(prepared)} submodule recipe(s) now match {short(recipe['VERSION'])}", flush=True)
+            print(f"✓ {recipe['NAME']}: {' '.join(item['name'] for item in prepared)} now match {short(recipe['VERSION'])}", flush=True)
             changed.append(recipe["NAME"])
     print(f"{len(cores)} cores checked, {len(changed)} synced" + (f", {len(failed)} could not be checked" if failed else ""))
     return changed
 
 
 def update_together(recipe, result, packages, sources):
-    new = result["latest"]
-    plan = [(sub, sub["VERSION"], pin, "") for sub, pin in (submodule_changes(recipe, new, packages) if recipe["CORE"] and recipe.get("EXTRA") else [])]
-    plan.append((recipe, result["current"], new, result.get("tag", "")))
+    new, tag, commit = result["latest"], result.get("tag", ""), result["latest"]
+    if top_value(roux_text(recipe)[1], "commit"):
+        commit = tag_commit(recipe["SOURCE"], tag)
+        if not commit:
+            raise ValueError(f"cannot find the commit of release tag {tag or new}; run ./roux updates {recipe['NAME']} again")
+    plan = [(sub, sub["VERSION"], pin, "") for sub, pin in (submodule_changes(recipe, commit, packages) if recipe["CORE"] and recipe.get("EXTRA") else [])]
+    plan.append((recipe, result["current"], new, tag))
     for other in followers(recipe, packages) if recipe["CORE"] else []:
         if other["PINNED"]:
             print(f"Leaving {other['NAME']} at {short(other['VERSION'])}, which is pinned{because(other)}", flush=True)
         elif other["VERSION"] != new:
             planned = {item["NAME"] for item, _, _, _ in plan}
             if other.get("EXTRA"):
-                for sub, pin in submodule_changes({**other, "VERSION": other["VERSION"]}, new, packages):
+                for sub, pin in submodule_changes(other, commit, packages):
                     if sub["NAME"] not in planned:
                         plan.insert(0, (sub, sub["VERSION"], pin, ""))
                         planned.add(sub["NAME"])
-            plan.append((other, other["VERSION"], new, ""))
+            plan.append((other, other["VERSION"], new, tag))
     prepared = [prepare_update(item, old, pin, sources, tag) for item, old, pin, tag in plan]
     for item in prepared:
         write_update(item)
@@ -978,17 +994,18 @@ def refresh_cores(cache, state_path, sources):
     cores = [recipe for recipe in packages.values() if recipe["CORE"]]
     results = check_all(cores, state_path, [])
     state = load(state_path)
-    for recipe in cores:
-        name = recipe["NAME"]
+    moving = [recipe for recipe in cores if not recipe["PINNED"] and results[recipe["NAME"]]["status"] == "update"]
+    for number, recipe in enumerate(moving, 1):
+        name, old = recipe["NAME"], recipe["VERSION"]
         result = results[name]
-        if recipe["PINNED"] or result["status"] != "update":
-            continue
+        downloads.overall(number - 1, len(moving), "cores", name)
         try:
             update_together(recipe, result, packages, sources)
         except ValueError as error:
             print(f"Keeping {name} at {short(recipe['VERSION'])}: {error}", flush=True)
             continue
         record_update(state_path, state, name, result)
+        print(f"✓ {number}/{len(moving)} {name} {short(old)} to {short(result['latest'])}", flush=True)
 
 
 def main():
@@ -996,12 +1013,13 @@ def main():
         sys.exit("Usage: recipes.py list|check|report|rows|pending|toast|show|bump|sync|refresh-cores CACHE STATE [RECIPE]... [SOURCES]")
     command, cache, state_path, names = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
     if command in ("check", "bump", "sync", "refresh-cores"):
+        downloads.stoppable()
         with open(state_path + ".lock", "a", encoding="utf-8") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             if command == "check":
                 check_all(recipes(cache), state_path, names)
             elif command == "bump":
-                bump(cache, state_path, names[-2], names[-1], names[0] == "--pinned")
+                bump(cache, state_path, [name for name in names[:-1] if name != "--pinned"], names[-1], names[0] == "--pinned")
             elif command == "sync":
                 sync(fresh({recipe["NAME"]: recipe for recipe in recipes(cache)}), names[:-1], names[-1])
             else:

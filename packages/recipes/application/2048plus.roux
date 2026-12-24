@@ -1,8 +1,8 @@
-version = 9.0.2
-commit = fa8ce993c2852c59b7b864258beb04b6c2806d9e
+version = 9.0.3
+commit = 6eaea50340615018889eb7a435e0d24ed6330cb9
 url = https://codeload.github.com/saitamasahil/2048plus/tar.gz/{commit}
 file = 2048plus-{version}.tar.gz
-sha256 = 7faedc522a1b0b997738e8253cbf081cf7d00fa351f98fe605a3ce7324fdac14
+sha256 = b9a97578661f271bc3d4e98a73cb8a7bd44346e2a86cb46ee0f077a5c7d5e220
 style = custom
 depends = love
 host_depends = host-lame

@@ -1,7 +1,7 @@
-version = 1ea561cd7fd62b33f4e7b3f1c2e30fc3e6089f28
+version = 1f9d90c521670ad9dc1df170786f0b854eab8815
 url = https://codeload.github.com/libretro/NP2kai/tar.gz/{version}
-file = NP2kai-1ea561cd7fd6.tar.gz
-sha256 = b7a2dbf72bb004b15b46b93f234f32a10ad5c23eb68bc88e0288c40df8126e0d
+file = NP2kai-1f9d90c52167.tar.gz
+sha256 = 4b7ef4f69efdd699802a85115afb8d53aed640d85401501caa3ec671f1c0dc69
 style = libretro
 depends = toolchain
 sysroot = no

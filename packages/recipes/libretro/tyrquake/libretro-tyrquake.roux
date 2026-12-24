@@ -1,7 +1,7 @@
-version = 956701d7ddddeb57f3ace660482c053c78c07418
+version = cb8e54fc05570d707b7fb9d1cf7bc249e3051cbe
 url = https://codeload.github.com/libretro/tyrquake/tar.gz/{version}
-file = tyrquake-956701d7dddd.tar.gz
-sha256 = 606537cb9ded4b38da95062cd5ed0c6fb228c34c170346b958733f5ec0da01d2
+file = tyrquake-cb8e54fc0557.tar.gz
+sha256 = 764d009bdd4e099c52e9a2bfb2a02d9ce20b54534775a45a118bae8952a18868
 style = libretro
 depends = toolchain
 sysroot = no

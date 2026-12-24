@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/TASEmulators/freej2me-plus",
-  "commit": "240ca7fa13bedbf86a5608596bc2dce2ce9c6f5a",
+  "commit": "a53d8e6c6c1a32b8812a22b02ef00b19b1775f75",
   "outputs": [
     "freej2me_plus-lr.jar",
     "freej2me_libretro.so"

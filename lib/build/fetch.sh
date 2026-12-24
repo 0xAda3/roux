@@ -27,8 +27,7 @@ ROUX_DOWNLOAD() (
 		[ ! -e "$ROUX_DL_CURL" ] || ROUX_WARN "Roux's curl no longer runs, so the workstation curl downloads $FILE; ./roux rebuild host-curl"
 		ROUX_DL_CURL=curl
 	fi
-	if "$ROUX_DL_CURL" --silent --show-error --fail --location --max-redirs 10 --proto =https --proto-redir =https --retry 5 \
-		--connect-timeout 20 --speed-limit 1024 --speed-time 60 -o "$ROUX_DL_PART" "$ROUX_DL_URL" &&
+	if ROUX_CURL=$ROUX_DL_CURL python3 -I "$ROUX_ROOT/lib/build/sources.py" download "$ROUX_DL_URL" "$ROUX_DL_PART" "$FILE" "${2:-5}" &&
 		ROUX_CHECK_SOURCE "$ROUX_DL_PART" "$ROUX_DL_URL"; then
 		mv -f "$ROUX_DL_PART" "$ROUX_SOURCES/$FILE"
 		return
@@ -54,14 +53,24 @@ ROUX_FETCH() {
 
 	if [ "${ROUX_UPSTREAM:-0}" = 1 ] && [ -n "$SOURCE" ]; then
 		ROUX_LOG "Fetching $FILE from upstream"
-		ROUX_DOWNLOAD "$SOURCE" && return 0
+		ROUX_FE_MIRROR=$(python3 -I "$ROUX_ROOT/lib/build/sources.py" mirror "$RECIPE" "$SOURCE")
+		ROUX_DOWNLOAD "$SOURCE" ${ROUX_FE_MIRROR:+1} && return 0
+		if [ -n "$ROUX_FE_MIRROR" ]; then
+			ROUX_LOG "Fetching $FILE from the mirror in its recipe"
+			ROUX_DOWNLOAD "$ROUX_FE_MIRROR" && return 0
+		fi
 	fi
 
 	ROUX_DIE "Could not fetch $FILE for $NAME"
 }
 
 ROUX_FETCH_ALL() {
-	for ROUX_FA_NAME in $(ROUX_ALL_RECIPES); do
+	ROUX_FA_ALL=$(ROUX_ALL_RECIPES)
+	ROUX_FA_TOTAL=$(printf '%s\n' "$ROUX_FA_ALL" | wc -w)
+	ROUX_FA_DONE=0
+	for ROUX_FA_NAME in $ROUX_FA_ALL; do
+		[ -t 1 ] || printf '>>> Progress: %s of %s recipes, %s\n' "$ROUX_FA_DONE" "$ROUX_FA_TOTAL" "$ROUX_FA_NAME"
+		ROUX_FA_DONE=$((ROUX_FA_DONE + 1))
 		ROUX_LOAD_RECIPE "$ROUX_FA_NAME"
 		ROUX_FETCH
 	done

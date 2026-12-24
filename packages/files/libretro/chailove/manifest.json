@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/libretro-chailove",
-  "commit": "16b533f1af5b19a9c03ef7c492587018d69d4a6f",
+  "commit": "37fd6e7f8dc57191471a480c80ef819d9238e7e1",
   "outputs": [
     "chailove_libretro.so"
   ],

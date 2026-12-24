@@ -73,7 +73,7 @@ def archive(repo, commit, store):
         print(f"Using {file}, already downloaded", flush=True)
         sha = hashes.file_sha256(path)
     else:
-        print(f"Downloading {url}", flush=True)
+        print(f"Fetching {file}", flush=True)
         sha = recipes.save(url, path)
     return {"name": name, "file": file, "url": url.replace(commit, "{version}"), "version": commit, "sha": sha, "path": path}
 

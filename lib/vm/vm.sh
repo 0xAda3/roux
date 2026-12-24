@@ -65,13 +65,6 @@ ROUX_VM_FREE() {
 	done
 }
 
-ROUX_VM_TELL() {
-	ROUX_VM_READY
-	[ -n "${ROUX_VM_TOLD:-}" ] || ROUX_LOG "Building inside Roux's VM, running $(ROUX_VM_TOOL name)"
-	ROUX_VM_TOLD=1
-	export ROUX_VM_TOLD
-}
-
 # Commands that build go inside. Those that reach a card, a device or the desktop stay out.
 ROUX_VM_NEEDED() {
 	ROUX_OUTSIDE || return 1

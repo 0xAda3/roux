@@ -1,7 +1,7 @@
-version = 16b533f1af5b19a9c03ef7c492587018d69d4a6f
+version = 37fd6e7f8dc57191471a480c80ef819d9238e7e1
 url = https://codeload.github.com/libretro/libretro-chailove/tar.gz/{version}
-file = libretro-chailove-16b533f1af5b.tar.gz
-sha256 = a8a4919f183edf7c68cdb09afc02bc76f3113a8d1cd98c48630b27ff054d34e0
+file = libretro-chailove-37fd6e7f8dc5.tar.gz
+sha256 = 99718fc25abe6cb39c1cf38d7885151f1e7dddfe2443352ea0a50233c0fef570
 style = libretro
 depends = toolchain
 sysroot = no

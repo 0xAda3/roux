@@ -83,17 +83,20 @@ the commit that did it:
 - Recipes pin a version and a SHA256 of the downloaded archive.
 - Sources come from `workspace/sources/`, the `ROUX_MIRROR` mirror,
   then upstream.
+- `mirror = URL` in a recipe is tried when its `url` fails. The checksum is the
+  same for both, so use it when another site keeps the identical file.
 - Source URLs and mirrors must use https.
 - `{version}` in a URL or file name expands to the release, and
-  `{version_underscore}` and `{version_compact}` turn `1.92.0` into `1_92_0`
-  and `1920`.
+  `{version_underscore}`, `{version_compact}` and `{version_padded}` turn
+  `1.92.0` into `1_92_0`, `1920` and `1920000`.
 - Prefer a release file the project uploads, or pin the tag's commit with
   `commit = HASH` and `{commit}` in the URL, since tags can move.
 - Downloads with different bytes still pass if their files match the hashes
   in `packages/sources.tree`.
 - Add the old `SOURCE=`, `FILE=` and `SHA256=` lines to
   `packages/moves.list` after a source only moves, so nothing rebuilds.
-- `./roux bump` changes a recipe's version, commit and sha256 together.
+- `./roux bump NAME...` changes the version, commit and sha256 of each recipe
+  together. One that cannot be updated does not stop the rest.
 
 ## Pinning a recipe
 

@@ -33,7 +33,7 @@ printf '\033[1;33m>>>\033[0m Updating cheats\n'
 
 printf '\t- Cloning the latest %s repository\n' "$LIBRETRO_DB"
 N_PROC=$(nproc 2>/dev/null || printf "1")
-git clone --recurse-submodules --jobs "$N_PROC" "$REPO_URL" "$REPO_DIR"
+git clone --progress --depth 1 --recurse-submodules --shallow-submodules --jobs "$N_PROC" "$REPO_URL" "$REPO_DIR"
 
 CHT_DIR="$REPO_DIR/$CHT_REL"
 [ -d "$CHT_DIR" ] || {

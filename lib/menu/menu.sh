@@ -131,14 +131,14 @@ ROUX_MENU_PACKAGE_UPDATES() {
 			all)
 				UI_CONFIRM "Update recipes" "Roux downloads each newer source and changes version and sha256 in these recipes: $ROUX_PU_MINOR\n\nPatches may need updating before they build. Update them now?" || continue
 				# shellcheck disable=SC2086
-				if UI_RUN_ACTION "Updating recipes" sh -c 'arch=$1; roux=$2; shift 2; for name; do "$roux" -a "$arch" bump "$name" || printf "Could not update %s\n" "$name"; done' \
-					sh "$ROUX_ARCH" "$ROUX_ROOT/roux" $ROUX_PU_MINOR; then
-					ROUX_PU_FAILED=$(sed -n 's/^[0-9:]*  Could not update //p' "$UI_ACTION_LOG" | tr '\n' ' ')
+				if UI_RUN_ACTION "Updating recipes" "$ROUX_ROOT/roux" -a "$ROUX_ARCH" bump $ROUX_PU_MINOR; then
+					ROUX_PU_WHY=$(sed -n 's/^[0-9:]*  Could not update //p' "$UI_ACTION_LOG")
+					ROUX_PU_FAILED=$(printf '%s\n' "$ROUX_PU_WHY" | sed 's/:.*//' | tr '\n' ' ')
 					ROUX_PU_DONE=
 					for ROUX_PU_NAME in $ROUX_PU_MINOR; do
 						case " $ROUX_PU_FAILED " in *" $ROUX_PU_NAME "*) ;; *) ROUX_PU_DONE="$ROUX_PU_DONE $ROUX_PU_NAME" ;; esac
 					done
-					[ -z "$ROUX_PU_FAILED" ] || UI_MESSAGE "Some recipes kept their version" "Could not update: $ROUX_PU_FAILED\n\nLog: $UI_ACTION_LOG"
+					[ -z "$ROUX_PU_FAILED" ] || UI_MESSAGE "Some recipes kept their version" "$ROUX_PU_WHY\n\nLog: $UI_ACTION_LOG"
 					# shellcheck disable=SC2086
 					[ -z "$ROUX_PU_DONE" ] || ! UI_CONFIRM "Recipes updated" "Updated:$ROUX_PU_DONE\n\nBuild them now?" ||
 						ROUX_MENU_RUN "Building updated recipes" build $ROUX_PU_DONE
@@ -383,7 +383,7 @@ ROUX_MENU_RECIPE() {
 				fi
 				UI_CONFIRM "Update $ROUX_RC_NAME" "Roux downloads the newer source, records its sha256, and changes version and sha256 in the recipe. Patches may need updating before it builds.$ROUX_RC_WARN\n\nUpdate it now?" || continue
 				if UI_RUN_ACTION "Updating $ROUX_RC_NAME" "$ROUX_ROOT/roux" -a "$ROUX_ARCH" bump "$@" "$ROUX_RC_NAME"; then
-					UI_CONFIRM "$ROUX_RC_NAME updated" "$(sed -n 's/^[0-9:]*  //p' "$UI_ACTION_LOG" | grep -v '^Downloaded ' | tail -n 8)\n\nBuild it now?" &&
+					UI_CONFIRM "$ROUX_RC_NAME updated" "$(sed -n 's/^[0-9:]*  //p' "$UI_ACTION_LOG" | grep -v '^Download' | tail -n 8)\n\nBuild it now?" &&
 						ROUX_MENU_RUN "Building $ROUX_RC_NAME" build "$ROUX_RC_NAME"
 				fi
 				;;

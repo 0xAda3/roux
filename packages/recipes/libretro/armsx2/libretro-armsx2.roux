@@ -1,7 +1,7 @@
-version = fcd30105de39d9e96a096ff14357d729b3036726
+version = 6ce63faf30ccf47a8aeac2cf170bbf0a97e8fd1b
 url = https://codeload.github.com/ARMSX2/ARMSX2/tar.gz/{version}
-file = ARMSX2-fcd30105de39.tar.gz
-sha256 = fed728dd0898239bca6dc4f445d2bbbbeeb880e978f309548ffaf6493f6f425a
+file = ARMSX2-6ce63faf30cc.tar.gz
+sha256 = d20bfa6f64a0d0eb53ebf06704221bb6d83e2e6c17bdab2a18e8d77c3b4d8874
 style = libretro
 host_depends = host-cmake host-ninja host-clang
 depends = toolchain zlib curl fontconfig dbus eudev libglvnd

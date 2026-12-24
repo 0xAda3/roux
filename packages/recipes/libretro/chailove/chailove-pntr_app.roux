@@ -1,5 +1,5 @@
-version = df6a50001d92120cef458e9662733461dd11310f
+version = f22f230950e6e245645e8ea11c1ea6a14beec42b
 url = https://codeload.github.com/RobLoach/pntr_app/tar.gz/{version}
-file = pntr_app-df6a50001d92.tar.gz
-sha256 = da8707a2f339c8f6c04de783f5fc5ed2056a5228d20defaf8905b5b6498c9709
+file = pntr_app-f22f230950e6.tar.gz
+sha256 = 481fb82d05ea8aa114b17e37d876bd5687f278c4df6f3464a96aa5eb14fc918d
 kind = source

@@ -1,7 +1,7 @@
-version = bd35caef6e4d12013f0e694301537e3f17765815
+version = 2e3aa8b7cc447e803be93b2222eacdfacd4e5ddc
 url = https://codeload.github.com/libretro/cannonball/tar.gz/{version}
-file = cannonball-bd35caef6e4d.tar.gz
-sha256 = ba48b892e1b3e2a90ffc3ae6c2ed7c8cc0870f33f05cbc415cd1b087dfcfc143
+file = cannonball-2e3aa8b7cc44.tar.gz
+sha256 = a8418328ff964a6b24c2ae1f0c69738f429f38c0a3664bb8caa6eaa308324ae0
 style = libretro
 depends = toolchain
 sysroot = no

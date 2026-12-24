@@ -4,6 +4,7 @@ sha256 = b9a1e57233216c5f62572de6d628e73e910f50cdb71e9c0eb89b169ce154d256
 style = cmake
 depends = toolchain
 host_depends = host-cmake host-ninja
+upstream = https://github.com/miniupnp/miniupnp miniupnpc_
 
 [options]
 -DUPNPC_BUILD_STATIC=OFF

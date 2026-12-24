@@ -11,7 +11,7 @@ KINDS = {"target", "host", "toolchain", "source", "meta"}
 STYLES = {"autotools", "meson", "cmake", "make", "custom", "libretro"}
 STEPS = ["configure", "build", "install", "post_install"]
 SECTIONS = set(STEPS) | {"options"}
-KEYS = {"version", "version_from", "commit", "url", "file", "sha256", "kind", "style", "depends", "host_depends", "extra", "optimise", "lto", "per_platform", "strip", "rootfs", "repo", "sysroot", "makefile", "target", "outputs", "upstream", "pinned", "hold", "optional"}
+KEYS = {"version", "version_from", "commit", "url", "mirror", "file", "sha256", "kind", "style", "depends", "host_depends", "extra", "optimise", "lto", "per_platform", "strip", "rootfs", "repo", "sysroot", "makefile", "target", "outputs", "upstream", "pinned", "hold", "optional"}
 OPTIMISE = {"default", "speed"}
 SECTION = re.compile(r"^\[([a-z_]+)(?:@([a-z0-9_-]+))?\]$")
 SHA_FOR = re.compile(r"^sha256@([0-9A-Za-z.+_-]+)$")
@@ -108,7 +108,7 @@ def read_roux(path):
     for key, value in fields.items():
         if key.startswith("extra@"):
             recipe[key] = value.split()
-    source = {key: fields[key] for key in ("url", "file", "sha256", "commit") if key in fields}
+    source = {key: fields[key] for key in ("url", "mirror", "file", "sha256", "commit") if key in fields}
     if hashes:
         if "sha256" in source:
             fail(path, "use either sha256 or sha256@VERSION, not both")
@@ -148,6 +148,7 @@ def source_name(template, version, commit=""):
             .replace("{commit}", commit)
             .replace("{version_underscore}", version.replace(".", "_"))
             .replace("{version_compact}", version.replace(".", ""))
+            .replace("{version_padded}", "".join([part if at == 0 else part.zfill(2) for at, part in enumerate(version.split("."))] + ["00"] * (4 - len(version.split(".")))))
             .replace("{major}", version.split(".")[0])
             .replace("{series}", ".".join(version.split(".")[:2])))
 
@@ -165,7 +166,8 @@ def recipe_sources(path):
         url = source_name(template, version, commit)
         file = source_name(source.get("file", url.rsplit("/", 1)[-1]), version, commit)
         if file:
-            found.append((name, url, file, sha256.get(version, "") if isinstance(sha256, dict) else sha256))
+            found.append((name, url, file, sha256.get(version, "") if isinstance(sha256, dict) else sha256,
+                          source_name(source.get("mirror", ""), version, commit)))
     return found
 
 
@@ -198,6 +200,9 @@ def parse(path):
     url = source_name(source.get("url", ""), version, commit)
     if url and not url.startswith("https://"):
         fail(path, "the source url must use https")
+    mirror = source.get("mirror", "")
+    if mirror and not (url and mirror.startswith("https://")):
+        fail(path, "mirror is a second https address for the file at url")
     file = source_name(source.get("file", url.rsplit("/", 1)[-1]), version, commit)
     sha256 = source.get("sha256", "")
     if isinstance(sha256, dict):
@@ -285,7 +290,7 @@ def parse(path):
         fail(path, "upstream is none, release-monitoring NAME, or a git URL with an optional tag prefix or branch:NAME")
     if recipe.get("per_platform", "no") not in ("yes", "no"):
         fail(path, "per_platform must be yes or no")
-    if "buildroot.net" in url or "buildroot.org" in url:
+    if any(site in address for site in ("buildroot.net", "buildroot.org") for address in (url, mirror)):
         fail(path, "sources come from upstream, never Buildroot's mirror")
     banned = [item for item in [name] + values["DEPENDS"].split() + values["HOST_DEPENDS"].split() if "systemd" in item]
     if banned:

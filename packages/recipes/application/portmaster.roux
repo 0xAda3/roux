@@ -1,7 +1,7 @@
-version = 2026.11.17-0700
+version = 2026.12.16-1557
 url = https://github.com/PortsMaster/PortMaster-GUI/releases/download/{version}/muos.portmaster.zip
 file = muos.portmaster-{version}.zip
-sha256 = e2d3af3a1e0b57a14e911263817715c30ea7072250bfba6021b71977d65bff53
+sha256 = 455e58c44d206b7972cc5a61ef89998843c387a3bd1173514dc4cc54e1a244b5
 style = custom
 sysroot = no
 upstream = https://github.com/PortsMaster/PortMaster-GUI

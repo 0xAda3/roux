@@ -81,13 +81,13 @@ ROUX_REPOS() {
 		if [ ! -d "$ROUX_RP_DIR/.git" ]; then
 			ROUX_LOG "Cloning $ROUX_RP_NAME"
 			# Older file versions are fetched only when something asks for them, which saves several GiB.
-			git clone --filter=blob:none "$ROUX_RP_URL" "$ROUX_RP_DIR" ||
+			git clone --progress --filter=blob:none "$ROUX_RP_URL" "$ROUX_RP_DIR" ||
 				ROUX_DIE "Could not download $ROUX_RP_NAME from $ROUX_RP_URL. Check the internet connection, then run ./roux repos again"
 		elif [ -n "$(git -C "$ROUX_RP_DIR" status --porcelain)" ]; then
 			ROUX_LOG "Leaving $ROUX_RP_NAME alone, it has uncommitted changes"
 		else
 			ROUX_LOG "Updating $ROUX_RP_NAME"
-			git -C "$ROUX_RP_DIR" pull --ff-only ||
+			git -C "$ROUX_RP_DIR" pull --progress --ff-only ||
 				ROUX_WARN "Could not update $ROUX_RP_NAME, so Roux uses the copy in $ROUX_RP_DIR as it is"
 		fi
 	done

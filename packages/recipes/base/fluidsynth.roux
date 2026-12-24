@@ -1,8 +1,8 @@
-version = 2.6.3
-commit = cd8b576ae6d33b805378356e5b33ec9f9c5b2e1b
+version = 2.6.4
+commit = 38a823746e55b19aa703efaecd5933e214bc2d6f
 url = https://codeload.github.com/FluidSynth/fluidsynth/tar.gz/{commit}
 file = fluidsynth-{version}.tar.gz
-sha256 = 2a0ddb3563ae72830f0020923186e505260544031a285cc37699833eb9908813
+sha256 = 90d61c96c867c2e25b3530d389c4b3cf890cd744e2a8bed3924320816611f1a8
 style = cmake
 depends = toolchain glib2 alsa-lib libsndfile readline
 host_depends = host-cmake host-ninja

@@ -1,6 +1,6 @@
-version = 3.15.2
+version = 3.15.3
 url = https://www.python.org/ftp/python/{version}/Python-{version}.tar.xz
-sha256 = 8b5536d280142ecf6cdfe15d12a21ba1c65e300bbf7b28a8d0cdb849575797de
+sha256 = 56662f9aa410e0477977b21dcda5f81884e5e0083c915e7259d2f4ccde4fb1a8
 kind = host
 host_depends = host-ca-certificates host-openssl host-zlib host-libffi host-pkgconf
 

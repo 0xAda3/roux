@@ -1,7 +1,7 @@
-version = 240ca7fa13bedbf86a5608596bc2dce2ce9c6f5a
+version = a53d8e6c6c1a32b8812a22b02ef00b19b1775f75
 url = https://codeload.github.com/TASEmulators/freej2me-plus/tar.gz/{version}
-file = freej2me-plus-240ca7fa13be.tar.gz
-sha256 = 66d77fc419f2882ccb6201929eec284119c0febd90468a81aef2ed83e8dbf81c
+file = freej2me-plus-a53d8e6c6c1a.tar.gz
+sha256 = 211e2bc639a4b342212af2c5bebc1c66162aa0808c322b5e7dcc3dfb1557a824
 style = libretro
 host_depends = host-jdk host-ant
 depends = toolchain zulu

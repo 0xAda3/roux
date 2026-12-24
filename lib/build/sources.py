@@ -6,14 +6,16 @@ order, and nothing else. It stays the same when a forge recompresses or re-tars 
 bytes changed but whose files did not can still be accepted.
 """
 
+import collections
 import concurrent.futures
+import functools
 import hashlib
 import json
 import os
 import re
 import shutil
+import signal
 import socket
-import ssl
 import subprocess
 import sys
 import tarfile
@@ -40,8 +42,36 @@ def say(text):
     print(text, flush=True)
 
 
-def progress(label, done, total):
-    say(f"{label} {done}/{total} {100.0 * done / max(total, 1):5.1f}% |")
+def progress(label, done, total, note=""):
+    say(f"{label} {done}/{total} {100.0 * done / max(total, 1):5.1f}% |{' ' + note if note else ''}")
+
+
+def amount(size):
+    if size < 10**6:
+        return f"{max(1, round(size / 1000))} kB"
+    return f"{size / 10**6:.1f} MB" if size < 10**7 else f"{size // 10**6} MB"
+
+
+def lasted(seconds):
+    seconds = max(1, round(seconds))
+    return f"{seconds // 60} min {seconds % 60} s" if seconds >= 60 else f"{seconds} s"
+
+
+def stoppable():
+    for number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(number, lambda given, _: sys.exit(128 + given))
+
+
+def overall(done, total, kind, now):
+    if not sys.stdout.isatty():
+        say(f">>> Progress: {done} of {total} {kind}, {now}")
+
+
+def live(text):
+    if sys.stdout.isatty():
+        print(f"\r\033[K{text[:shutil.get_terminal_size().columns - 1]}", end="", flush=True)
+    else:
+        say(f"{text} |")
 
 
 def all_sources():
@@ -56,8 +86,8 @@ def all_sources():
             except (recipe.RecipeError, ValueError, OSError, KeyError) as error:
                 problems.append(f"{os.path.relpath(path, ROOT)}: {error}")
                 continue
-            for owner, url, file, sha256 in entries:
-                entry = found.setdefault(file, {"file": file, "url": url, "sha256": sha256, "recipes": []})
+            for owner, url, file, sha256, mirror in entries:
+                entry = found.setdefault(file, {"file": file, "url": url, "sha256": sha256, "mirror": mirror, "recipes": []})
                 entry["recipes"].append(owner)
     return sorted(found.values(), key=lambda e: e["file"]), problems
 
@@ -144,8 +174,12 @@ def save_state(path, data):
     os.replace(temporary, path)
 
 
+@functools.lru_cache(maxsize=None)
 def curl():
-    return os.environ.get("ROUX_CURL") or "curl"
+    own = os.path.join(os.environ.get("ROUX_HOST") or "/", "bin/curl")
+    if os.environ.get("ROUX_CURL") or not os.environ.get("ROUX_HOST") or not os.access(own, os.X_OK):
+        return os.environ.get("ROUX_CURL") or "curl"
+    return own if subprocess.run([own, "--version"], capture_output=True).returncode == 0 else "curl"
 
 
 def reachable(url):
@@ -164,15 +198,66 @@ def reachable(url):
     return False, reason[-1].replace("curl: ", "") if reason else f"curl exit {ranged.returncode}"
 
 
-def download(url, target):
+def downloads(entry):
+    ok, reason = reachable(entry["url"])
+    return (True, reason) if not ok and entry["mirror"] and reachable(entry["mirror"])[0] else (ok, reason)
+
+
+def transfer(command, url, target, name):
+    site = urllib.parse.urlsplit(url).hostname
+    began = moved = shown = time.monotonic()
+    heads, got, told, seen = b"", 0, False, collections.deque(maxlen=6)
+    with subprocess.Popen([*command, "--dump-header", "-", "-o", target, url], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, bufsize=0) as process:
+        os.set_blocking(process.stdout.fileno(), False)
+        try:
+            while True:
+                try:
+                    process.wait(0.2)
+                    break
+                except subprocess.TimeoutExpired:
+                    heads += process.stdout.read() or b""
+                now, size = time.monotonic(), os.path.getsize(target) if os.path.exists(target) else 0
+                if size != got:
+                    if now - moved >= 5 or size < got or not seen:
+                        seen.clear()
+                        seen.append((now, size))
+                    got, moved = size, now
+                if not name or now - shown < 1:
+                    continue
+                shown, told = now, True
+                if seen and now > seen[-1][0]:
+                    seen.append((now, got))
+                length = re.findall(rb"(?im)^content-length: *(\d+)", heads[heads.rfind(b"HTTP/"):])
+                total = int(length[-1]) if length else 0
+                rate = (got - seen[0][1]) / (now - seen[0][0]) if len(seen) > 1 else 0
+                line = f"Downloading {name}: " + amount(got) + (f" of {amount(total)}" if total else "")
+                if not got:
+                    line = f"Downloading {name}: waiting for {site}, {lasted(now - began)}"
+                elif now - moved >= 5:
+                    line += f", nothing from {site} for {lasted(now - moved)}"
+                elif rate:
+                    line += f", {amount(rate)}/s"
+                    line += f", {lasted((total - got) / rate)} left" if total > got and len(seen) > 3 else ""
+                live(line + (f", {min(100, 100 * got // total)}%" if total and got else ""))
+        finally:
+            if process.poll() is None:
+                process.kill()
+            if told and sys.stdout.isatty():
+                print("\r\033[K", end="", flush=True)
+        reason = process.stderr.read().decode("utf-8", "replace").strip().splitlines()
+    if told:
+        say(f"Stopped downloading {name}" if process.returncode else
+            f"Downloaded {name}, {amount(os.path.getsize(target))} in {lasted(time.monotonic() - began)}")
+    if process.returncode:
+        return reason[-1] if reason else f"curl exit {process.returncode}"
+    return ""
+
+
+def download(url, target, name="", retries=5):
     command = [curl(), "--silent", "--show-error", "--fail", "--location", "--max-redirs", "10", "--proto", "=https", "--proto-redir", "=https",
-               "--retry", "5", "--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60",
-               "-o", target, url]
-    result = subprocess.run(command, capture_output=True, text=True)
-    if result.returncode != 0:
-        reason = result.stderr.strip().splitlines()
-        return reason[-1].replace("curl: ", "") if reason else f"curl exit {result.returncode}"
-    return None
+               "--retry", str(retries), "--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60"]
+    return transfer(command, url, target, name)
 
 
 def git_archive(url, target):
@@ -189,7 +274,7 @@ def git_archive(url, target):
     environ = dict(os.environ, GIT_TERMINAL_PROMPT="0")
     with tempfile.TemporaryDirectory(dir=os.path.dirname(target), prefix=".git.") as work:
         git = ["git", "-C", work]
-        for command in (["init", "-q"], ["fetch", "-q", "--depth", "1", "--no-tags", f"https://{host}/{project}", ref]):
+        for command in (["init", "-q"], ["fetch", "--progress", "--depth", "1", "--no-tags", f"https://{host}/{project}", ref]):
             if subprocess.run(git + command, env=environ).returncode:
                 return False
         with open(target, "wb") as out:
@@ -245,7 +330,7 @@ def status(sources, state_dir, summary_path, check_reach, most=0):
             say(f"Checking that {count(len(to_check), 'source')} still download upstream")
         done = 0
         with concurrent.futures.ThreadPoolExecutor(6) as pool:
-            for entry, (ok, reason) in zip(to_check, pool.map(lambda e: reachable(e["url"]), to_check)):
+            for entry, (ok, reason) in zip(to_check, pool.map(downloads, to_check)):
                 done += 1
                 reach[entry["url"]] = [now, "reachable" if ok else reason]
                 if not ok:
@@ -294,7 +379,7 @@ def upstream(sources, names):
             target = os.path.join(folder, "archive")
             failure = download(entry["url"], target)
             if failure:
-                return "failed", failure
+                return "failed", failure.replace("curl: ", "")
             got = file_sha256(target)
             if got == entry["sha256"]:
                 return "match", got
@@ -331,10 +416,11 @@ def source_hosts():
         if parts.hostname:
             secure = parts.scheme == "https"
             port = parts.port or (443 if secure else 80)
-            known = hosts.setdefault(parts.hostname, {"port": port, "secure": secure, "recipes": set()})
+            known = hosts.setdefault(parts.hostname, {"port": port, "secure": secure, "recipes": set(), "mirrors": []})
             if secure and not known["secure"]:
                 known.update(port=port, secure=True)
             known["recipes"].update(entry["recipes"])
+            known["mirrors"].append(urllib.parse.urlsplit(entry["mirror"]).hostname)
     return hosts
 
 
@@ -342,10 +428,10 @@ def host_online(host, port, secure, context=None):
     try:
         with socket.create_connection((host, port), timeout=6) as connection:
             if secure:
-                with (context or ssl.create_default_context()).wrap_socket(connection, server_hostname=host):
+                with context.wrap_socket(connection, server_hostname=host):
                     pass
         return None
-    except (OSError, ssl.SSLError) as error:
+    except OSError as error:
         return getattr(error, "strerror", None) or str(error) or type(error).__name__
 
 
@@ -357,6 +443,7 @@ def hosts(state_dir, summary_path):
         for host, info in sorted(found.items()):
             handle.write(f"{host} {info['port']} {'https' if info['secure'] else 'http'} {len(info['recipes'])}\n")
     say(f"Checking {len(found)} hosts that serve the recipe sources")
+    import ssl
     failed, done = [], 0
     context = ssl.create_default_context()
     with concurrent.futures.ThreadPoolExecutor(min(64, max(1, len(found)))) as pool:
@@ -368,6 +455,8 @@ def hosts(state_dir, summary_path):
                 say(f"  ✗ {host}: {problem}")
             if done % 10 == 0 or done == len(found):
                 progress("Hosts", done, len(found))
+    spare = {host: sorted(set(found[host]["mirrors"])) for host, _ in failed
+             if all(found[host]["mirrors"]) and not any(host_online(name, 443, True, context) for name in set(found[host]["mirrors"]))}
     lines = [f"Source hosts: {len(found) - len(failed)} of {len(found)} online."]
     if failed and len(failed) == len(found):
         lines = [f"Source hosts: none of {len(found)} answered. Check the network connection."]
@@ -375,12 +464,12 @@ def hosts(state_dir, summary_path):
         for host, problem in sorted(failed):
             names = sorted(found[host]["recipes"])
             used = names[0] if len(names) == 1 else f"{len(names)} recipes"
-            lines.append(f"  - {host} ({used}): {problem}")
+            lines.append(f"  - {host} ({used}): {problem}" + (f". Roux downloads from {' and '.join(spare[host])} instead" if host in spare else ""))
     with open(summary_path, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
     for line in lines:
         say(line)
-    return 1 if failed else 0
+    return 1 if len(failed) > len(spare) else 0
 
 
 def index(sources):
@@ -417,10 +506,11 @@ def verify(path, sha256):
 
 
 def main():
-    usage = "Usage: sources.py status SOURCES STATE SUMMARY [--offline|--quick] | hosts STATE SUMMARY | upstream SOURCES [RECIPE]... | index SOURCES | tree SHA256 | verify FILE SHA256 | archive URL FILE"
+    usage = "Usage: sources.py status SOURCES STATE SUMMARY [--offline|--quick] | hosts STATE SUMMARY | upstream SOURCES [RECIPE]... | index SOURCES | tree SHA256 | verify FILE SHA256 | download URL FILE NAME RETRIES | archive URL FILE | mirror RECIPE URL"
     if len(sys.argv) < 3:
         sys.exit(usage)
     command, args = sys.argv[1], sys.argv[2:]
+    stoppable()
     if command == "status" and len(args) in (3, 4):
         return status(args[0], args[1], args[2], "--offline" not in args[3:], STARTUP_CHECKS if "--quick" in args[3:] else 0)
     if command == "hosts" and len(args) == 2:
@@ -431,8 +521,13 @@ def main():
         return index(args[0])
     if command == "tree" and len(args) == 1:
         return tree(args[0])
+    if command == "download" and len(args) == 4:
+        sys.exit(download(args[0], args[1], args[2], int(args[3])) or 0)
     if command == "archive" and len(args) == 2:
         return 0 if git_archive(args[0], args[1]) else 1
+    if command == "mirror" and len(args) == 2:
+        print(next((mirror for _, url, _, _, mirror in recipe.recipe_sources(args[0]) if url == args[1]), ""))
+        return 0
     if command == "verify" and len(args) == 2:
         return verify(args[0], args[1])
     sys.exit(usage)

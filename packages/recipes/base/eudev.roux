@@ -1,6 +1,6 @@
-version = 3.3.1
+version = 3.3.2
 url = https://github.com/eudev-project/eudev/releases/download/v{version}/eudev-{version}.tar.gz
-sha256 = 4d43e291ae0bd4dae220742425f05726a374f4db105875160ae07fc8784d61c9
+sha256 = ccd413076d331ca0e59a33e6f0e1613fba117af7d8a27d34530e88825ba24579
 host_depends = host-gperf
 depends = toolchain kmod util-linux
 

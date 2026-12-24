@@ -74,7 +74,7 @@ def main():
         with open(path, "rb") as handle:
             values["sha256"] = hashlib.file_digest(handle, "sha256").hexdigest() if hasattr(hashlib, "file_digest") else hashlib.sha256(handle.read()).hexdigest()
     else:
-        print(f"Downloading {link}", file=sys.stderr, flush=True)
+        print(f"Fetching {link}", file=sys.stderr, flush=True)
         stdout, sys.stdout = sys.stdout, sys.stderr
         try:
             values["sha256"] = recipes.save(link, path)

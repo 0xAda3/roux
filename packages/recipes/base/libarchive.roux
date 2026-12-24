@@ -1,6 +1,6 @@
-version = 3.8.11
+version = 3.8.12
 url = https://www.libarchive.de/downloads/libarchive-{version}.tar.xz
-sha256 = a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2
+sha256 = eee4c0cd98fd69ca77fa1d8aaca8fc5ecbb93551f3f577ab4fa81cee86faa950
 style = cmake
 depends = toolchain zlib bzip2 xz zstd lz4 openssl libxml2
 host_depends = host-cmake host-ninja

@@ -1,8 +1,8 @@
-version = 1.4.370
-commit = 6e44707543b06978419e7e702f32aed9f6928b0f
+version = 1.4.372
+commit = 624db06fcf3e47160a13aa9651601dc0f147c0dd
 url = https://codeload.github.com/KhronosGroup/Vulkan-Loader/tar.gz/{commit}
 file = vulkan-loader-{version}.tar.gz
-sha256 = 5216c3f6325ca7697ec92dad3bdc89bd76339500268415d70300d8b06ac53269
+sha256 = 6615e8cb30f1f448c92d370cc11e88fb113ac2f82e487cd9f3dfca75bc7da45d
 optimise = speed
 style = cmake
 depends = toolchain vulkan-headers

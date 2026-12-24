@@ -1,7 +1,7 @@
-version = c9f4d49b8594e01fbf6c809fa63fed14ada6f08b
+version = 885e0bf86ec2e871e9bc612cd17a595b7d22d419
 url = https://codeload.github.com/unifreq/linux-6.1.y-rockchip/tar.gz/{version}
-file = linux-rk3576-c9f4d49b8594.tar.gz
-sha256 = 52498dfa56679aeb15dd0a57f37f7e119b50a5c6a7208f423ce3bae8e738604f
+file = linux-rk3576-885e0bf86ec2.tar.gz
+sha256 = e4d64bb512450b9c7b09d0f63403e46a5f09a9d0903986ba602ab0cc0602b6af
 style = custom
 host_depends = host-perl host-bc host-flex host-bison host-openssl3 host-pkgconf host-dtc
 depends = toolchain rootcheck

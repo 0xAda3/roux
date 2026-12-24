@@ -1475,12 +1475,14 @@ BAR = re.compile(r"\[[=> ]+\]")
 
 def progress_line(text):
     percent = PERCENT.search(text)
-    return (percent and any(text.find(mark, percent.end()) >= 0 for mark in ("ETA", "]", "|"))) or BAR.search(text)
+    return (percent and any(text.find(mark, percent.end()) >= 0 for mark in ("ETA", "]", "|"))) or BAR.search(text) or GIT_PERCENT.search(text)
 
 
-PROGRESS = re.compile(r"^(?:\d\d:\d\d:\d\d  )?>>> Progress: (\d+) of (\d+) packages, (.+)$")
+GIT_PERCENT = re.compile(r"\d% \(\d+/\d+\)")
+DOWNLOAD = re.compile(r"^(?:\d\d:\d\d:\d\d  )?(?:.*>>>\S* )?(?:Downloading (.+?): .*(?:\||%)|(?:Downloaded|Stopped downloading) ([^,]+)(?:, .*)?)$")
+PROGRESS = re.compile(r"^(?:\d\d:\d\d:\d\d  )?>>> Progress: (\d+) of (\d+) (\w+), (.+)$")
 BUILD_PHASE = re.compile(r"^(?:\d\d:\d\d:\d\d  )?>>> Phase: (\S+) \| (.+)$")
-BUILDING = re.compile(r"^(\d\d:\d\d:\d\d  )?>>> Building (?!the )([a-z0-9][a-z0-9.+_-]*)( .*\))$")
+BUILDING = re.compile(r"^(\d\d:\d\d:\d\d  )?>>> Building (?!the )([A-Za-z0-9][A-Za-z0-9.+_-]*)( .*\))$")
 BUILT = re.compile(r"^(\d\d:\d\d:\d\d  )?>>> Built (\S+) in (\S+)$")
 FAILED = re.compile(r"^(\d\d:\d\d:\d\d  )?Error: (\S+) failed, the full log is (.*)$")
 
@@ -1499,16 +1501,29 @@ class Tail:
         self.building = {}
         self.phases = {}
         self.logs = {}
+        self.loading = {}
         self.built = self.failed = 0
         self.percent = None
         self.overall = None
         self.since = {}
 
     def add(self, segment):
+        download = DOWNLOAD.match(segment)
+        if download and download[1] in self.loading:
+            self.loading[download[1]][0] = segment
+            return
+        if download:
+            record = self.loading.pop(download[2], None)
+            if record in self.lines:
+                self.lines.remove(record)
+            if download[1]:
+                self.loading[download[1]] = [segment]
+                self.lines.append(self.loading[download[1]])
+            return
         if self.merge:
             overall = PROGRESS.match(segment)
             if overall:
-                self.overall = int(overall[1]), int(overall[2]), overall[3]
+                self.overall = int(overall[1]), int(overall[2]), overall[3], overall[4]
                 return
             log = re.fullmatch(r"(?:\d\d:\d\d:\d\d  )?>>> Package log: (\S+) \| (.+)", segment)
             if log and log[1] in self.building:
@@ -1583,6 +1598,8 @@ class Tail:
             segment = part.decode("utf-8", "replace")
             self.add(segment)
             plain = ANSI.sub("", segment)
+            if self.overall and DOWNLOAD.match(plain):
+                continue
             if plain.strip():
                 self.percent = None
             for found in PERCENT.finditer(plain):
@@ -1632,6 +1649,16 @@ def package_times(log):
     except OSError:
         return start, None
     return start, end if end > start else None
+
+
+def last_step(path):
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(max(0, os.fstat(handle.fileno()).st_size - 4096))
+            steps = re.findall(r"^\t- (.+)$", ANSI.sub("", handle.read().decode("utf-8", "replace")), re.M)
+    except (OSError, TypeError):
+        return ""
+    return steps[-1] if steps else ""
 
 
 def run_follow(screen, title, path, pid, package=False):
@@ -1691,9 +1718,9 @@ def run_follow(screen, title, path, pid, package=False):
             bar = columns - 12
             filled = int(bar * tail.percent / 100)
             out.append(f" {C['accent']}{'█' * filled}{C['dim']}{'░' * (bar - filled)}{RESET} {tail.percent:5.1f}%")
-        elif tail.overall and running and tail.building:
-            done, total, left = tail.overall
-            words = f"{done} of {total} packages, {left}"
+        elif tail.overall and running and (tail.building or tail.overall[2] != "packages"):
+            done, total, kind, left = tail.overall
+            words = f"{done} of {total} {kind}, {left}"
             bar = max(10, columns - len(words) - 5)
             filled = int(bar * done / total)
             out.append(f" {C['accent']}{'█' * filled}{C['dim']}{'░' * (bar - filled)}{RESET}  {fit(words, columns - bar - 4)}")
@@ -1709,13 +1736,13 @@ def run_follow(screen, title, path, pid, package=False):
             first = max(0, names.index(selected) - limit + 1) if selected else 0
             visible_names = names[first:first + limit]
             for name in visible_names:
-                phase = tail.phases.get(name, "Starting")
+                phase = tail.phases.get(name) or last_step(tail.logs.get(name))
                 began = name in tail.logs and package_times(tail.logs[name])[0] or not watching and tail.since.get(name)
                 since = f" · {elapsed(began)}" if began else ""
                 if name in usual:
                     since += f", usually {elapsed(0, usual[name])}" if usual[name] else ""
                 prefix = "›" if name == selected else " "
-                out.append(prefix + fit(f"{name} · {phase}{since}", names_width - 2))
+                out.append(prefix + fit(f"{name}{' · ' if phase else ''}{phase}{since}", names_width - 2))
             if len(names) > limit:
                 out.append(f" {C['dim']}+{len(names) - limit} more active{RESET}")
         if beside:
@@ -1772,8 +1799,8 @@ def run_follow(screen, title, path, pid, package=False):
         if key == "enter" and selected in tail.logs:
             log_path = os.path.realpath(tail.logs[selected])
             output = os.environ.get("UI_DISK_PATH")
-            if (os.path.isfile(log_path) and
-                    (not output or os.path.commonpath((os.path.realpath(output), log_path)) == os.path.realpath(output))):
+            places = [os.path.realpath(place) for place in (output, os.path.join(os.path.dirname(path), "../image")) if place]
+            if os.path.isfile(log_path) and (not output or any(log_path.startswith(place + "/") for place in places)):
                 run_follow(screen, selected, log_path, pid, package=True)
             else:
                 run_message(screen, selected, "Package log is unavailable")

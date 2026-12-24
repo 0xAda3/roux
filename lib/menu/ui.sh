@@ -135,13 +135,7 @@ UI_RUN_ACTION() {
 	{
 		printf '%s\n' "$UI_ACTION_TITLE"
 		printf 'Started: %s\n' "$(date)"
-		if [ -n "${UI_ACTION_COMMAND:-}" ]; then
-			printf 'Command: %s\n\n' "$UI_ACTION_COMMAND"
-		else
-			printf 'Command:'
-			printf ' %s' "$@"
-			printf '\n\n'
-		fi
+		printf 'Command: %s\n\n' "${UI_ACTION_COMMAND:-$(printf '%s ' "$@" | sed "s|^$ROUX_ROOT/roux |./roux |; s/ $//")}"
 	} >"$UI_ACTION_LOG"
 	: >"$UI_ACTION_STATUS"
 
@@ -180,6 +174,7 @@ UI_RUN_ACTION() {
 	[ -n "$UI_ACTION_RESULT" ] || UI_ACTION_RESULT=1
 	[ "$UI_CANCELLED" -eq 0 ] || UI_ACTION_RESULT=130
 	rm -f "$UI_ACTION_STATUS"
+	sed -i -e '/^[0-9:]*  Downloading .* |$/d' -e '/^[0-9:]*  >>> Progress: /d' "$UI_ACTION_LOG"
 	if [ "$UI_CANCELLED" -eq 1 ]; then
 		printf '\nCancelled: %s\n' "$(date)" >>"$UI_ACTION_LOG"
 	else

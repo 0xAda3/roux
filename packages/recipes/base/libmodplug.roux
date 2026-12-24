@@ -1,7 +1,7 @@
-version = 53044711db8c073ff2d25b07eccf42e321b02038
+version = e1930a2f23607ae1af0ed2362bcc9e49293e2fc7
 url = https://codeload.github.com/Konstanty/libmodplug/tar.gz/{version}
 file = libmodplug-{version}.tar.gz
-sha256 = 8c685687cb9ba8de0176c24218a90e0ebd503311987993989f791e5df8367bd8
+sha256 = 3cbeca49b5351e0fd725fbafbb530b8dd5dc7b096d6529d8045d321db1eb7b5a
 style = cmake
 host_depends = host-cmake host-ninja
 depends = toolchain

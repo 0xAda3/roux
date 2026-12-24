@@ -38,7 +38,7 @@
 ./roux list
 ./roux updates
 ./roux updates --failed
-./roux bump portmaster
+./roux bump portmaster curl
 
 # update a recipe that is pinned
 ./roux bump --pinned gcc
