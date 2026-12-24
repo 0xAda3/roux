@@ -16,6 +16,7 @@ if BUMP_OUTPUT=$("$ROUX" bump portmaster 2>&1); then
 else
 	case "$BUMP_OUTPUT" in
 		*"No update is known"*) printf '\nPortMaster is already at the latest release.\n' ;;
+		*"is pinned at"*) printf '%s\n' "$BUMP_OUTPUT" ;;
 		*) printf '%s\n' "$BUMP_OUTPUT" >&2; exit 1 ;;
 	esac
 fi

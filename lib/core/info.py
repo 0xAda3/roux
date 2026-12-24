@@ -503,15 +503,15 @@ def health(out_root, workspace, repo_root):
         with open(updates, encoding="utf-8") as handle:
             data = json.load(handle)
         import recipes
-        versions, held = {}, set()
+        versions, pinned = {}, set()
         for path in glob.glob(os.path.join(out_root, "*", ".recipes", "all", "*.sh")):
             fields = recipes.read_recipe(path)
             versions[fields["NAME"]] = fields.get("VERSION", "")
-            if fields.get("HOLD"):
-                held.add(fields["NAME"])
+            if fields["PINNED"]:
+                pinned.add(fields["NAME"])
         # As the update notice counts: a recipe already moved since the check is not counted.
         count = sum(1 for name, r in data.get("results", {}).items()
-                    if r.get("status") in ("update", "major") and name in versions and name not in held
+                    if r.get("status") in ("update", "major") and name in versions and name not in pinned
                     and r.get("current") == versions[name])
         age = (time.time() - os.stat(updates).st_mtime) / 86400
         when = "today" if age < 1 else "1 day ago" if age < 2 else f"{age:.0f} days ago"

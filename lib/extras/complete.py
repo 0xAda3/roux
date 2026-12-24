@@ -33,7 +33,7 @@ SETS = {"rootfs", "overlay", "board-rootfs"}
 WORDS = {"frontend": ["build", "push", "database", "format"], "history": ["recent", "failed", "slow"], "tidy": ["sources", "builds", "orphans", "base"],
          "cookbook": ["list", "show", "make", "platform", "remove"], "settings": ["set", "reset"], "completion": list(SCRIPTS), "icons": ["add", "remove"],
          "emulate": ["build", "run"], "vm": ["shell", "check", "update", "undo", "reset"], "boot": ["list", "build"], "base": ["list", "rip", "probe", "trial"], "new": ["core", "package", "device"],
-         "queue": ["add", "run", "remove"], "device": ["settings", "add"], "bisect": ["good", "bad", "skip", "stop"], "push": ["--to", "--undo"],
+         "queue": ["add", "run", "remove"], "device": ["settings", "add"], "bisect": ["good", "bad", "skip", "stop"], "push": ["--to", "--undo"], "bump": ["--pinned"],
          "help": ["all"]}
 
 

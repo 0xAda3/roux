@@ -134,6 +134,8 @@ def begin(cache, sources, name, good, bad=""):
     repo = recipes.git_repo(recipe["SOURCE"])
     if not repo or not repo.startswith("https://github.com/") or not recipes.COMMIT.fullmatch(recipe["VERSION"]):
         raise ValueError(f"{recipe['NAME']} is not pinned to a GitHub commit, so there are no commits to search")
+    if recipe["PINNED"]:
+        print(f"Warning: {recipe['NAME']} is pinned{recipes.because(recipe)}\nThe search changes its recipe, and puts it back at the end.")
     good, bad = full(repo, good), full(repo, bad) if bad else recipe["VERSION"]
     line = commits(repo, good, bad)
     if not line:

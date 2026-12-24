@@ -394,7 +394,7 @@ ROUX_CHECK_ALL() {
 }
 
 ROUX_BUMP() {
-	python3 -I "$ROUX_ROOT/lib/build/recipes.py" bump "$ROUX_RECIPE_CACHE" "$ROUX_OUT_ROOT/updates.json" "$1" "$ROUX_SOURCES"
+	python3 -I "$ROUX_ROOT/lib/build/recipes.py" bump "$ROUX_RECIPE_CACHE" "$ROUX_OUT_ROOT/updates.json" "$@" "$ROUX_SOURCES"
 }
 
 ROUX_UPDATES() {

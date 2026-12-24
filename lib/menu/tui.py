@@ -819,8 +819,8 @@ def menu_detail(context, title, tag, desc):
     detail, command = MENU_DETAILS.get(context, {}).get(tag, (desc, ""))
     args = command.split()
     example = any(arg.isupper() for arg in args)
-    if context == "recipe" and tag in ("build", "update", "check"):
-        args = [{"build": "build", "update": "bump", "check": "updates"}[tag], title]
+    if context == "recipe" and tag in ("build", "update", "pinned", "check"):
+        args = [*{"build": ["build"], "update": ["bump"], "pinned": ["bump", "--pinned"], "check": ["updates"]}[tag], title]
     elif context == "device" and tag in ("image", "boot", "unpack"):
         args = ["image", title] if tag == "image" else ["boot", "build" if tag == "boot" else "unpack", title.lower()]
     elif context == "cookbook":

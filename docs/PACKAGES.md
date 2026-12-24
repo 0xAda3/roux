@@ -95,6 +95,21 @@ the commit that did it:
   `packages/moves.list` after a source only moves, so nothing rebuilds.
 - `./roux bump` changes a recipe's version, commit and sha256 together.
 
+## Pinning a recipe
+
+```
+pinned = needs 1.4, as 1.5 dropped the old video API
+```
+
+- Keeps the recipe at its version. Add it above the first `[section]`, with a
+  reason or just `yes`.
+- `./roux updates` still lists the newer version.
+- Updating every recipe, refreshing the cores for a release and updating another
+  core all leave a pinned recipe alone, along with the sources it unpacks.
+- `./roux bump NAME` stops with a warning, and `./roux bump --pinned NAME`
+  updates it anyway. The pin stays in the recipe.
+- The recipe's page in the menu offers the same after a warning.
+
 ## Finding a commit and SHA256
 
 `./roux bump` finds both when updating a recipe, and `./roux add-core` when

@@ -39,6 +39,9 @@
 ./roux updates
 ./roux updates --failed
 ./roux bump portmaster
+
+# update a recipe that is pinned
+./roux bump --pinned gcc
 ```
 
 - Commands build for `aarch64` unless given `-a`, `-p` or `-b`.

@@ -44,12 +44,18 @@ def read_recipe(path):
     fields["GROUP"] = match.group(1) if match else "?"
     hints = upstream_fields(recipe.replace("ROOT", ROOT))
     fields["UPSTREAM"] = hints.get("upstream", [])
-    fields["HOLD"] = " ".join(hints.get("hold", []))
+    fields["PINNED"] = pin_reason(hints)
     fields["CORE"] = bool(re.search(r"/recipes/libretro/[^/]+/libretro-[^/]+\.roux$", recipe))
     return fields
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def pin_reason(hints):
+    """Why a recipe is pinned, "yes" when it gives no reason, or nothing when updates may move it."""
+    reason = " ".join(hints.get("pinned") or hints.get("hold") or [])
+    return "" if reason == "no" else reason
 
 
 def upstream_fields(path):
@@ -60,7 +66,7 @@ def upstream_fields(path):
                 if line.startswith("["):
                     break
                 key, sep, value = line.partition("=")
-                if sep and key.strip() in ("upstream", "hold"):
+                if sep and key.strip() in ("upstream", "pinned", "hold"):
                     fields.setdefault(key.strip(), value.split())
     except OSError:
         pass
@@ -69,11 +75,29 @@ def upstream_fields(path):
 
 def recipes(cache):
     found = [read_recipe(path) for path in glob.glob(os.path.join(cache, "*.sh"))]
-    unpacked = {word.split("@", 1)[0] for recipe in found for word in recipe.get("EXTRA", "").split()}
+    unpacked = {name for recipe in found for name in unpacks(recipe)}
     for recipe in found:
-        recipe["PINNED"] = recipe["NAME"] in unpacked
+        recipe["UNPACKED"] = recipe["NAME"] in unpacked
     order = {group: index for index, group in enumerate(GROUPS)}
     return sorted(found, key=lambda r: (order.get(r["GROUP"], len(GROUPS)), r["NAME"]))
+
+
+def unpacks(recipe):
+    return [word.split("@", 1)[0] for word in recipe.get("EXTRA", "").split()]
+
+
+def because(recipe):
+    return "" if recipe["PINNED"] == "yes" else f": {recipe['PINNED']}"
+
+
+def stays(recipe, packages, moving):
+    """Why moving one recipe must leave this one alone, or nothing when it may move too."""
+    if recipe["PINNED"]:
+        return f"{recipe['NAME']}, which is pinned{because(recipe)}"
+    for other in packages.values():
+        if other["PINNED"] and other["NAME"] != moving and recipe["NAME"] in unpacks(other):
+            return f"{recipe['NAME']}, a source of {other['NAME']}, which is pinned{because(other)}"
+    return ""
 
 
 def short(version):
@@ -88,12 +112,11 @@ def load(path):
         return {}
 
 
-def note(result, version):
-    if result and result.get("current") != version:
-        return ""
-    if result and result.get("status") == "held":
-        return f"held ({short(result['latest'])} upstream)"
-    if not result or result.get("status") not in ("update", "major"):
+def note(result, recipe):
+    known = result and result.get("current") == recipe.get("VERSION") and result.get("status") in ("update", "major")
+    if recipe["PINNED"]:
+        return f"pinned ({short(result['latest'])} upstream)" if known else "pinned"
+    if not known:
         return ""
     if result["status"] == "major":
         return f"{result['latest']} (new major)"
@@ -122,7 +145,7 @@ def table(rows, header, cap=36):
 def list_recipes(cache, state_path):
     saved = load(state_path)
     state = saved.get("results", {})
-    rows = [[r["GROUP"], r["NAME"], short(r.get("VERSION", "")), r.get("KIND", "target"), note(state.get(r["NAME"]), r.get("VERSION"))]
+    rows = [[r["GROUP"], r["NAME"], short(r.get("VERSION", "")), r.get("KIND", "target"), note(state.get(r["NAME"]), r)]
             for r in recipes(cache)]
     header = ["GROUP", "NAME", "VERSION", "KIND", "UPDATE" if any(row[4] for row in rows) else ""]
     print(table(rows, header))
@@ -278,18 +301,11 @@ def compare(mine, theirs):
 
 
 def check(recipe):
-    result = check_upstream(recipe)
-    if recipe.get("HOLD") and result.get("status") in ("update", "major"):
-        return {**result, "status": "held", "why": recipe["HOLD"]}
-    return result
-
-
-def check_upstream(recipe):
     name, version, source = recipe["NAME"], recipe.get("VERSION", ""), recipe.get("SOURCE", "")
     base = {"current": version}
     if recipe.get("KIND") in ("meta",) or not source or not version:
         return {**base, "status": "skipped", "why": "no upstream source"}
-    if recipe.get("PINNED"):
+    if recipe.get("UNPACKED"):
         return {**base, "status": "skipped", "why": "pinned by the recipe that unpacks it"}
     upstream = recipe.get("UPSTREAM", [])
     # Crates a lock file pins are never bumped alone; a program shipped as a crate names its upstream.
@@ -367,12 +383,12 @@ def check_all(every, state_path, names):
 
 
 def report(chosen, results):
-    majors = [r for r in chosen if results[r["NAME"]]["status"] == "major"]
-    updates = [r for r in chosen if results[r["NAME"]]["status"] == "update"]
+    pinned = [r for r in chosen if r["PINNED"] and results[r["NAME"]]["status"] in ("update", "major")]
+    majors = [r for r in chosen if results[r["NAME"]]["status"] == "major" and not r["PINNED"]]
+    updates = [r for r in chosen if results[r["NAME"]]["status"] == "update" and not r["PINNED"]]
     unknown = [r for r in chosen if results[r["NAME"]]["status"] == "unknown"]
     current = [r for r in chosen if results[r["NAME"]]["status"] == "current"]
     skipped = [r for r in chosen if results[r["NAME"]]["status"] == "skipped"]
-    held = [r for r in chosen if results[r["NAME"]]["status"] == "held"]
     if updates:
         print("These recipes could be updated:\n")
         rows = [[r["GROUP"], r["NAME"], short(r["VERSION"]), short(results[r["NAME"]]["latest"]),
@@ -385,15 +401,16 @@ def report(chosen, results):
         print("\nNew major versions, which may break what depends on them:\n")
         rows = [[r["GROUP"], r["NAME"], short(r["VERSION"]), results[r["NAME"]]["latest"]] for r in majors]
         print(table(rows, ["GROUP", "NAME", "RECIPE", "UPSTREAM"]))
-    if held:
-        print("\nHeld at their pin by the recipe's hold line:\n")
-        print(table([[r["GROUP"], r["NAME"], short(r["VERSION"]), short(results[r["NAME"]]["latest"]), results[r["NAME"]]["why"]]
-                     for r in held], ["GROUP", "NAME", "RECIPE", "UPSTREAM", "WHY"], cap=60))
+    if pinned:
+        print("\nPinned, so no update moves them:\n")
+        print(table([[r["GROUP"], r["NAME"], short(r["VERSION"]), short(results[r["NAME"]]["latest"]), "" if r["PINNED"] == "yes" else r["PINNED"]]
+                     for r in pinned], ["GROUP", "NAME", "RECIPE", "UPSTREAM", "WHY"], cap=60))
+        print("\nRun ./roux bump --pinned NAME to update one anyway.")
     if unknown:
         print("\nCould not check:\n")
         print(table([[r["GROUP"], r["NAME"], results[r["NAME"]].get("why", "")] for r in unknown], ["GROUP", "NAME", "WHY"]))
     print(f"\n{len(updates)} to update, {len(majors)} new major versions, {len(current)} current, "
-          f"{len(held)} held, {len(unknown)} not checked, {len(skipped)} skipped")
+          f"{len(pinned)} pinned, {len(unknown)} not checked, {len(skipped)} skipped")
     if unknown:
         print("Run ./roux updates --failed to retry the failed checks.")
 
@@ -403,7 +420,7 @@ def menu_rows(cache, state_path, group=""):
     for r in recipes(cache):
         if group and r["GROUP"] != group:
             continue
-        update = note(state.get(r["NAME"]), r.get("VERSION"))
+        update = note(state.get(r["NAME"]), r)
         print(f"{r['NAME']}\t{short(r.get('VERSION', '')):<15} {r['GROUP']:<9} {update}".rstrip())
 
 
@@ -415,7 +432,7 @@ def pending(cache, state_path):
         result = results.get(name, {})
         if result.get("status") in ("update", "major"):
             r = read_recipe(path)
-            if result.get("current") == r.get("VERSION") and not r.get("HOLD"):
+            if result.get("current") == r.get("VERSION") and not r["PINNED"]:
                 found.append((r, result))
     found.sort(key=lambda item: (item[1]["status"] == "major", item[0]["NAME"]))
     return found
@@ -423,7 +440,7 @@ def pending(cache, state_path):
 
 def pending_rows(cache, state_path):
     for r, result in pending(cache, state_path):
-        print(f"{r['NAME']}\t{short(r.get('VERSION', '')):<15} {r['GROUP']:<9} {note(result, r.get('VERSION'))}")
+        print(f"{r['NAME']}\t{short(r.get('VERSION', '')):<15} {r['GROUP']:<9} {note(result, r)}")
 
 
 def toast(cache, state_path):
@@ -465,7 +482,7 @@ def show(cache, state_path, name):
         sys.exit(f"No recipe named {name}")
     path, text = roux_text(recipe)
     result = load(state_path).get("results", {}).get(name)
-    if result and result.get("current") != recipe.get("VERSION"):
+    if result and (result.get("current") != recipe.get("VERSION") or result.get("status") == "held"):
         result = None
     lines = [
         f"Version   {recipe.get('VERSION') or '-'}",
@@ -481,16 +498,15 @@ def show(cache, state_path, name):
         lines.append(f"Unpacks   {len(recipe['EXTRA'].split())} pinned sources")
     users = sorted(other["NAME"] for other in catalogue
                    if name in (other.get("DEPENDS", "") + " " + other.get("HOST_DEPENDS", "")).split()
-                   or name in [word.split("@", 1)[0] for word in other.get("EXTRA", "").split()])
+                   or name in unpacks(other))
     if users:
         lines.append(f"Needed by {fit_words(' '.join(users), 12)}")
-    if recipe.get("PINNED"):
+    if recipe["UNPACKED"]:
         lines.append("Pinned    by the recipe that unpacks it")
     if result:
         checked = result.get("checked")
         status = {"update": f"{short(result.get('latest', ''))} is available",
                   "major": f"{result.get('latest')} is a new major version",
-                  "held": f"held at {short(recipe['VERSION'])}, {short(result.get('latest'))} upstream",
                   "current": "up to date", "skipped": f"not checked, {result.get('why', '')}",
                   "unknown": f"could not check, {result.get('why', '')}"}[result["status"]]
         if result.get("commits") and result["status"] == "update":
@@ -498,10 +514,9 @@ def show(cache, state_path, name):
         lines.append(f"Upstream  {status}" + (f" (checked {checked})" if checked else ""))
     else:
         lines.append("Upstream  not checked yet")
-    hold = top_value(text, "hold")
-    if hold:
+    if recipe["PINNED"]:
         lines.append("")
-        lines.append(f"Held      {hold}")
+        lines.append(f"Pinned    {'no update moves it' if recipe['PINNED'] == 'yes' else recipe['PINNED']}")
     print("\n".join(lines))
     if os.environ.get("ROUX_MENU_ACTIONS"):
         print(f"FILE {path}", file=sys.stderr)
@@ -515,22 +530,24 @@ def fit_words(text, limit):
 
 def actions(recipe, result, text):
     out = ["check", "view"]
-    if result and result["status"] in ("update", "major") and not recipe.get("HOLD") and top_value(text, "version") and not top_value(text, "repo"):
-        out.append("update")
-    if recipe.get("KIND") in ("target", "host", "toolchain") and not recipe.get("PINNED"):
+    if result and result["status"] in ("update", "major") and top_value(text, "version") and not top_value(text, "repo"):
+        out.append("pinned" if recipe["PINNED"] else "update")
+    if recipe.get("KIND") in ("target", "host", "toolchain") and not recipe["UNPACKED"]:
         out.append("build")
     return out
 
 
-def bump(cache, state_path, name, sources):
+def bump(cache, state_path, name, sources, anyway=False):
     packages = fresh({recipe["NAME"]: recipe for recipe in recipes(cache)})
     if name not in packages:
         sys.exit(f"No recipe named {name}")
     recipe = packages[name]
     state = load(state_path)
     result = state.get("results", {}).get(name)
-    if recipe.get("HOLD"):
-        sys.exit(f"{name} is held at its pin: {recipe['HOLD']}")
+    if recipe["PINNED"]:
+        print(f"Warning: {name} is pinned at {short(recipe['VERSION'])}{because(recipe)}", flush=True)
+        if not anyway:
+            sys.exit(f"Nothing was changed. To update it anyway, run ./roux bump --pinned {name}")
     if not result or result["status"] not in ("update", "major"):
         sys.exit(f"No update is known for {name}. Run ./roux updates {name} first")
     try:
@@ -701,8 +718,9 @@ def submodule_changes(recipe, commit, packages):
                 raise ValueError(f"no recipe named {name} for the submodule at {path}")
             current = packages[name]["VERSION"]
             if current != pins[inner]:
-                if packages[name].get("HOLD"):
-                    raise ValueError(f"upstream moves {name}, which is held: {packages[name]['HOLD']}")
+                pinned = stays(packages[name], packages, recipe["NAME"])
+                if pinned:
+                    raise ValueError(f"upstream moves {pinned}")
                 changes.append((packages[name], pins[inner]))
                 walk(packages[name]["SOURCE"], current, pins[inner], path + "/")
 
@@ -742,6 +760,11 @@ def sync(packages, names, sources):
         sys.exit(f"Not a core with submodules: {' '.join(sorted(missing))}")
     changed, failed = [], []
     for recipe in cores:
+        if recipe["PINNED"]:
+            if not names:
+                print(f"Leaving the sources of {recipe['NAME']}, which is pinned{because(recipe)}", flush=True)
+                continue
+            print(f"Warning: {recipe['NAME']} is pinned{because(recipe)}", flush=True)
         try:
             plan = submodule_changes(recipe, recipe["VERSION"], packages)
             prepared = [prepare_update(sub, sub["VERSION"], pin, sources) for sub, pin in plan]
@@ -763,8 +786,8 @@ def update_together(recipe, result, packages, sources):
     plan = [(sub, sub["VERSION"], pin, "") for sub, pin in (submodule_changes(recipe, new, packages) if recipe["CORE"] and recipe.get("EXTRA") else [])]
     plan.append((recipe, result["current"], new, result.get("tag", "")))
     for other in followers(recipe, packages) if recipe["CORE"] else []:
-        if other.get("HOLD"):
-            print(f"Leaving {other['NAME']} at {short(other['VERSION'])}, which is held: {other['HOLD']}", flush=True)
+        if other["PINNED"]:
+            print(f"Leaving {other['NAME']} at {short(other['VERSION'])}, which is pinned{because(other)}", flush=True)
         elif other["VERSION"] != new:
             planned = {item["NAME"] for item, _, _, _ in plan}
             if other.get("EXTRA"):
@@ -958,7 +981,7 @@ def refresh_cores(cache, state_path, sources):
     for recipe in cores:
         name = recipe["NAME"]
         result = results[name]
-        if result["status"] != "update":
+        if recipe["PINNED"] or result["status"] != "update":
             continue
         try:
             update_together(recipe, result, packages, sources)
@@ -978,7 +1001,7 @@ def main():
             if command == "check":
                 check_all(recipes(cache), state_path, names)
             elif command == "bump":
-                bump(cache, state_path, names[0], names[1])
+                bump(cache, state_path, names[-2], names[-1], names[0] == "--pinned")
             elif command == "sync":
                 sync(fresh({recipe["NAME"]: recipe for recipe in recipes(cache)}), names[:-1], names[-1])
             else:

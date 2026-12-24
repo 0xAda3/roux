@@ -115,7 +115,7 @@ ROUX_MENU_PACKAGE_UPDATES() {
 		if [ -n "$ROUX_PU_ROWS" ]; then
 			ROUX_PU_TEXT="$(sed -n 2p "$UI_TOAST_FILE"), from the check on $ROUX_PU_CHECKED. Enter on a recipe shows it, with an update and build action."
 		elif [ -s "$ROUX_OUT_ROOT/updates.json" ]; then
-			ROUX_PU_TEXT="No pending updates. Open the report for failed, held or skipped checks."
+			ROUX_PU_TEXT="No pending updates. Open the report for failed, pinned or skipped checks."
 		else
 			ROUX_PU_TEXT="Upstream has not been checked yet."
 		fi
@@ -362,6 +362,7 @@ ROUX_MENU_RECIPE() {
 				view) set -- "$@" view "View recipe source" ;;
 				check) set -- "$@" check "Check upstream for a newer version now" ;;
 				update) set -- "$@" update "Update the recipe to the newer version" ;;
+				pinned) set -- "$@" pinned "Update it to the newer version, though it is pinned" ;;
 				build) set -- "$@" plan "Preview dependencies, rebuild reasons and estimated time" build "Build it, with everything it needs" ;;
 			esac
 		done
@@ -372,11 +373,16 @@ ROUX_MENU_RECIPE() {
 			check)
 				"$ROUX_ROOT/roux" -a "$ROUX_ARCH" updates "$ROUX_RC_NAME" >"$ROUX_RC_TEXT.check" 2>&1 || UI_TEXT_FILE "Could not check $ROUX_RC_NAME" "$ROUX_RC_TEXT.check" top
 				;;
-			update)
+			update | pinned)
 				ROUX_RC_WARN=
 				grep -q "new major version" "$ROUX_RC_TEXT" && ROUX_RC_WARN="\n\nThis is a new major version, which may break what depends on it."
+				set --
+				if [ "$ROUX_RC_PICK" = pinned ]; then
+					set -- --pinned
+					ROUX_RC_WARN="$ROUX_RC_WARN\n\nWarning: this recipe is pinned$(sed -n 's/^Pinned    no update moves it$/./p; t; s/^Pinned    /: /p' "$ROUX_RC_TEXT")"
+				fi
 				UI_CONFIRM "Update $ROUX_RC_NAME" "Roux downloads the newer source, records its sha256, and changes version and sha256 in the recipe. Patches may need updating before it builds.$ROUX_RC_WARN\n\nUpdate it now?" || continue
-				if UI_RUN_ACTION "Updating $ROUX_RC_NAME" "$ROUX_ROOT/roux" -a "$ROUX_ARCH" bump "$ROUX_RC_NAME"; then
+				if UI_RUN_ACTION "Updating $ROUX_RC_NAME" "$ROUX_ROOT/roux" -a "$ROUX_ARCH" bump "$@" "$ROUX_RC_NAME"; then
 					UI_CONFIRM "$ROUX_RC_NAME updated" "$(sed -n 's/^[0-9:]*  //p' "$UI_ACTION_LOG" | grep -v '^Downloaded ' | tail -n 8)\n\nBuild it now?" &&
 						ROUX_MENU_RUN "Building $ROUX_RC_NAME" build "$ROUX_RC_NAME"
 				fi

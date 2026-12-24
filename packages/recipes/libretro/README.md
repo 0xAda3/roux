@@ -69,8 +69,8 @@ platform=unix
 - `extra = <recipe>@<path>` unpacks a source recipe at a path inside the core,
   for submodules.
   - Updating the core moves them to the new commit's pins too.
-- `hold = REASON` keeps the core at its pin through updates, say while
-  upstream's build needs porting.
+- `pinned = REASON` keeps the core where it is, say while upstream's build needs
+  porting. See [Pinning a recipe][pinning].
 - `upstream = URL branch:NAME` checks a branch other than the default one
   for updates.
 - `strip = no` keeps debug symbols.
@@ -130,3 +130,5 @@ carries the system itself too:
 - A new system goes in the manifest of the core that should be its default.
 - `./roux check-cores` makes sure every system is defined exactly once, and that
   its default is an entry some core or program adds.
+
+[pinning]: ../../../docs/PACKAGES.md#pinning-a-recipe
