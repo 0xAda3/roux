@@ -18,7 +18,6 @@
         ],
         "bios": [],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "jaxe": {
             "name": "JAXE",

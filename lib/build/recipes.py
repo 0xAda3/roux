@@ -295,6 +295,21 @@ def anitya(name, source):
     return ranked[0][1]["stable_versions"][0]
 
 
+def pypi(source, version):
+    project = source.rsplit("/", 1)[1].partition(f"-{version}")[0]
+    return json.loads(fetch(f"https://pypi.org/pypi/{project}/json"))["info"]["version"]
+
+
+def leading(text):
+    return tuple(int(part) for part in NUMBER.search(text).group(0).split("."))
+
+
+def newest_file(page, source, version):
+    before, after = (re.escape(part) for part in source.rsplit("/", 1)[1].split(version, 1))
+    found = re.findall(rf"(?<![\w.+-]){before}(\d[\w.+-]*?){after}", fetch(page).decode("utf-8", "replace"))
+    return max(found, key=leading, default="")
+
+
 def compare(mine, theirs):
     if theirs <= mine:
         return "current"
@@ -339,6 +354,14 @@ def check(recipe):
                 return {**base, "status": compare(version_of(version)[1], found[0]), "latest": found[1], "tag": found[2], "via": repo}
             if upstream:
                 return {**base, "status": "unknown", "why": "no matching release tag"}
+        if upstream and upstream[0] == "page":
+            latest = newest_file(upstream[1], source, version)
+            if not latest:
+                return {**base, "status": "unknown", "why": "its upstream page lists no such file"}
+            return {**base, "status": compare(leading(version), leading(latest)), "latest": latest, "via": upstream[1]}
+        if "files.pythonhosted.org" in source and not upstream:
+            latest = pypi(source, version)
+            return {**base, "status": compare(version_of(version)[1], version_of(latest)[1]), "latest": latest, "via": "pypi.org"}
         project = upstream[1] if upstream and upstream[0] == "release-monitoring" else re.sub(r"^host-", "", name)
         latest = anitya(project, source)
         if not latest:
@@ -753,6 +776,12 @@ def followers(recipe, packages):
     return found
 
 
+def companions(recipe, packages):
+    head = re.split(r"(?m)^\[", roux_text(recipe)[1])[0]
+    names = [word.split("@", 1)[0] for line in re.findall(r"(?m)^extra(?:@\w+)? *= *(.*)$", head) for word in line.split()]
+    return [packages[name] for name in dict.fromkeys(names) if name in packages and packages[name]["VERSION"] == recipe["VERSION"]]
+
+
 def fresh(packages):
     for recipe in packages.values():
         try:
@@ -800,6 +829,11 @@ def update_together(recipe, result, packages, sources):
         if not commit:
             raise ValueError(f"cannot find the commit of release tag {tag or new}; run ./roux updates {recipe['NAME']} again")
     plan = [(sub, sub["VERSION"], pin, "") for sub, pin in (submodule_changes(recipe, commit, packages) if recipe["CORE"] and recipe.get("EXTRA") else [])]
+    if not recipe["CORE"]:
+        for other in companions(recipe, packages):
+            if other["PINNED"]:
+                raise ValueError(f"it moves with {other['NAME']}, which is pinned{because(other)}")
+            plan.append((other, other["VERSION"], new, tag))
     plan.append((recipe, result["current"], new, tag))
     for other in followers(recipe, packages) if recipe["CORE"] else []:
         if other["PINNED"]:

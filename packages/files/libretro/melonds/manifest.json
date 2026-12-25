@@ -11,8 +11,7 @@
           "melonds": {
             "name": "melonDS",
             "core": "melonds_libretro.so",
-            "config": "melonDS",
-            "extra": 1
+            "config": "melonDS"
           }
         }
       }

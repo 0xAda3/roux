@@ -12,8 +12,7 @@
             "name": "Mesen",
             "core": "mesen_libretro.so",
             "config": "Mesen",
-            "bios_required": 1,
-            "extra": 1
+            "bios_required": 1
           }
         }
       },
@@ -22,8 +21,7 @@
           "mesen": {
             "name": "Mesen",
             "core": "mesen_libretro.so",
-            "config": "Mesen",
-            "extra": 1
+            "config": "Mesen"
           }
         }
       }

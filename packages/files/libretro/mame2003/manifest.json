@@ -11,8 +11,7 @@
           "mame 2003": {
             "name": "MAME 2003",
             "core": "mame2003_libretro.so",
-            "config": "MAME 2003 (0.78)",
-            "extra": 1
+            "config": "MAME 2003 (0.78)"
           }
         }
       }

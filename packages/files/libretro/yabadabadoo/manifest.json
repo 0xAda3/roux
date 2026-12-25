@@ -38,7 +38,6 @@
             "name": "Yabadabadoo",
             "core": "yabadabadoo_libretro.so",
             "config": "Yabadabadoo",
-            "extra": 0,
             "bios_required": 1
           }
         }

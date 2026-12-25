@@ -4,6 +4,7 @@ MIPS numbers ELOOP, ENAMETOOLONG and EOVERFLOW differently from
 asm-generic, so skip the build check there. errno_from_wire looked up
 the host-to-wire table, which only worked while both numberings matched.
 
+diff --git a/vendor/adb/sysdeps/errno.cpp b/vendor/adb/sysdeps/errno.cpp
 --- a/vendor/adb/sysdeps/errno.cpp
 +++ b/vendor/adb/sysdeps/errno.cpp
 @@ -48,7 +48,7 @@

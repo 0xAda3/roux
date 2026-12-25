@@ -1,0 +1,21 @@
+--- a/sfc/memory/memory-inline.hpp
++++ b/sfc/memory/memory-inline.hpp
+@@ -74,13 +74,12 @@
+ }
+ 
+ unsigned Bus::reduce(unsigned addr, unsigned mask) {
+-  unsigned result = 0, length = 0;
+-  for(unsigned n = 0; n < 24; n++) {
+-    unsigned bit = 1 << n;
+-    if(mask & bit) continue;
+-    result |= (bool)(addr & bit) << length++;
++  while(mask) {
++    unsigned bits = (mask & -mask) - 1;
++    addr = ((addr >> 1) & ~bits) | (addr & bits);
++    mask = (mask & (mask - 1)) >> 1;
+   }
+-  return result;
++  return addr;
+ }
+ 
+ uint8 Bus::read(unsigned addr) {

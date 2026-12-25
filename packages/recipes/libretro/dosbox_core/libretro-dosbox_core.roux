@@ -4,7 +4,7 @@ file = dosbox-core-7bcf083e8309.tar.gz
 sha256 = adf88f729b3240d9dc979cc41f0f111559663a86e5e3be200e8b0d36d166eb79
 style = libretro
 host_depends = host-libtool
-depends = toolchain
+depends = toolchain alsa-lib
 sysroot = no
 makefile = Makefile.libretro
 outputs = libretro/dosbox_core_libretro.so
@@ -16,7 +16,18 @@ NUMPROC=4
 BUNDLED_AUDIO_CODECS=1
 BUNDLED_LIBSNDFILE=1
 BUNDLED_SDL=1
-WITH_DYNAREC=$LIBRETRO_DYNAREC
+
+[options@aarch64]
+WITH_DYNAREC=arm64
+
+[options@armhf]
+WITH_DYNAREC=arm
+
+[options@x86_64]
+WITH_DYNAREC=x86_64
+
+[options@mipsel]
+WITH_DYNAREC=
 
 [configure]
 set +u

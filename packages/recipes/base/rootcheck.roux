@@ -5,6 +5,7 @@ style = custom
 depends = toolchain
 sysroot = no
 rootfs = no
+upstream = release-monitoring e2fsprogs
 
 [configure]
 mkdir -p "$OBJ"

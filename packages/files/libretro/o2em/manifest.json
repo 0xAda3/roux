@@ -38,7 +38,6 @@
           }
         ],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "odyssey2": {
             "name": "Odyssey2",

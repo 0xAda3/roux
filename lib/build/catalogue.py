@@ -10,7 +10,7 @@ MANIFEST = os.path.join(SHARE, "info/manifest")
 SYSTEMS = os.path.join(MANIFEST, "core")
 CORE_PARTS = os.path.join(MANIFEST, "libretro")
 LAUNCHERS = os.path.join(ROOT, "opt/muos/script/launch")
-ORDER = ("catalogue", "lookup", "default", "friendly", "bios", "libretro", "external", "extra", "runtime")
+ORDER = ("catalogue", "lookup", "default", "friendly", "bios", "libretro", "external", "runtime")
 
 
 def load(path):

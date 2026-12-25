@@ -11,8 +11,7 @@
           "fixgb": {
             "name": "FixGB",
             "core": "fixgb_libretro.so",
-            "config": "fixGB",
-            "extra": 1
+            "config": "fixGB"
           }
         }
       },
@@ -21,8 +20,7 @@
           "fixgb": {
             "name": "FixGB",
             "core": "fixgb_libretro.so",
-            "config": "fixGB",
-            "extra": 1
+            "config": "fixGB"
           }
         }
       }

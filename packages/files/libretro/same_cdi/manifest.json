@@ -29,7 +29,6 @@
           }
         ],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "same cdi": {
             "name": "SAME CDi",

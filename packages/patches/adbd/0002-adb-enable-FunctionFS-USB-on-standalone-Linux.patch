@@ -4,16 +4,15 @@ Date: Sun, 19 Jul 2026 03:22:46 +0800
 Subject: [PATCH] adb: enable FunctionFS USB on standalone Linux
 
 ---
- daemon/main.cpp    |  2 +-
- daemon/usb.cpp     | 11 ++++++++++-
- daemon/usb_ffs.cpp | 42 ++++++++++++++++++++++++++----------------
+ daemon/main.cpp    |   2 +-
+ daemon/usb.cpp     |  11 ++++++++++-
+ daemon/usb_ffs.cpp |  42 ++++++++++++++++++++++++++----------------
  3 files changed, 37 insertions(+), 18 deletions(-)
 
 diff --git a/vendor/adb/daemon/main.cpp b/vendor/adb/daemon/main.cpp
-index ad4948d..7f4a23a 100644
 --- a/vendor/adb/daemon/main.cpp
 +++ b/vendor/adb/daemon/main.cpp
-@@ -260,7 +260,7 @@ int adbd_main() {
+@@ -313,7 +313,7 @@
  
      bool is_usb = false;
  
@@ -23,10 +22,9 @@ index ad4948d..7f4a23a 100644
          // Listen on USB.
          usb_init();
 diff --git a/vendor/adb/daemon/usb.cpp b/vendor/adb/daemon/usb.cpp
-index f442961..20bc6c0 100644
 --- a/vendor/adb/daemon/usb.cpp
 +++ b/vendor/adb/daemon/usb.cpp
-@@ -42,14 +42,19 @@
+@@ -40,14 +40,19 @@
  
  #include <android-base/logging.h>
  #include <android-base/macros.h>
@@ -47,7 +45,7 @@ index f442961..20bc6c0 100644
  #include "daemon/usb_ffs.h"
  #include "sysdeps/chrono.h"
  #include "transfer_id.h"
-@@ -725,6 +730,7 @@ struct UsbFfsConnection : public Connection {
+@@ -723,6 +728,7 @@
  static void usb_ffs_open_thread() {
      adb_thread_setname("usb ffs open");
  
@@ -55,7 +53,7 @@ index f442961..20bc6c0 100644
      // When the device is acting as a USB host, we'll be unable to bind to the USB gadget on kernels
      // that don't carry a downstream patch to enable that behavior.
      //
-@@ -738,6 +744,7 @@ static void usb_ffs_open_thread() {
+@@ -736,6 +742,7 @@
          // Return false (i.e. break out of PropertyMonitor::Run) when the property != 1.
          return android::base::ParseBool(value) == android::base::ParseBoolResult::kTrue;
      });
@@ -63,25 +61,24 @@ index f442961..20bc6c0 100644
  
      while (true) {
          unique_fd control;
-@@ -748,11 +755,13 @@ static void usb_ffs_open_thread() {
+@@ -746,11 +753,13 @@
              continue;
          }
  
 +#if defined(__ANDROID__)
          if (android::base::GetBoolProperty(kPropertyUsbDisabled, false)) {
-             VLOG(USB) << "pausing USB due to " << kPropertyUsbDisabled;
+             DLOG(USB) << "pausing USB due to " << kPropertyUsbDisabled;
              prop_mon.Run();
-             VLOG(USB) << "resuming USB";
+             DLOG(USB) << "resuming USB";
          }
 +#endif
  
          atransport* transport = new atransport(kTransportUsb);
-         transport->serial = "UsbFfs";
+         transport->name = "UsbFfs";
 diff --git a/vendor/adb/daemon/usb_ffs.cpp b/vendor/adb/daemon/usb_ffs.cpp
-index e538ca8..22faf09 100644
 --- a/vendor/adb/daemon/usb_ffs.cpp
 +++ b/vendor/adb/daemon/usb_ffs.cpp
-@@ -24,9 +24,12 @@
+@@ -22,9 +22,12 @@
  #include <linux/usb/functionfs.h>
  
  #include <android-base/logging.h>
@@ -93,9 +90,9 @@ index e538ca8..22faf09 100644
 +#endif
 +
  #include "adb.h"
- 
- #define MAX_PACKET_SIZE_FS 64
-@@ -210,22 +213,27 @@ struct usb_ext_compat_desc os_desc_compat = {
+ #include "adb_usb_interface.h"
+ #include "usb_windows_guid.h"
+@@ -210,22 +213,27 @@
      .Reserved2 = {0},
  };
  
@@ -136,9 +133,9 @@ index e538ca8..22faf09 100644
 +static struct usb_os_desc_header os_prop_header = make_os_desc_header(
 +        sizeof(struct usb_os_desc_header) + sizeof(os_prop_values), 5, 1);
  
- #define STR_INTERFACE_ "ADB Interface"
- 
-@@ -299,7 +307,9 @@ bool open_functionfs(android::base::unique_fd* out_control, android::base::uniqu
+ static const struct {
+     struct usb_functionfs_strings_head header;
+@@ -298,7 +306,9 @@
              return false;
          }
          // Signal only when writing the descriptors to ffs

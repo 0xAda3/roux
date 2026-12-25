@@ -1,0 +1,5 @@
+version = e639e0c26fdbbacd7a9ab70a831c4def406a4e3e
+url = https://codeload.github.com/libretro/libretro-deps/tar.gz/{version}
+file = libretro-deps-e639e0c26fdb.tar.gz
+sha256 = 53ab43af3ed9a13c49c9e78dcd3fa875e0a51e55ec973c9afafe31af795c055f
+kind = source

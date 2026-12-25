@@ -11,8 +11,7 @@
           "fb alpha 2012 neo geo": {
             "name": "FB Alpha 2012 Neo Geo",
             "core": "fbalpha2012_neogeo_libretro.so",
-            "config": "FB Alpha 2012 Neo Geo",
-            "extra": 1
+            "config": "FB Alpha 2012 Neo Geo"
           }
         }
       }

@@ -11,8 +11,7 @@
           "dirksimple": {
             "name": "DirkSimple",
             "core": "dirksimple_libretro.so",
-            "config": "dirksimple",
-            "extra": 1
+            "config": "dirksimple"
           }
         }
       }

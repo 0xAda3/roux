@@ -30,7 +30,6 @@
           }
         ],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "galaksija": {
             "name": "Galaksija",

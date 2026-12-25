@@ -11,8 +11,7 @@
           "mesen-s": {
             "name": "Mesen-S",
             "core": "mesen-s_libretro.so",
-            "config": "Mesen-S",
-            "extra": 1
+            "config": "Mesen-S"
           }
         }
       }

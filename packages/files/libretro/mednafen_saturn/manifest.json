@@ -12,7 +12,6 @@
             "name": "Beetle Saturn",
             "core": "mednafen_saturn_libretro.so",
             "config": "Beetle Saturn",
-            "extra": 1,
             "bios_required": 1
           }
         }

@@ -1,6 +1,5 @@
 version = 26.4
-url = https://files.pythonhosted.org/packages/c3/75/ffb1dc0ed12352139fb4ca0e3fde4325a23e3d0f3f40efe89717bc4f557b/packaging-26.4.tar.gz
-file = packaging-26.4.tar.gz
+url = https://files.pythonhosted.org/packages/source/p/packaging/packaging-{version}.tar.gz
 sha256 = c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a
 kind = host
 host_depends = host-python

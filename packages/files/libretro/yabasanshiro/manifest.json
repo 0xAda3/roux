@@ -11,8 +11,7 @@
           "yabasanshiro": {
             "name": "YabaSanshiro",
             "core": "yabasanshiro_libretro.so",
-            "config": "YabaSanshiro",
-            "extra": 1
+            "config": "YabaSanshiro"
           }
         }
       }

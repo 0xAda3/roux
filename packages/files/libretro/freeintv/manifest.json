@@ -26,7 +26,6 @@
           }
         ],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "freeintv": {
             "name": "FreeIntv",

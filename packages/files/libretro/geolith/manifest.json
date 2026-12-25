@@ -12,7 +12,6 @@
             "name": "Geolith",
             "core": "geolith_libretro.so",
             "config": "Geolith",
-            "extra": 1,
             "bios_required": 1
           }
         }

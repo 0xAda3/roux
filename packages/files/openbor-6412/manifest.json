@@ -15,8 +15,7 @@
           "openbor v6412 - standalone": {
             "name": "OpenBOR v6412 - Standalone",
             "core": "ext-openbor6412",
-            "launcher": "openbor.sh",
-            "stage_overlay": 1
+            "launcher": "openbor.sh"
           }
         }
       }

@@ -1,12 +1,12 @@
-version = e205fe5489561d955dbf00a4e24e73410cdd30f2
+version = ac1be0fa0c4e1f7feb9a900fc428d7ac6014029c
 url = https://codeload.github.com/ROCKNIX/rocknix-joypad/tar.gz/{version}
-file = rocknix-joypad-e205fe548956.tar.gz
-sha256 = fb7ceb9c63debb717bf48a4d678c167f1e90ea6e2b9ae7bf3b2e433de49eff85
+file = rocknix-joypad-ac1be0fa0c4e.tar.gz
+sha256 = fe66820546d4477a01c52363c11d2bd471eb36d036b8cc652f7ab8e123d294c9
 style = custom
 depends = linux-rk3326
 sysroot = no
 rootfs = no
-upstream = https://github.com/ROCKNIX/rocknix-joypad branch:main
+upstream = https://github.com/ROCKNIX/rocknix-joypad branch:master
 
 [build]
 kernel_module "$ROUX_OUT/build/linux-rk3326"

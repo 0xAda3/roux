@@ -11,8 +11,7 @@
           "mame 2000": {
             "name": "MAME 2000",
             "core": "mame2000_libretro.so",
-            "config": "MAME 2000",
-            "extra": 1
+            "config": "MAME 2000"
           }
         }
       }

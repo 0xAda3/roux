@@ -1,6 +1,5 @@
 version = 3.12
-url = https://files.pythonhosted.org/packages/cb/27/eeb9f307bf07060f3d9f9aa0fb8c15b01bdfded0a941e4b2719c7f94cacd/pycparser-3.12.tar.gz
-file = pycparser-3.12.tar.gz
+url = https://files.pythonhosted.org/packages/source/p/pycparser/pycparser-{version}.tar.gz
 sha256 = f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6
 kind = host
 host_depends = host-python

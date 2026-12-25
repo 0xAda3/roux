@@ -12,6 +12,7 @@ import zipfile
 
 FORMAT = 2
 LARGEST = 400 * 1024
+UNPACKERS = {"lz": "lzip", "bz2": "bzip2", "tbz2": "bzip2"}
 NAMED = re.compile(r"^(un)?(licen[cs]e|copying|copyright|notice|ofl|gpl)s?([-_. ].*)?$|.*[-_.](licen[cs]e|copying|ofl)(\.txt|\.md)?$", re.I)
 FOLDER = re.compile(r"(^|/)licen[cs]es/[^/]+$", re.I)
 OTHER = re.compile(r"\.(c|cc|cpp|cxx|h|hh|hpp|inl|m|mm|s|asm|py|pyc|js|ts|tsx|jsx|css|scss|java|kt|go|rs|lua|rb|pl|pm|sh|bat|ps1|cmake|in|am|ac|m4"
@@ -38,7 +39,8 @@ def members(archive, named):
                 if not info.is_dir() and info.file_size <= LARGEST and (wanted(info.filename) or inside(info.filename) in named):
                     yield info.filename, handle.read(info)
         return
-    unpack = subprocess.Popen(["lzip", "-dc", archive], stdout=subprocess.PIPE) if archive.endswith(".lz") else None
+    tool = UNPACKERS.get(archive.rsplit(".", 1)[-1])
+    unpack = subprocess.Popen([tool, "-dc", archive], stdout=subprocess.PIPE) if tool else None
     try:
         with tarfile.open(archive, "r|*") if not unpack else tarfile.open(fileobj=unpack.stdout, mode="r|") as handle:
             for info in handle:

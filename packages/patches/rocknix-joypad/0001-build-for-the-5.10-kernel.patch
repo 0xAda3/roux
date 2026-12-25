@@ -1,0 +1,47 @@
+--- a/Makefile
++++ b/Makefile
+@@ -1,7 +1 @@
+-ifeq ($(DEVICE),$(filter $(DEVICE), S922X RK3588))
+-	obj-m := rocknix-joypad.o
+-else ifeq ($(DEVICE),$(filter $(DEVICE), H700 RK3399))
+-	obj-m := rocknix-singleadc-joypad.o
+-else
+-	obj-m := rocknix-joypad.o rocknix-singleadc-joypad.o
+-endif
++obj-m := rocknix-joypad.o rocknix-singleadc-joypad.o
+--- a/rocknix-joypad.c
++++ b/rocknix-joypad.c
+@@ -648,6 +648,5 @@
+ MODULE_LICENSE("GPL");
+ MODULE_ALIAS("platform:" DRV_NAME);
+ MODULE_INFO(intree, "Y");
+-MODULE_IMPORT_NS("IIO_CONSUMER");
+ 
+ /*----------------------------------------------------------------------------*/
+--- a/rocknix-singleadc-joypad.c
++++ b/rocknix-singleadc-joypad.c
+@@ -229,8 +229,6 @@
+ 
+ };
+ 
+-extern struct input_dev * joypad_input_g;
+-
+ static int pwm_vibrator_start(struct joypad *joypad, u16 level)
+ {
+ 	struct pwm_state state;
+@@ -863,8 +861,6 @@
+ 
+ 	input->name = DRV_NAME;
+ 
+-	joypad_input_g = input;
+-
+ 	device_property_read_string(dev, "joypad-name", &input->name);
+ 	input->phys = DRV_NAME"/input0";
+ 
+@@ -1479,6 +1475,5 @@
+ MODULE_LICENSE("GPL");
+ MODULE_ALIAS("platform:" DRV_NAME);
+ MODULE_INFO(intree, "Y");
+-MODULE_IMPORT_NS("IIO_CONSUMER");
+ 
+ /*----------------------------------------------------------------------------*/

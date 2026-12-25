@@ -11,8 +11,7 @@
           "dosbox-core": {
             "name": "DOSBox-core",
             "core": "dosbox_core_libretro.so",
-            "config": "DOSBox-core",
-            "extra": 1
+            "config": "DOSBox-core"
           }
         }
       }

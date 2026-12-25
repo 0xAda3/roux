@@ -12,8 +12,7 @@
             "name": "Beetle Supafaust",
             "core": "mednafen_supafaust_libretro.so",
             "config": "Supafaust",
-            "bios_required": 0,
-            "extra": 1
+            "bios_required": 0
           }
         }
       }

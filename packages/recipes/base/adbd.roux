@@ -1,6 +1,6 @@
-version = 36.0.1
+version = 37.0.1
 url = https://github.com/nmeum/android-tools/releases/download/{version}/android-tools-{version}.tar.xz
-sha256 = 38e8a84b739480141de0836bf6d581b3339ac7d53d0f7ce8c044a3368c8c2f8f
+sha256 = bf9647dd9cdfebf9540765c075c002b4a562bae911d226ef47be4db38a37cc03
 style = cmake
 optimise = speed
 host_depends = host-cmake host-ninja
@@ -8,7 +8,7 @@ depends = toolchain gcc-runtime brotli lz4 zstd
 upstream = https://github.com/nmeum/android-tools
 
 [configure]
-cp "$ROUX_ROOT/packages/files/adbd/CMakeLists.txt" "$SRC/CMakeLists.txt"
+sed "s/@VERSION@/$VERSION/" "$ROUX_ROOT/packages/files/adbd/CMakeLists.txt" >"$SRC/CMakeLists.txt"
 cp "$ROUX_ROOT/packages/files/adbd/vendor.cmake" "$SRC/vendor/CMakeLists.txt"
 cp "$ROUX_ROOT/packages/files/adbd/CMakeLists.adbd-daemon.txt" "$SRC/vendor/"
 cp -R "$ROUX_ROOT/packages/files/adbd/linux-adbd" "$SRC/vendor/"

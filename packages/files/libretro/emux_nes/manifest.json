@@ -12,8 +12,7 @@
             "name": "Emux NES",
             "core": "emux_nes_libretro.so",
             "config": "emux (nes)",
-            "bios_required": 0,
-            "extra": 1
+            "bios_required": 0
           }
         }
       }

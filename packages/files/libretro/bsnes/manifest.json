@@ -12,8 +12,7 @@
             "name": "BSNES",
             "core": "bsnes_libretro.so",
             "config": "bsnes",
-            "bios_required": 0,
-            "extra": 1
+            "bios_required": 0
           }
         }
       }

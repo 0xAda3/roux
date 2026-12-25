@@ -1,0 +1,11 @@
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -9,7 +9,7 @@
+ INCFLAGS += -I$(DEPENDENCIES_DIR)/SDL2_gfx
+ INCFLAGS += -I$(DEPENDENCIES_DIR)/zlib
+ INCFLAGS += -I$(DEPENDENCIES_DIR)/unzip
+-INCFLAGS += -I$(DEPENDENCIES_DIR)/lpng
++INCFLAGS += -I$(DEPENDENCIES_DIR)/lpng -DPNG_ARM_NEON_OPT=0
+ 
+ SOURCES_C   :=	$(DEPENDENCIES_DIR)/SDL2_gfx/SDL2_framerate.c \
+ 				$(DEPENDENCIES_DIR)/SDL2_gfx/SDL2_gfxPrimitives.c \

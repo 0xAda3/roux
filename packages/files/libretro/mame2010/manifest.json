@@ -11,8 +11,7 @@
           "mame 2010": {
             "name": "MAME 2010",
             "core": "mame2010_libretro.so",
-            "config": "MAME 2010",
-            "extra": 1
+            "config": "MAME 2010"
           }
         }
       }

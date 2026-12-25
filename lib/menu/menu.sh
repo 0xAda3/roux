@@ -17,6 +17,15 @@ ROUX_MENU_RUN() {
 	return 0
 }
 
+ROUX_MENU_CHECK() {
+	ROUX_MCK_TITLE=$1
+	shift
+	UI_FOLLOW_HOLD=1
+	export UI_FOLLOW_HOLD
+	UI_RUN_ACTION "$ROUX_MCK_TITLE" "$ROUX_ROOT/roux" -a "$ROUX_ARCH" updates "$@" || :
+	unset UI_FOLLOW_HOLD
+}
+
 ROUX_MENU_TROPHIES() {
 	[ "$ROUX_TROPHIES" = yes ] || return 0
 	ROUX_MT_NEW=$(ROUX_RECORDS new 2>/dev/null) || return 0
@@ -121,8 +130,8 @@ ROUX_MENU_PACKAGE_UPDATES() {
 		fi
 		ROUX_PU=$(UI_MENU_CONTEXT=updates UI_MENU "Package updates" "$ROUX_PU_TEXT" "$@") || return 0
 		case "$ROUX_PU" in
-			retry) UI_RUN_ACTION "Retrying failed checks" "$ROUX_ROOT/roux" -a "$ROUX_ARCH" updates --failed || : ;;
-			check) UI_RUN_ACTION "Checking for updates" "$ROUX_ROOT/roux" -a "$ROUX_ARCH" updates || : ;;
+			retry) ROUX_MENU_CHECK "Retrying failed checks" --failed ;;
+			check) ROUX_MENU_CHECK "Checking for updates" ;;
 			report)
 				ROUX_UPDATES_REPORT >"$ROUX_PU_REPORT" 2>&1 || :
 				UI_TEXT_FILE "Recipe updates" "$ROUX_PU_REPORT" top

@@ -11,8 +11,7 @@
           "tgb dual": {
             "name": "TGB Dual",
             "core": "tgbdual_libretro.so",
-            "config": "TGB Dual",
-            "extra": 1
+            "config": "TGB Dual"
           }
         }
       },
@@ -21,8 +20,7 @@
           "tgb dual": {
             "name": "TGB Dual",
             "core": "tgbdual_libretro.so",
-            "config": "TGB Dual",
-            "extra": 1
+            "config": "TGB Dual"
           }
         }
       }

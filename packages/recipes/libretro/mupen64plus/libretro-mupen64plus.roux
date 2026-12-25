@@ -12,6 +12,10 @@ outputs = mupen64plus_libretro.so
 FORCE_GLES=1
 WITH_DYNAREC=$LIBRETRO_DYNAREC
 
+[options@aarch64]
+platform=arm64_cortex_a53_gles2
+HAVE_NEON=1
+
 [install]
 set +u
 [ -f mupen64plus_libretro.so ] || mv mupen64plus_next_libretro.so mupen64plus_libretro.so

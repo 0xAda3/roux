@@ -12,8 +12,7 @@
             "name": "Beetle GBA",
             "core": "mednafen_gba_libretro.so",
             "config": "Beetle GBA",
-            "bios_required": 0,
-            "extra": 1
+            "bios_required": 0
           }
         }
       }

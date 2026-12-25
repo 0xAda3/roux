@@ -15,7 +15,6 @@
         ],
         "bios": [],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "wasm-4": {
             "name": "WASM-4",

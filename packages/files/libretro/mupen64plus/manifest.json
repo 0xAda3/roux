@@ -11,8 +11,7 @@
           "mupen64plus": {
             "name": "Mupen64Plus",
             "core": "mupen64plus_libretro.so",
-            "config": "Mupen64Plus GLES2",
-            "extra": 1
+            "config": "Mupen64Plus GLES2"
           }
         }
       }

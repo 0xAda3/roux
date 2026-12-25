@@ -11,13 +11,11 @@
         ],
         "bios": [],
         "runtime": "external",
-        "extra": 1,
         "external": {
           "crisp game lib": {
             "name": "Crisp Game Lib",
             "core": "ext-crisp",
-            "launcher": "crisp.sh",
-            "stage_overlay": 1
+            "launcher": "crisp.sh"
           }
         }
       }

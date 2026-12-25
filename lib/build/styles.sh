@@ -191,7 +191,6 @@ libretro_arg() {
 		AR=*) printf '%s\n' "AR=$AR" ;;
 		RANLIB=*) printf '%s\n' "RANLIB=$RANLIB" ;;
 		STRIP=*) printf '%s\n' "STRIP=$STRIP" ;;
-		WITH_DYNAREC=*) printf '%s\n' "WITH_DYNAREC=$LIBRETRO_DYNAREC" ;;
 		LCPU=*) printf '%s\n' "LCPU=$LIBRETRO_LCPU" ;;
 		HAVE_NEON=*) printf '%s\n' "HAVE_NEON=$LIBRETRO_NEON" ;;
 		HAVE_LTCG=*) printf '%s\n' "HAVE_LTCG=$LIBRETRO_NEON" ;;
@@ -221,6 +220,11 @@ libretro_install() {
 			*.so)
 				LIBRETRO_GOT=$("$ROUX_CROSS"readelf -h "$LIBRETRO_OUT" | sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p')
 				[ "$LIBRETRO_GOT" = "$LIBRETRO_MACHINE" ] || ROUX_DIE "$NAME built $LIBRETRO_OUT for ${LIBRETRO_GOT:-no machine}, not $LIBRETRO_MACHINE"
+				LIBRETRO_GONE=$(python3 -I "$ROUX_ROOT/lib/build/symbols.py" "${ROUX_CROSS}readelf" "$LIBRETRO_OUT" \
+					"$ROUX_SYSROOT$ROUX_LIBDIR" "$ROUX_SYSROOT/usr/lib" "$ROUX_SYSROOT/lib" \
+					"$ROUX_TOOLCHAIN/$ROUX_TARGET/lib64" "$ROUX_TOOLCHAIN/$ROUX_TARGET/lib") ||
+					ROUX_DIE "$NAME built $LIBRETRO_OUT with functions that no library it links provides:
+$LIBRETRO_GONE"
 				;;
 		esac
 		install -m 755 "$LIBRETRO_OUT" "$LIBRETRO_DEST/${LIBRETRO_OUT##*/}"

@@ -4,4 +4,5 @@ sha256 = f3b688f50d7458cd6cfcea1200a8dad7405fe92da7036200eb7ecf42480c99be
 depends = toolchain ncurses file
 
 [options]
+gl_cv_header_working_fcntl_h=yes
 --enable-utf8

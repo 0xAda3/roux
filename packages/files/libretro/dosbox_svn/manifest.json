@@ -11,8 +11,7 @@
           "dosbox-svn": {
             "name": "DOSBox-SVN",
             "core": "dosbox_svn_libretro.so",
-            "config": "DOSBox-SVN",
-            "extra": 1
+            "config": "DOSBox-SVN"
           }
         }
       }

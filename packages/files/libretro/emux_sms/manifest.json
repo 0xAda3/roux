@@ -12,8 +12,7 @@
             "name": "Emux SMS",
             "core": "emux_sms_libretro.so",
             "config": "emux (sms)",
-            "bios_required": 0,
-            "extra": 1
+            "bios_required": 0
           }
         }
       }

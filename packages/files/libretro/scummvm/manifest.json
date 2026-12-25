@@ -23,8 +23,7 @@
             "name": "ScummVM",
             "core": "scummvm_libretro.so",
             "config": "ScummVM",
-            "launcher": "scummvm.sh",
-            "extra": 1
+            "launcher": "scummvm.sh"
           }
         }
       }

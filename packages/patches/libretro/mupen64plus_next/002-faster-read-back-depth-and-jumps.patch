@@ -1,0 +1,1135 @@
+--- a/GLideN64/src/BufferCopy/ColorBufferToRDRAM.cpp
++++ b/GLideN64/src/BufferCopy/ColorBufferToRDRAM.cpp
+@@ -18,6 +18,10 @@
+ #include <DisplayWindow.h>
+ #include "BlueNoiseTexture.h"
+ 
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
++
+ using namespace graphics;
+ 
+ ColorBufferToRDRAM::ColorBufferToRDRAM()
+@@ -178,6 +182,39 @@
+ 	return ((c.r >> 3) << 11) | ((c.g >> 3) << 6) | ((c.b >> 3) << 1) | (c.a == 0 ? 0 : 1);
+ }
+ 
++static bool canCopyPlainRGBA16()
++{
++	const bool dithered = (config.generalEmulation.enableDitheringPattern == 0 || config.frameBufferEmulation.nativeResFactor != 1) &&
++		config.generalEmulation.rdramImageDitheringMode != Config::BufferDitheringMode::bdmDisable;
++	return !dithered && (config.generalEmulation.hacks & hack_paper_mario_subscreen) == 0;
++}
++
++static void copyPlainRGBA16(const u8 * _src, u16 * _dst, u32 _numPixels)
++{
++	u32 i = 0;
++#if defined(__aarch64__)
++	for (; i + 16 <= _numPixels; i += 16) {
++		__builtin_prefetch(_src + i * 4 + 384);
++		const uint8x16x4_t c = vld4q_u8(_src + i * 4);
++		const uint8x16_t alpha = vtstq_u8(c.val[3], c.val[3]);
++		uint16x8_t low = vshll_n_u8(vget_low_u8(c.val[0]), 8);
++		uint16x8_t high = vshll_high_n_u8(c.val[0], 8);
++		low = vsriq_n_u16(low, vshll_n_u8(vget_low_u8(c.val[1]), 8), 5);
++		high = vsriq_n_u16(high, vshll_high_n_u8(c.val[1], 8), 5);
++		low = vsriq_n_u16(low, vshll_n_u8(vget_low_u8(c.val[2]), 8), 10);
++		high = vsriq_n_u16(high, vshll_high_n_u8(c.val[2], 8), 10);
++		low = vsriq_n_u16(low, vshll_n_u8(vget_low_u8(alpha), 8), 15);
++		high = vsriq_n_u16(high, vshll_high_n_u8(alpha, 8), 15);
++		vst1q_u16(_dst + i, vrev32q_u16(low));
++		vst1q_u16(_dst + i + 8, vrev32q_u16(high));
++	}
++#endif
++	for (; i < _numPixels; ++i) {
++		const u8 * const c = _src + i * 4;
++		_dst[i ^ 1] = static_cast<u16>(((c[0] >> 3) << 11) | ((c[1] >> 3) << 6) | ((c[2] >> 3) << 1) | (c[3] == 0 ? 0 : 1));
++	}
++}
++
+ u32 ColorBufferToRDRAM::_RGBAtoRGBA32(u32 _c, u32 x, u32 y) {
+ 	RGBA c;
+ 	c.raw = _c;
+@@ -217,7 +254,9 @@
+ 		if (gDP.m_subscreen) {
+ 			copyWhiteToRDRAM(m_pCurFrameBuffer);
+ 			gDP.m_subscreen = false;
+-		} else
++		} else if (_startAddress == m_pCurFrameBuffer->m_startAddress && canCopyPlainRGBA16())
++			copyPlainRGBA16(pPixels, ptr_dst, std::min(numPixels, width * height));
++		else
+ 			writeToRdram<u32, u16>(ptr_src, ptr_dst, &ColorBufferToRDRAM::_RGBAtoRGBA16, dummyTester<u32>, 1, width, height, numPixels, _startAddress, m_pCurFrameBuffer->m_startAddress, m_pCurFrameBuffer->m_size);
+ 	} else if (m_pCurFrameBuffer->m_size == G_IM_SIZ_8b) {
+ 		u8 *ptr_src = (u8*)pPixels;
+--- a/GLideN64/src/convert.cpp
++++ b/GLideN64/src/convert.cpp
+@@ -1,5 +1,9 @@
+ #include "convert.h"
+ 
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
++
+ const volatile unsigned char Five2Eight[32] =
+ {
+ 	  0, // 00000 = 00000000
+@@ -120,7 +124,25 @@
+ 
+ 	// copy dwords
+ 	int numDWords = numBytes >> 2;
+-	while (numDWords--) {
++#if defined(__aarch64__)
++	while (numDWords >= 4) {
++		const u32 offset = destIdx & destMask;
++		if (offset + 16 > destMask + 1) {
++			dest[(destIdx + 3) & destMask] = src[srcIdx++];
++			dest[(destIdx + 2) & destMask] = src[srcIdx++];
++			dest[(destIdx + 1) & destMask] = src[srcIdx++];
++			dest[(destIdx + 0) & destMask] = src[srcIdx++];
++			destIdx += 4;
++			--numDWords;
++			continue;
++		}
++		vst1q_u8(dest + offset, vrev32q_u8(vld1q_u8(src + srcIdx)));
++		srcIdx += 16;
++		destIdx += 16;
++		numDWords -= 4;
++	}
++#endif
++	while (numDWords-- > 0) {
+ 		dest[(destIdx + 3) & destMask] = src[srcIdx++];
+ 		dest[(destIdx + 2) & destMask] = src[srcIdx++];
+ 		dest[(destIdx + 1) & destMask] = src[srcIdx++];
+--- a/GLideN64/src/DepthBufferRender/DepthBufferRender.cpp
++++ b/GLideN64/src/DepthBufferRender/DepthBufferRender.cpp
+@@ -21,6 +21,10 @@
+ #include "DepthBuffer.h"
+ #include "DepthBufferRender.h"
+ 
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
++
+ static vertexi * max_vtx;                   // Max y vertex (ending vertex)
+ static vertexi * start_vtx, *end_vtx;      // First and last vertex in array
+ static vertexi * right_vtx, *left_vtx;     // Current right and left vertex
+@@ -151,6 +155,45 @@
+ 	left_z = isumm(v1->z, imul16(prestep, left_dzdy));
+ }
+ 
++#if defined(__aarch64__)
++static inline uint16x4_t encodeDepth(int32x4_t _z)
++{
++	const uint32x4_t z = vreinterpretq_u32_s32(vshrq_n_s32(vmaxq_s32(_z, vdupq_n_s32(0)), 13));
++	const uint32x4_t exponent = vminq_u32(vclzq_u32(vmvnq_u32(vshlq_n_u32(z, 14))), vdupq_n_u32(7));
++	const int32x4_t shift = vsubq_s32(vreinterpretq_s32_u32(vminq_u32(exponent, vdupq_n_u32(6))), vdupq_n_s32(6));
++	const uint32x4_t mantissa = vandq_u32(vshlq_u32(z, shift), vdupq_n_u32(0x7ff));
++	return vmovn_u32(vshlq_n_u32(vsliq_n_u32(mantissa, exponent, 11), 2));
++}
++
++static void drawDepthSpan(u16 * _dst, int _width, int _z, int _dzdx)
++{
++	static const s32 laneIndex[4] = { 0, 1, 2, 3 };
++	static const u16 laneOrder[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
++
++	const int skip = static_cast<int>((reinterpret_cast<uintptr_t>(_dst) >> 1) & 1);
++	const uint16x8_t first = vdupq_n_u16(static_cast<u16>(skip));
++	const uint16x8_t last = vdupq_n_u16(static_cast<u16>(skip + _width));
++	const int32x4_t step = vdupq_n_s32(static_cast<s32>(static_cast<u32>(_dzdx) * 4U));
++	const uint16x8_t advance = vdupq_n_u16(8);
++
++	uint16x8_t lane = vld1q_u16(laneOrder);
++	int32x4_t z = vmlaq_s32(vdupq_n_s32(static_cast<s32>(static_cast<u32>(_z) - static_cast<u32>(skip) * static_cast<u32>(_dzdx))),
++		vld1q_s32(laneIndex), vdupq_n_s32(_dzdx));
++
++	_dst -= skip;
++	for (int left = skip + _width; left > 0; left -= 8) {
++		const uint16x4_t low = encodeDepth(z);
++		z = vaddq_s32(z, step);
++		const uint16x4_t high = encodeDepth(z);
++		z = vaddq_s32(z, step);
++		const uint16x8_t outside = vorrq_u16(vcltq_u16(lane, first), vcgeq_u16(lane, last));
++		const uint16x8_t depth = vorrq_u16(vcombine_u16(low, high), outside);
++		vst1q_u16(_dst, vminq_u16(vld1q_u16(_dst), vrev32q_u16(depth)));
++		lane = vaddq_u16(lane, advance);
++		_dst += 8;
++	}
++}
++#endif
+ 
+ void Rasterize(vertexi * vtx, int vertices, int dzdx)
+ {
+@@ -226,6 +269,11 @@
+ 
+ 			int shift = x1 + y1*depthBufferWidth;
+ 			//draw to depth buffer
++#if defined(__aarch64__)
++			if (gDP.depthImageAddress + (shift + width + 8) * 2 <= RDRAMSize)
++				drawDepthSpan(destptr + shift, width, z, dzdx);
++			else
++#endif
+ 			for (int x = 0; x < width; x++)	{
+ 				int trueZ = z / 8192;
+ 				if (trueZ < 0)
+--- a/GLideN64/src/FrameBuffer.cpp
++++ b/GLideN64/src/FrameBuffer.cpp
+@@ -1,3 +1,6 @@
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
+ #include <assert.h>
+ #include <math.h>
+ #include <algorithm>
+@@ -251,6 +254,36 @@
+ 	m_RdramCopy.clear();
+ }
+ 
++static bool isSimilar(const u32 * _data, const u32 * _copy, u32 _size, u32 _threshold)
++{
++	u32 wrongPixels = 0;
++	u32 i = 0;
++#if defined(__aarch64__)
++	const uint32x4_t mask = vdupq_n_u32(0xFFFEFFFE);
++	for (; i + 256 <= _size; i += 256) {
++		uint32x4_t wrong = vdupq_n_u32(0);
++		for (u32 j = i; j < i + 256; j += 16) {
++			__builtin_prefetch(_data + j + 96);
++			__builtin_prefetch(_copy + j + 96);
++			const uint32x4x4_t data = vld1q_u32_x4(_data + j);
++			const uint32x4x4_t copy = vld1q_u32_x4(_copy + j);
++			wrong = vsubq_u32(wrong, vtstq_u32(veorq_u32(data.val[0], copy.val[0]), mask));
++			wrong = vsubq_u32(wrong, vtstq_u32(veorq_u32(data.val[1], copy.val[1]), mask));
++			wrong = vsubq_u32(wrong, vtstq_u32(veorq_u32(data.val[2], copy.val[2]), mask));
++			wrong = vsubq_u32(wrong, vtstq_u32(veorq_u32(data.val[3], copy.val[3]), mask));
++		}
++		wrongPixels += vaddvq_u32(wrong);
++		if (wrongPixels >= _threshold)
++			return false;
++	}
++#endif
++	for (; i < _size; ++i) {
++		if (((_data[i] ^ _copy[i]) & 0xFFFEFFFE) != 0)
++			++wrongPixels;
++	}
++	return wrongPixels < _threshold;
++}
++
+ bool FrameBuffer::isValid(bool _forceCheck) const
+ {
+ 	if (!_forceCheck) {
+@@ -290,14 +323,7 @@
+ 	} else if (!m_RdramCopy.empty()) {
+ 		const u32 * const pCopy = reinterpret_cast<const u32* >(m_RdramCopy.data());
+ 		const u32 size = static_cast<u32>(m_RdramCopy.size());
+-		const u32 size_dwords = size >> 2;
+-		u32 start = m_startAddress >> 2;
+-		u32 wrongPixels = 0;
+-		for (u32 i = 0; i < size_dwords; ++i) {
+-			if ((pData[start++] & 0xFFFEFFFE) != (pCopy[i] & 0xFFFEFFFE))
+-				++wrongPixels;
+-		}
+-		return wrongPixels < size / 400; // threshold level 1% of dwords
++		return isSimilar(pData + (m_startAddress >> 2), pCopy, size >> 2, size / 400); // threshold level 1% of dwords
+ 	}
+ 	return true; // No data to decide
+ }
+--- a/GLideN64/src/Graphics/ColorBufferReader.cpp
++++ b/GLideN64/src/Graphics/ColorBufferReader.cpp
+@@ -46,6 +46,9 @@
+ 		const u32 widthBytes = _width * _colorsPerPixel;
+ 		const u32 strideBytes = _stride * _colorsPerPixel;
+ 
++		if (_isPacked() && widthBytes == strideBytes)
++			return _gpuData + _heightOffset * strideBytes;
++
+ 		u8* pixelDataAlloc = m_pixelData.data();
+ 
+ 		if (_height * widthBytes  > m_pixelData.size())
+--- a/GLideN64/src/Graphics/ColorBufferReader.h
++++ b/GLideN64/src/Graphics/ColorBufferReader.h
+@@ -15,6 +15,8 @@
+ 	virtual void cleanUp() = 0;
+ 
+ protected:
++	virtual bool _isPacked() const { return false; }
++
+ 	struct ReadColorBufferParams {
+ 		s32 x0;
+ 		s32 y0;
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_ColorBufferReaderWithReadback.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_ColorBufferReaderWithReadback.cpp
+@@ -0,0 +1,52 @@
++#include <Graphics/Context.h>
++#include <Graphics/FramebufferTextureFormats.h>
++#include "opengl_ColorBufferReaderWithReadback.h"
++#include "ThreadedOpenGl/opengl_Wrapper.h"
++
++using namespace graphics;
++using namespace opengl;
++
++ColorBufferReaderWithReadback::ColorBufferReaderWithReadback(CachedTexture * _pTexture)
++	: ColorBufferReader(_pTexture)
++	, m_readback(std::make_shared<PixelReadback>(_pTexture->width, _pTexture->height))
++{
++}
++
++ColorBufferReaderWithReadback::~ColorBufferReaderWithReadback()
++{
++	FunctionWrapper::wrReleaseReadback(m_readback);
++}
++
++const u8 * ColorBufferReaderWithReadback::_readPixels(const ReadColorBufferParams& _params, u32& _heightOffset,
++	u32& _stride)
++{
++	const FramebufferTextureFormats & fbTexFormat = gfxContext.getFramebufferTextureFormats();
++	const bool monochrome = _params.colorFormat == fbTexFormat.monochromeFormat;
++
++	PixelReadback::Region region;
++	region.x = _params.x0;
++	region.y = _params.y0;
++	region.width = m_pTexture->width;
++	region.height = _params.height;
++	region.internalFormat = GLenum(monochrome ? fbTexFormat.monochromeInternalFormat : fbTexFormat.colorInternalFormat);
++	region.format = GLenum(_params.colorFormat);
++	region.type = GLenum(_params.colorType);
++	region.pixelBytes = _params.colorFormatBytes;
++
++	_heightOffset = 0;
++	_stride = m_pTexture->width;
++
++	if (_params.sync) {
++		if (m_pixelData.size() < region.size())
++			m_pixelData.resize(region.size());
++		glReadPixels(region.x, region.y, region.width, region.height, region.format, region.type, m_pixelData.data());
++		return m_pixelData.data();
++	}
++
++	FunctionWrapper::wrCaptureReadback(m_readback, region);
++	return m_readback->getLatest(region);
++}
++
++void ColorBufferReaderWithReadback::cleanUp()
++{
++}
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_ColorBufferReaderWithReadback.h
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_ColorBufferReaderWithReadback.h
+@@ -0,0 +1,25 @@
++#pragma once
++#include <memory>
++#include <Graphics/ColorBufferReader.h>
++#include "ThreadedOpenGl/opengl_PixelReadback.h"
++
++namespace opengl {
++
++class ColorBufferReaderWithReadback :
++		public graphics::ColorBufferReader
++{
++public:
++	ColorBufferReaderWithReadback(CachedTexture * _pTexture);
++	~ColorBufferReaderWithReadback();
++
++	const u8 * _readPixels(const ReadColorBufferParams& _params, u32& _heightOffset, u32& _stride) override;
++	void cleanUp() override;
++
++protected:
++	bool _isPacked() const override { return true; }
++
++private:
++	std::shared_ptr<PixelReadback> m_readback;
++};
++
++}
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_ColorBufferReaderWithReadPixels.h
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_ColorBufferReaderWithReadPixels.h
+@@ -13,6 +13,9 @@
+ 
+ 	const u8 * _readPixels(const ReadColorBufferParams& _params, u32& _heightOffset, u32& _stride) override;
+ 	void cleanUp() override;
++
++protected:
++	bool _isPacked() const override { return true; }
+ };
+ 
+ }
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
+@@ -12,6 +12,7 @@
+ #include "opengl_ColorBufferReaderWithEGLImage.h"
+ #endif
+ #include "opengl_ColorBufferReaderWithReadPixels.h"
++#include "opengl_ColorBufferReaderWithReadback.h"
+ #include "opengl_Utils.h"
+ #include "GLSL/glsl_CombinerProgramBuilderAccurate.h"
+ #include "GLSL/glsl_CombinerProgramBuilderFast.h"
+@@ -380,6 +381,9 @@
+ 	if (m_glInfo.bufferStorage && m_glInfo.renderer != Renderer::Intel)
+ 		return new ColorBufferReaderWithBufferStorage(_pTexture, m_cachedFunctions->getCachedBindBuffer());
+ 
++	if (m_glInfo.isGLESX && !m_glInfo.isGLES2 && IS_GL_FUNCTION_VALID(TexStorage2D) && IS_GL_FUNCTION_VALID(BlitFramebuffer))
++		return new ColorBufferReaderWithReadback(_pTexture);
++
+ 	if (!m_glInfo.isGLES2)
+ 		return new ColorBufferReaderWithPixelBuffer(_pTexture, m_cachedFunctions->getCachedBindBuffer());
+ 
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Command.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Command.cpp
+@@ -33,6 +33,11 @@
+ 
+ 	void OpenGlCommand::performCommand()
+ 	{
++		if (!m_synced) {
++			performCommandSingleThreaded();
++			return;
++		}
++
+ 		std::unique_lock<std::mutex> lock(m_condvarMutex);
+ 		performCommandSingleThreaded();
+ 		if (m_synced) {
+@@ -50,6 +55,9 @@
+ 
+ 	void OpenGlCommand::waitOnCommand()
+ 	{
++		if (!m_synced)
++			return;
++
+ 		std::unique_lock<std::mutex> lock(m_condvarMutex);
+ 
+ 		if (m_synced && !m_executed) {
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Command.h
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Command.h
+@@ -36,12 +36,13 @@
+ 		static std::shared_ptr<CoomandType> getFromPool(int _poolId) {
+ 			auto poolObject = OpenGlCommandPool::get().getAvailableObject(_poolId);
+ 			if (poolObject == nullptr) {
+-				poolObject = std::shared_ptr<CoomandType>(new CoomandType);
+-				OpenGlCommandPool::get().addObjectToPool(_poolId, poolObject);
++				auto newObject = std::shared_ptr<CoomandType>(new CoomandType);
++				OpenGlCommandPool::get().addObjectToPool(_poolId, newObject);
++				poolObject = newObject.get();
+ 			}
+ 
+ 			poolObject->setInUse(true);
+-			return std::static_pointer_cast<CoomandType>(poolObject);
++			return std::shared_ptr<CoomandType>(std::shared_ptr<void>(), static_cast<CoomandType*>(poolObject));
+ 		}
+ 
+ #ifdef GL_DEBUG
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_ObjectPool.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_ObjectPool.cpp
+@@ -9,12 +9,12 @@
+ 
+ 	bool PoolObject::isInUse()
+ 	{
+-		return m_inUse;
++		return m_inUse.load(std::memory_order_acquire);
+ 	}
+ 
+ 	void PoolObject::setInUse(bool _inUse)
+ 	{
+-		m_inUse = _inUse;
++		m_inUse.store(_inUse, std::memory_order_release);
+ 	}
+ 
+ 	int PoolObject::getPoolId()
+@@ -50,7 +50,7 @@
+ 		return static_cast<int>(m_objectPool.size() - 1);
+ 	}
+ 
+-	std::shared_ptr<PoolObject> OpenGlCommandPool::getAvailableObject(int _poolId)
++	PoolObject * OpenGlCommandPool::getAvailableObject(int _poolId)
+ 	{
+ 		auto &currentPool = m_objectPool[_poolId];
+ 		auto &currentIndex = m_objectPoolIndex[_poolId];
+@@ -65,7 +65,8 @@
+ 				currentIndex = 0;
+ 			}
+ 
+-			return currentPool[objectId];
++			__builtin_prefetch(currentPool[currentIndex].get(), 1);
++			return currentPool[objectId].get();
+ 
+ 		} else {
+ 			bool found = false;
+@@ -89,7 +90,7 @@
+ 				}
+ 				--index;
+ 
+-				return currentPool[index];
++				return currentPool[index].get();
+ 			} else {
+ 				currentIndex = 0;
+ 				return nullptr;
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_ObjectPool.h
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_ObjectPool.h
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <atomic>
+ #include <memory>
+ #include <vector>
+ 
+@@ -23,7 +24,7 @@
+ 		void setObjectId(int _objectId);
+ 	private:
+ 
+-		bool m_inUse;
++		std::atomic<bool> m_inUse;
+ 		int m_poolId;
+ 		int m_objectId;
+ 	};
+@@ -35,7 +36,7 @@
+ 
+ 		int getNextAvailablePool();
+ 
+-		std::shared_ptr<PoolObject> getAvailableObject(int _poolId);
++		PoolObject * getAvailableObject(int _poolId);
+ 
+ 		void addObjectToPool(int _poolId, std::shared_ptr<PoolObject> _object);
+ 
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_PixelReadback.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_PixelReadback.cpp
+@@ -0,0 +1,116 @@
++#include "Graphics/OpenGLContext/GLFunctions.h"
++#include "opengl_PixelReadback.h"
++
++namespace opengl {
++
++	bool PixelReadback::Region::covers(const Region & _other) const
++	{
++		return x == _other.x && y == _other.y && width == _other.width && height >= _other.height &&
++			internalFormat == _other.internalFormat && format == _other.format && type == _other.type;
++	}
++
++	size_t PixelReadback::Region::size() const
++	{
++		return ((static_cast<size_t>(width) * pixelBytes + 3) & ~static_cast<size_t>(3)) * height;
++	}
++
++	PixelReadback::PixelReadback(s32 _width, s32 _height)
++		: m_width(_width), m_height(_height)
++	{
++	}
++
++	void PixelReadback::_create(u32 _internalFormat)
++	{
++		release();
++		m_internalFormat = _internalFormat;
++
++		GLint boundTexture = 0;
++		ptrGetIntegerv(GL_TEXTURE_BINDING_2D, &boundTexture);
++		ptrGenTextures(m_numTextures, m_textures.data());
++		ptrGenFramebuffers(m_numTextures, m_framebuffers.data());
++		for (int i = 0; i < m_numTextures; ++i) {
++			ptrBindTexture(GL_TEXTURE_2D, m_textures[i]);
++			ptrTexStorage2D(GL_TEXTURE_2D, 1, _internalFormat, m_width, m_height);
++			ptrBindFramebuffer(GL_DRAW_FRAMEBUFFER, m_framebuffers[i]);
++			ptrFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_textures[i], 0);
++		}
++		ptrBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(boundTexture));
++	}
++
++	void PixelReadback::release()
++	{
++		if (m_textures[0] == 0)
++			return;
++
++		ptrDeleteFramebuffers(m_numTextures, m_framebuffers.data());
++		ptrDeleteTextures(m_numTextures, m_textures.data());
++		m_framebuffers.fill(0);
++		m_textures.fill(0);
++		m_captured.fill(Region());
++	}
++
++	void PixelReadback::_publish(const Region & _region)
++	{
++		int index = 0;
++		{
++			std::lock_guard<std::mutex> lock(m_mutex);
++			while (index == m_ready || index == m_reading)
++				++index;
++		}
++
++		Buffer & buffer = m_buffers[index];
++		if (buffer.data.size() < _region.size())
++			buffer.data.resize(_region.size());
++		ptrReadPixels(_region.x, _region.y, _region.width, _region.height, _region.format, _region.type, buffer.data.data());
++		buffer.region = _region;
++
++		std::lock_guard<std::mutex> lock(m_mutex);
++		m_ready = index;
++	}
++
++	void PixelReadback::capture(const Region & _region)
++	{
++		GLint readFramebuffer = 0;
++		GLint drawFramebuffer = 0;
++		GLint scissor = 0;
++		ptrGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFramebuffer);
++		ptrGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer);
++		ptrGetIntegerv(GL_SCISSOR_TEST, &scissor);
++
++		if (m_textures[0] == 0 || m_internalFormat != _region.internalFormat)
++			_create(_region.internalFormat);
++
++		if (scissor != 0)
++			ptrDisable(GL_SCISSOR_TEST);
++
++		const GLint x1 = _region.x + _region.width;
++		const GLint y1 = _region.y + _region.height;
++		ptrBindFramebuffer(GL_DRAW_FRAMEBUFFER, m_framebuffers[m_current]);
++		ptrBlitFramebuffer(_region.x, _region.y, x1, y1, _region.x, _region.y, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
++		m_captured[m_current] = _region;
++
++		m_current = (m_current + 1) % m_numTextures;
++		if (m_captured[m_current].width != 0) {
++			ptrBindFramebuffer(GL_READ_FRAMEBUFFER, m_framebuffers[m_current]);
++			_publish(m_captured[m_current]);
++			ptrBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(readFramebuffer));
++		}
++
++		ptrBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(drawFramebuffer));
++		if (scissor != 0)
++			ptrEnable(GL_SCISSOR_TEST);
++	}
++
++	const u8 * PixelReadback::getLatest(const Region & _region)
++	{
++		std::lock_guard<std::mutex> lock(m_mutex);
++		if (m_ready < 0 || !m_buffers[m_ready].region.covers(_region)) {
++			m_blank.assign(_region.size(), 0);
++			return m_blank.data();
++		}
++
++		std::vector<u8>().swap(m_blank);
++		m_reading = m_ready;
++		return m_buffers[m_reading].data.data();
++	}
++}
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_PixelReadback.h
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_PixelReadback.h
+@@ -0,0 +1,63 @@
++#pragma once
++
++#include <array>
++#include <mutex>
++#include <vector>
++#include <Types.h>
++
++namespace opengl {
++
++	class PixelReadback
++	{
++	public:
++		struct Region
++		{
++			s32 x = 0;
++			s32 y = 0;
++			s32 width = 0;
++			s32 height = 0;
++			u32 internalFormat = 0;
++			u32 format = 0;
++			u32 type = 0;
++			s32 pixelBytes = 0;
++
++			bool covers(const Region & _other) const;
++			size_t size() const;
++		};
++
++		PixelReadback(s32 _width, s32 _height);
++
++		void capture(const Region & _region);
++
++		void release();
++
++		const u8 * getLatest(const Region & _region);
++
++	private:
++		void _create(u32 _internalFormat);
++		void _publish(const Region & _region);
++
++		static const int m_numTextures = 2;
++		static const int m_numBuffers = 3;
++
++		struct Buffer
++		{
++			Region region;
++			std::vector<u8> data;
++		};
++
++		const s32 m_width;
++		const s32 m_height;
++		u32 m_internalFormat = 0;
++		std::array<u32, m_numTextures> m_textures{};
++		std::array<u32, m_numTextures> m_framebuffers{};
++		std::array<Region, m_numTextures> m_captured{};
++		int m_current = 0;
++
++		std::mutex m_mutex;
++		std::array<Buffer, m_numBuffers> m_buffers;
++		std::vector<u8> m_blank;
++		int m_ready = -1;
++		int m_reading = -1;
++	};
++}
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_WrappedFunctions.h
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_WrappedFunctions.h
+@@ -17,6 +17,7 @@
+ #include <functional>
+ #include <unordered_map>
+ #include "opengl_Command.h"
++#include "opengl_PixelReadback.h"
+ #include "RingBufferPool.h"
+ #include <string.h> // memcpy
+ 
+@@ -3491,6 +3492,60 @@
+ 	static std::mutex m_mapMutex;
+ };
+ 
++class CaptureReadbackCommand : public OpenGlCommand
++{
++public:
++	CaptureReadbackCommand() :
++		OpenGlCommand(false, false, "CaptureReadbackCommand")
++	{
++	}
++
++	static std::shared_ptr<OpenGlCommand> get(const std::shared_ptr<PixelReadback> & _readback, const PixelReadback::Region & _region)
++	{
++		static int poolId = OpenGlCommandPool::get().getNextAvailablePool();
++		auto ptr = getFromPool<CaptureReadbackCommand>(poolId);
++		ptr->m_readback = _readback;
++		ptr->m_region = _region;
++		return ptr;
++	}
++
++	void commandToExecute() override
++	{
++		const std::shared_ptr<PixelReadback> readback = std::move(m_readback);
++		readback->capture(m_region);
++	}
++
++private:
++	std::shared_ptr<PixelReadback> m_readback;
++	PixelReadback::Region m_region;
++};
++
++class ReleaseReadbackCommand : public OpenGlCommand
++{
++public:
++	ReleaseReadbackCommand() :
++		OpenGlCommand(false, false, "ReleaseReadbackCommand")
++	{
++	}
++
++	static std::shared_ptr<OpenGlCommand> get(const std::shared_ptr<PixelReadback> & _readback)
++	{
++		static int poolId = OpenGlCommandPool::get().getNextAvailablePool();
++		auto ptr = getFromPool<ReleaseReadbackCommand>(poolId);
++		ptr->m_readback = _readback;
++		return ptr;
++	}
++
++	void commandToExecute() override
++	{
++		const std::shared_ptr<PixelReadback> readback = std::move(m_readback);
++		readback->release();
++	}
++
++private:
++	std::shared_ptr<PixelReadback> m_readback;
++};
++
+ class GlUnmapBufferCommand : public OpenGlCommand
+ {
+ public:
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.cpp
+@@ -339,6 +339,22 @@
+ 			ptrReadPixels(x, y, width, height, format, type, pixels);
+ 	}
+ 
++	void FunctionWrapper::wrCaptureReadback(const std::shared_ptr<PixelReadback> & _readback, const PixelReadback::Region & _region)
++	{
++		if (m_threaded_wrapper)
++			executeCommand(CaptureReadbackCommand::get(_readback, _region));
++		else
++			_readback->capture(_region);
++	}
++
++	void FunctionWrapper::wrReleaseReadback(const std::shared_ptr<PixelReadback> & _readback)
++	{
++		if (m_threaded_wrapper)
++			executeCommand(ReleaseReadbackCommand::get(_readback));
++		else
++			_readback->release();
++	}
++
+ 	void  FunctionWrapper::wrTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels)
+ 	{
+ 		if (m_threaded_wrapper) {
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.h
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.h
+@@ -2,6 +2,7 @@
+ 
+ #include "Graphics/OpenGLContext/GLFunctions.h"
+ #include "readerwriterqueue.h"
++#include "opengl_PixelReadback.h"
+ #include "opengl_WrappedFunctions.h"
+ #include "opengl_Command.h"
+ #include <thread>
+@@ -81,6 +82,8 @@
+ 		static const GLubyte* wrGetString(GLenum name);
+ 
+ 		static void wrReadPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void *pixels);
++		static void wrCaptureReadback(const std::shared_ptr<PixelReadback> & _readback, const PixelReadback::Region & _region);
++		static void wrReleaseReadback(const std::shared_ptr<PixelReadback> & _readback);
+ 		static void wrTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels);
+ 		static void wrDrawArrays(GLenum mode, GLint first, GLsizei count);
+         static GLenum wrGetError();
+--- a/libretro-common/libco/aarch64.c
++++ b/libretro-common/libco/aarch64.c
+@@ -39,6 +39,10 @@
+       "  stp x28, x29, [x1, #144]\n"
+       "  mov x16, sp\n"
+       "  stp x16, x30, [x1, #160]\n"
++      "  stp d8,  d9,  [x1, #176]\n"
++      "  stp d10, d11, [x1, #192]\n"
++      "  stp d12, d13, [x1, #208]\n"
++      "  stp d14, d15, [x1, #224]\n"
+ 
+       "  ldp x8,  x9,  [x0]\n"
+       "  ldp x10, x11, [x0, #16]\n"
+@@ -51,6 +55,10 @@
+       "  ldp x26, x27, [x0, #128]\n"
+       "  ldp x28, x29, [x0, #144]\n"
+       "  ldp x16, x17, [x0, #160]\n"
++      "  ldp d8,  d9,  [x0, #176]\n"
++      "  ldp d10, d11, [x0, #192]\n"
++      "  ldp d12, d13, [x0, #208]\n"
++      "  ldp d14, d15, [x0, #224]\n"
+       "  mov sp, x16\n"
+       "  br x17\n"
+     );
+@@ -103,6 +111,7 @@
+    ptr[20] = (uintptr_t)ptr + size + 512 - 16; /* x30, stack pointer */
+    ptr[19] = ptr[20]; /* x29, frame pointer */
+    ptr[21] = (uintptr_t)entrypoint; /* PC (link register x31 gets saved here). */
++   memset(ptr + 22, 0, 8 * sizeof(*ptr));
+    return handle;
+ }
+ 
+--- a/Makefile
++++ b/Makefile
+@@ -361,7 +361,7 @@
+    LDFLAGS += -shared -Wl,--version-script=$(LIBRETRO_DIR)/link.T -Wl,-O2,--gc-sections,--as-needed -ldl
+    GL_LIB := -Wl,--no-as-needed -lGLESv2
+    WITH_DYNAREC := aarch64
+-   CPUFLAGS += -mcpu=cortex-a53+crc+crypto -mtune=cortex-a53 -mfix-cortex-a53-835769 -mfix-cortex-a53-843419 -fno-semantic-interposition -ffunction-sections -fdata-sections
++   CPUFLAGS += -mcpu=cortex-a53+crc+crypto -mtune=cortex-a53 -mfix-cortex-a53-835769 -mfix-cortex-a53-843419 -mno-outline-atomics -fno-semantic-interposition -ffunction-sections -fdata-sections
+    GLES3 = 1
+    COREFLAGS += -DOS_LINUX
+    ASFLAGS = -f elf64 -d ELF_TYPE
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -308,6 +308,7 @@
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Command.cpp             \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_ObjectPool.cpp          \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/ThreadedOpenGl/RingBufferPool.cpp             \
++    $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_PixelReadback.cpp       \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/opengl_Attributes.cpp                         \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp                     \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp    \
+@@ -315,6 +316,7 @@
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/opengl_ColorBufferReaderWithBufferStorage.cpp \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/opengl_ColorBufferReaderWithPixelBuffer.cpp   \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/opengl_ColorBufferReaderWithReadPixels.cpp    \
++    $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/opengl_ColorBufferReaderWithReadback.cpp      \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/opengl_ColorBufferReaderWithEGLImage.cpp      \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp                        \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/opengl_GLInfo.cpp                             \
+--- a/mupen64plus-core/src/device/r4300/new_dynarec/arm64/assem_arm64.c
++++ b/mupen64plus-core/src/device/r4300/new_dynarec/arm64/assem_arm64.c
+@@ -3129,11 +3129,14 @@
+ 
+ static void emit_extjump2(intptr_t addr, int target, intptr_t linker)
+ {
+-#ifndef NDEBUG
+   u_char *ptr=(u_char *)addr;
+-#endif
+   assert(((ptr[3]&0xfc)==0x14)||((ptr[3]&0xff)==0x54)); //b or b.cond
+ 
++  if((ptr[3]&0xff)==0x54) {
++    addr=(intptr_t)out;
++    emit_jmp((intptr_t)out+4);
++  }
++
+   emit_movz_lsl16(((u_int)target>>16)&0xffff,1);
+   emit_movk((u_int)target&0xffff,1);
+ 
+--- a/mupen64plus-core/src/device/r4300/new_dynarec/arm64/linkage_arm64.S
++++ b/mupen64plus-core/src/device/r4300/new_dynarec/arm64/linkage_arm64.S
+@@ -163,7 +163,16 @@
+     mov    w0, w7
+ 
+ GLOBAL_FUNCTION(jump_vaddr):
+-    bl     get_addr_ht
++    adrp   x2, jump_cache
++    ubfx   w1, w0, #2, #12
++    add    x2, x2, :lo12:jump_cache
++    add    x2, x2, x1, lsl #4
++    ldp    x3, x4, [x2]
++    cmp    w3, w0
++    b.ne   .J1
++    br     x4
++.J1:
++    bl     jump_vaddr_lookup
+     br     x0
+ 
+ GLOBAL_FUNCTION(verify_code):
+@@ -205,6 +214,10 @@
+     ldp    x25,x26,[x16,#48]
+     ldp    x27,x28,[x16,#64]
+     ldp    x29,x30,[x16,#80]
++    ldp    d10,d11,[sp,#16]
++    ldp    d12,d13,[sp,#32]
++    ldp    d14,d15,[sp,#48]
++    ldp    d8,d9,[sp],#64
+     ret
+ 
+ GLOBAL_FUNCTION(do_interrupt):
+@@ -243,6 +256,10 @@
+     br     x0
+ 
+ GLOBAL_FUNCTION(new_dyna_start):
++    stp    d8,d9,[sp,#-64]!
++    stp    d10,d11,[sp,#16]
++    stp    d12,d13,[sp,#32]
++    stp    d14,d15,[sp,#48]
+     adrp   x16, g_dev
+     add    x16, x16, :lo12:g_dev
+     movl   x1, (device_r4300_new_dynarec_hot_state_dynarec_local + saved_context)
+--- a/mupen64plus-core/src/device/r4300/new_dynarec/new_dynarec.c
++++ b/mupen64plus-core/src/device/r4300/new_dynarec/new_dynarec.c
+@@ -360,6 +360,32 @@
+ static u_int dirty_entry_count;
+ static u_int copy_size;
+ static struct ll_entry* hash_table[65536][2];
++
++#if NEW_DYNAREC == NEW_DYNAREC_ARM64
++#define JUMP_CACHE_SIZE 4096
++struct jump_cache_entry
++{
++  u_int vaddr;
++  u_int padding;
++  void *addr;
++};
++struct jump_cache_entry jump_cache[JUMP_CACHE_SIZE] __attribute__((aligned(64)));
++
++static void jump_cache_remove(u_int vaddr)
++{
++  u_int index=(vaddr>>2)&(JUMP_CACHE_SIZE-1);
++  if(jump_cache[index].vaddr==vaddr) jump_cache[index].vaddr=~(index<<2);
++}
++
++static void jump_cache_clear(void)
++{
++  u_int index;
++  for(index=0;index<JUMP_CACHE_SIZE;index++) jump_cache[index].vaddr=~(index<<2);
++}
++#else
++#define jump_cache_remove(vaddr) ((void)(vaddr))
++#define jump_cache_clear()
++#endif
+ static struct ll_entry *jump_in[4096];
+ static struct ll_entry *jump_dirty[4096];
+ static struct ll_entry *jump_out[4096];
+@@ -1893,6 +1919,7 @@
+ static void remove_hash(u_int vaddr)
+ {
+   //DebugMessage(M64MSG_VERBOSE, "remove hash: %x",vaddr);
++  jump_cache_remove(vaddr);
+   struct ll_entry **ht_bin=hash_table[(((vaddr)>>16)^vaddr)&0xFFFF];
+   if(ht_bin[1]&&ht_bin[1]->vaddr==vaddr) {
+     ht_bin[1]=NULL;
+@@ -2606,26 +2633,24 @@
+   struct r4300_core* r4300 = &g_dev.r4300;
+   struct ll_entry *head;
+ 
++  struct ll_entry **ht_bin=hash_table[((vaddr>>16)^vaddr)&0xFFFF];
++
+ #ifndef DISABLE_BLOCK_LINKING
+-  head=get_clean(r4300,vaddr,~0);
++  head=NULL;
++  if(ht_bin[0]&&ht_bin[0]->vaddr==vaddr) head=ht_bin[0];
++  else if(ht_bin[1]&&ht_bin[1]->vaddr==vaddr) head=ht_bin[1];
++  if(head!=NULL&&head->addr!=head->clean_addr)
++    return (void*)(((intptr_t)head->addr-(intptr_t)base_addr)+(intptr_t)base_addr_rx);
++  if(head==NULL) head=get_clean(r4300,vaddr,~0);
+   if(head!=NULL){
+     void* src_rw=(void*)(((intptr_t)src-(intptr_t)base_addr_rx)+(intptr_t)base_addr);
+-#if NEW_DYNAREC == NEW_DYNAREC_ARM64
+-    //TODO: Avoid disabling link between blocks for conditional branches
+-    int *ptr=(int*)src_rw;
+-    if((*ptr&0xfc000000)==0x14000000) { //b
+-      add_link(vaddr, add_pointer(src_rw,head->addr));
+-    }
+-#else
+     add_link(vaddr, add_pointer(src_rw,head->addr));
+-#endif
+     return (void*)(((intptr_t)head->addr-(intptr_t)base_addr)+(intptr_t)base_addr_rx);
+   }
+-#endif
+-
+-  struct ll_entry **ht_bin=hash_table[((vaddr>>16)^vaddr)&0xFFFF];
++#else
+   if(ht_bin[0]&&ht_bin[0]->vaddr==vaddr) return (void *)(((intptr_t)ht_bin[0]->addr-(intptr_t)base_addr)+(intptr_t)base_addr_rx);
+   if(ht_bin[1]&&ht_bin[1]->vaddr==vaddr) return (void *)(((intptr_t)ht_bin[1]->addr-(intptr_t)base_addr)+(intptr_t)base_addr_rx);
++#endif
+ 
+ #ifdef DISABLE_BLOCK_LINKING
+   head=get_clean(r4300,vaddr,~0);
+@@ -2639,6 +2664,7 @@
+   head=get_dirty(r4300,vaddr,~0);
+   if(head!=NULL){
+     if(ht_bin[0]&&ht_bin[0]->vaddr==vaddr) {
++      jump_cache_remove(vaddr);
+       ht_bin[0]=head; // Replace existing entry
+     }
+     else
+@@ -2664,26 +2690,24 @@
+   struct r4300_core* r4300 = &g_dev.r4300;
+   struct ll_entry *head;
+ 
++  struct ll_entry **ht_bin=hash_table[((vaddr>>16)^vaddr)&0xFFFF];
++
+ #ifndef DISABLE_BLOCK_LINKING
+-  head=get_clean(r4300,vaddr,~0);
++  head=NULL;
++  if(ht_bin[0]&&ht_bin[0]->vaddr==vaddr) head=ht_bin[0];
++  else if(ht_bin[1]&&ht_bin[1]->vaddr==vaddr) head=ht_bin[1];
++  if(head!=NULL&&head->addr!=head->clean_addr)
++    return (void*)(((intptr_t)head->addr-(intptr_t)base_addr)+(intptr_t)base_addr_rx);
++  if(head==NULL) head=get_clean(r4300,vaddr,~0);
+   if(head!=NULL){
+     void* src_rw=(void*)(((intptr_t)src-(intptr_t)base_addr_rx)+(intptr_t)base_addr);
+-#if NEW_DYNAREC == NEW_DYNAREC_ARM64
+-    //TODO: Avoid disabling link between blocks for conditional branches
+-    int *ptr=(int*)src_rw;
+-    if((*ptr&0xfc000000)==0x14000000) { //b
+-      add_link(vaddr, add_pointer(src_rw,head->addr));
+-    }
+-#else
+     add_link(vaddr, add_pointer(src_rw,head->addr));
+-#endif
+     return (void*)(((intptr_t)head->addr-(intptr_t)base_addr)+(intptr_t)base_addr_rx);
+   }
+-#endif
+-
+-  struct ll_entry **ht_bin=hash_table[((vaddr>>16)^vaddr)&0xFFFF];
++#else
+   if(ht_bin[0]&&ht_bin[0]->vaddr==vaddr) return (void *)(((intptr_t)ht_bin[0]->addr-(intptr_t)base_addr)+(intptr_t)base_addr_rx);
+   if(ht_bin[1]&&ht_bin[1]->vaddr==vaddr) return (void *)(((intptr_t)ht_bin[1]->addr-(intptr_t)base_addr)+(intptr_t)base_addr_rx);
++#endif
+ 
+ #ifdef DISABLE_BLOCK_LINKING
+   head=get_clean(r4300,vaddr,~0);
+@@ -2697,6 +2721,7 @@
+   head=get_dirty(r4300,vaddr,~0);
+   if(head!=NULL){
+     if(ht_bin[0]&&ht_bin[0]->vaddr==vaddr) {
++      jump_cache_remove(vaddr);
+       ht_bin[0]=head; // Replace existing entry
+     }
+     else
+@@ -2735,6 +2760,7 @@
+   head=get_dirty(r4300,vaddr,~0);
+   if(head!=NULL){
+     if(ht_bin[0]&&ht_bin[0]->vaddr==vaddr) {
++      jump_cache_remove(vaddr);
+       ht_bin[0]=head; // Replace existing entry
+     }
+     else
+@@ -2755,6 +2781,22 @@
+   return get_addr_ht(r4300->new_dynarec_hot_state.pcaddr);
+ }
+ 
++#if NEW_DYNAREC == NEW_DYNAREC_ARM64
++void *jump_vaddr_lookup(u_int vaddr)
++{
++  struct ll_entry **ht_bin=hash_table[((vaddr>>16)^vaddr)&0xFFFF];
++  struct ll_entry *head=NULL;
++  if(ht_bin[0]&&ht_bin[0]->vaddr==vaddr) head=ht_bin[0];
++  else if(ht_bin[1]&&ht_bin[1]->vaddr==vaddr) head=ht_bin[1];
++  if(head==NULL) return get_addr(vaddr);
++
++  struct jump_cache_entry *entry=&jump_cache[(vaddr>>2)&(JUMP_CACHE_SIZE-1)];
++  entry->vaddr=vaddr;
++  entry->addr=(void *)(((intptr_t)head->addr-(intptr_t)base_addr)+(intptr_t)base_addr_rx);
++  return entry->addr;
++}
++#endif
++
+ // Look up address in hash table first
+ void *get_addr_ht(u_int vaddr)
+ {
+@@ -3065,6 +3107,7 @@
+               struct ll_entry *clean_head=ll_add_32(jump_in+ppage,head->vaddr,head->reg32,head->clean_addr,head->clean_addr,head->start,head->copy,head->length);
+               struct ll_entry **ht_bin=hash_table[((head->vaddr>>16)^head->vaddr)&0xFFFF];
+               if(!head->reg32) {
++                jump_cache_remove(head->vaddr);
+                 if(ht_bin[0]&&ht_bin[0]->vaddr==head->vaddr) {
+                   ht_bin[0]=clean_head; // Replace existing entry
+                 }
+@@ -8800,6 +8843,7 @@
+     g_dev.r4300.cached_interp.invalid_code[n]=1;
+   for(n=0;n<65536;n++)
+     hash_table[n][0]=hash_table[n][1]=NULL;
++  jump_cache_clear();
+   memset(g_dev.r4300.new_dynarec_hot_state.mini_ht,-1,sizeof(g_dev.r4300.new_dynarec_hot_state.mini_ht));
+   memset(restore_candidate,0,sizeof(restore_candidate));
+   copy_size=0;
+@@ -11811,12 +11855,16 @@
+       emit_extjump(link_addr[i][0],link_addr[i][1]);
+ #ifndef DISABLE_BLOCK_LINKING
+ #if NEW_DYNAREC==NEW_DYNAREC_ARM64
+-      //TODO: Avoid disabling link between blocks for conditional branches
+-      u_char *ptr=(u_char *)link_addr[i][0];
+-      if(addr&&((ptr[3]&0xfc)==0x14)) {
+-#else
+-      if(addr) {
++      if((((u_char *)link_addr[i][0])[3]&0xff)==0x54) {
++        set_jump_target(link_addr[i][0],(intptr_t)stub);
++        if(addr) {
++          set_jump_target((intptr_t)stub,(intptr_t)addr);
++          add_link(link_addr[i][1],(u_char *)stub+4);
++        }
++      }
++      else
+ #endif
++      if(addr) {
+         set_jump_target(link_addr[i][0],(intptr_t)addr);
+         add_link(link_addr[i][1],stub);
+       }
+@@ -11866,6 +11914,7 @@
+           // replace it with the new address.
+           // Don't add new entries.  We'll insert the
+           // ones that actually get used in check_addr().
++          jump_cache_remove(vaddr);
+           struct ll_entry **ht_bin=hash_table[((vaddr>>16)^vaddr)&0xFFFF];
+           if(ht_bin[0]&&ht_bin[0]->vaddr==vaddr) {
+             ht_bin[0]=head;
+@@ -11961,11 +12010,13 @@
+           if(ht_bin[1]&&((((uintptr_t)ht_bin[1]->addr-(uintptr_t)base_addr)>>shift)==((base-(uintptr_t)base_addr)>>shift) ||
+              (((uintptr_t)ht_bin[1]->addr-(uintptr_t)base_addr-MAX_OUTPUT_BLOCK_SIZE)>>shift)==((base-(uintptr_t)base_addr)>>shift))) {
+             inv_debug("EXP: Remove hash %x -> %x\n",ht_bin[1]->vaddr,ht_bin[1]->addr);
++            jump_cache_remove(ht_bin[1]->vaddr);
+             ht_bin[1]=NULL;
+           }
+           if(ht_bin[0]&&((((uintptr_t)ht_bin[0]->addr-(uintptr_t)base_addr)>>shift)==((base-(uintptr_t)base_addr)>>shift) ||
+              (((uintptr_t)ht_bin[0]->addr-(uintptr_t)base_addr-MAX_OUTPUT_BLOCK_SIZE)>>shift)==((base-(uintptr_t)base_addr)>>shift))) {
+             inv_debug("EXP: Remove hash %x -> %x\n",ht_bin[0]->vaddr,ht_bin[0]->addr);
++            jump_cache_remove(ht_bin[0]->vaddr);
+             ht_bin[0]=ht_bin[1];
+             ht_bin[1]=NULL;
+           }

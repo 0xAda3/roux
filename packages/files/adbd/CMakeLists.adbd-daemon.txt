@@ -37,6 +37,7 @@ set(libcutils_SOURCES
 	core/libcutils/socket_network_client_unix.cpp
 	core/libcutils/sockets_unix.cpp
 	core/libcutils/sockets.cpp
+	core/libcutils/sockets_utils.cpp
 	core/libcutils/str_parms.cpp
 	core/libcutils/strlcpy.c
 	core/libcutils/trace-host.cpp)

@@ -11,8 +11,7 @@
           "bnes": {
             "name": "BNES",
             "core": "bnes_libretro.so",
-            "config": "bnes",
-            "extra": 1
+            "config": "bnes"
           }
         }
       }

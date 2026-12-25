@@ -12,8 +12,7 @@
             "name": "FB Alpha",
             "core": "fbalpha_libretro.so",
             "config": "FB Alpha",
-            "bios_required": 0,
-            "extra": 1
+            "bios_required": 0
           }
         }
       }

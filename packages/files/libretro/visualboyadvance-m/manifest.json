@@ -12,8 +12,7 @@
             "name": "VBA-M",
             "core": "vbam_libretro.so",
             "config": "VBA-M",
-            "bios_required": 0,
-            "extra": 1
+            "bios_required": 0
           }
         }
       },
@@ -22,8 +21,7 @@
           "vba-m": {
             "name": "VBA-M",
             "core": "vbam_libretro.so",
-            "config": "VBA-M",
-            "extra": 1
+            "config": "VBA-M"
           }
         }
       },
@@ -32,8 +30,7 @@
           "vba-m": {
             "name": "VBA-M",
             "core": "vbam_libretro.so",
-            "config": "VBA-M",
-            "extra": 1
+            "config": "VBA-M"
           }
         }
       }

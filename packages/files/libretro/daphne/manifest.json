@@ -12,8 +12,7 @@
             "name": "Daphne",
             "core": "daphne_libretro.so",
             "config": "Daphne",
-            "bios_required": 0,
-            "extra": 1
+            "bios_required": 0
           }
         }
       }

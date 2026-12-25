@@ -22,7 +22,6 @@
           }
         ],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "minivmac": {
             "name": "Mini vMac",

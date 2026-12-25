@@ -61,7 +61,6 @@ a feature off and hide its options:
 - `catalogue` hides Catalogue Sets.
 - `wallpaper` turns off video wallpapers and background scaling.
 - `background_play` stops Wasabi playing after it closes.
-- `extra_cores` shows every core and hides Additional Cores.
 - `hook` turns user hook scripts off.
 - `chime` stops the startup chime.
 - `colour_filter`, `shader` and `overlay` turn those effects off in Pickles,

@@ -1,0 +1,44 @@
+diff -ru a/Core/HLE/sceDisplay.cpp b/Core/HLE/sceDisplay.cpp
+--- a/Core/HLE/sceDisplay.cpp
++++ b/Core/HLE/sceDisplay.cpp
+@@ -170,6 +170,16 @@
+ static double curFrameTime;
+ static double lastFrameTime;
+ static double nextFrameTime;
++
++#ifdef __LIBRETRO__
++static constexpr double MAX_FALL_BEHIND_FRAMES = 1.0;
++static constexpr double SKIP_BEHIND_FRAMES = 0.25;
++static constexpr double FALL_BEHIND_DECAY = 0.01;
++#else
++static constexpr double MAX_FALL_BEHIND_FRAMES = 5.5;
++static constexpr double SKIP_BEHIND_FRAMES = 0.0;
++static constexpr double FALL_BEHIND_DECAY = 0.0;
++#endif
+ static int numVBlanksSinceFlip;
+ // Host time when emulation of the current host frame started, for the fast-forward flip limiter in
+ // __DisplayFlip. Reset on boot, so the first flip of a new game isn't compared against a timestamp
+@@ -627,9 +637,12 @@
+ 	} else {
+ 		// Advance lastFrameTime by a constant amount each frame,
+ 		// but don't let it get too far behind as things can get very jumpy.
+-		const double maxFallBehindFrames = 5.5;
++		const double now = time_now_d();
+ 
+-		nextFrameTime = std::max(lastFrameTime + scaledTimestep, time_now_d() - maxFallBehindFrames * scaledTimestep);
++		nextFrameTime = std::max(lastFrameTime + scaledTimestep, now - MAX_FALL_BEHIND_FRAMES * scaledTimestep);
++		if (nextFrameTime < now) {
++			nextFrameTime += FALL_BEHIND_DECAY * scaledTimestep;
++		}
+ 	}
+ 	curFrameTime = time_now_d();
+ 
+@@ -641,7 +654,7 @@
+ 	if (autoFrameSkip) {
+ 		// autoframeskip
+ 		// Argh, we are falling behind! Let's skip a frame and see if we catch up.
+-		if (curFrameTime > nextFrameTime && doFrameSkip) {
++		if (curFrameTime > nextFrameTime + SKIP_BEHIND_FRAMES * scaledTimestep && doFrameSkip) {
+ 			*skipFrame = true;
+ 		}
+ 	} else {

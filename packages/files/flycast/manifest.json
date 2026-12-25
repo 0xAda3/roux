@@ -6,8 +6,7 @@
           "flycast": {
             "name": "Flycast",
             "core": "ext-flycast",
-            "launcher": "flycast.sh",
-            "stage_overlay": 1
+            "launcher": "flycast.sh"
           }
         }
       },
@@ -16,8 +15,7 @@
           "flycast": {
             "name": "Flycast",
             "core": "ext-flycast",
-            "launcher": "flycast.sh",
-            "stage_overlay": 1
+            "launcher": "flycast.sh"
           }
         }
       }

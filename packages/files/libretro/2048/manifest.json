@@ -15,7 +15,6 @@
         ],
         "bios": [],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "2048": {
             "name": "2048",

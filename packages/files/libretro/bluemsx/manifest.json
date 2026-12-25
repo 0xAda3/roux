@@ -82,7 +82,6 @@
         ],
         "bios": [],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "bluemsx": {
             "name": "blueMSX",

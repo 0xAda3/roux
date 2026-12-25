@@ -25,8 +25,7 @@
           "karashi": {
             "name": "Karashi",
             "core": "karashi_libretro.so",
-            "config": "Karashi",
-            "extra": 1
+            "config": "Karashi"
           }
         }
       },
@@ -54,8 +53,7 @@
           "karashi": {
             "name": "Karashi",
             "core": "karashi_libretro.so",
-            "config": "Karashi",
-            "extra": 1
+            "config": "Karashi"
           }
         }
       },
@@ -98,8 +96,7 @@
           "karashi": {
             "name": "Karashi",
             "core": "karashi_libretro.so",
-            "config": "Karashi",
-            "extra": 1
+            "config": "Karashi"
           }
         }
       },
@@ -137,8 +134,7 @@
           "karashi": {
             "name": "Karashi",
             "core": "karashi_libretro.so",
-            "config": "Karashi",
-            "extra": 1
+            "config": "Karashi"
           }
         }
       },
@@ -157,8 +153,7 @@
           "karashi": {
             "name": "Karashi",
             "core": "karashi_libretro.so",
-            "config": "Karashi",
-            "extra": 1
+            "config": "Karashi"
           }
         }
       }

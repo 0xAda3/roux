@@ -12,8 +12,7 @@
             "name": "BSNES Mercury",
             "core": "bsnes_mercury_performance_libretro.so",
             "config": "bsnes-mercury",
-            "bios_required": 0,
-            "extra": 1
+            "bios_required": 0
           }
         }
       }

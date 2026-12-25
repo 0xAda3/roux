@@ -12,8 +12,7 @@
             "name": "BSNES C++98",
             "core": "bsnes_cplusplus98_libretro.so",
             "config": "bSNES",
-            "bios_required": 0,
-            "extra": 1
+            "bios_required": 0
           }
         }
       }

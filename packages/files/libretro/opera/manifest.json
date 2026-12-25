@@ -69,7 +69,6 @@
           }
         ],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "opera": {
             "name": "Opera",

@@ -11,8 +11,7 @@
           "doublecherrygb": {
             "name": "DoubleCherryGB",
             "core": "DoubleCherryGB_libretro.so",
-            "config": "DoubleCherryGB",
-            "extra": 1
+            "config": "DoubleCherryGB"
           }
         }
       },
@@ -21,8 +20,7 @@
           "doublecherrygb": {
             "name": "DoubleCherryGB",
             "core": "DoubleCherryGB_libretro.so",
-            "config": "DoubleCherryGB",
-            "extra": 1
+            "config": "DoubleCherryGB"
           }
         }
       }

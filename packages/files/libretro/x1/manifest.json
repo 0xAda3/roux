@@ -25,7 +25,6 @@
           }
         ],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "x millennium": {
             "name": "X Millennium",

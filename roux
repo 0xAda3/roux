@@ -486,7 +486,7 @@ ROUX_MAIN() {
 			[ $# -gt 0 ] || USAGE
 			ROUX_FRESH plan $(for P in "$@"; do case "$P" in @*) ROUX_SET_PACKAGES "${P#@}" ;; *) printf '%s\n' "$P" ;; esac; done)
 			;;
-		rebuild) [ $# -gt 0 ] || USAGE; for P in "$@"; do ROUX_CLEAN "$P"; ROUX_BUILD "$P"; done ;;
+		rebuild) [ $# -gt 0 ] || USAGE; for P in "$@"; do ROUX_CLEAN "$P"; done; ROUX_BUILD_MANY "$@" ;;
 		toolchain) ROUX_BUILD_MANY toolchain ;;
 		fetch) [ $# -gt 0 ] || USAGE; for P in "$@"; do ROUX_LOAD_RECIPE "$P"; ROUX_FETCH; done ;;
 		fetch-all) ROUX_FETCH_ALL ;;

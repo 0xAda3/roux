@@ -1,0 +1,543 @@
+Flip the screen from the blitter thread in the H700 Mali fbdev driver.
+
+libmali flips the screen from its only submission thread, and that call waits for the refresh, so
+all other drawing waited too. The blitter now draws into the spare screen page itself with a high
+priority context and does the flip. Light frames still start at the refresh, heavy ones start at once,
+and one frame is queued ahead while frames run late. It falls back to the window surface when the
+screen cannot be exported.
+
+diff -ruN a/src/video/mali-fbdev/SDL_maliblitter.c b/src/video/mali-fbdev/SDL_maliblitter.c
+--- a/src/video/mali-fbdev/SDL_maliblitter.c
++++ b/src/video/mali-fbdev/SDL_maliblitter.c
+@@ -7,6 +7,36 @@
+ 
+ #define MAX_CONFIGS 128
+ 
++#define ON_TIME_MIN 120
++#define ON_TIME_MAX 3840
++
++enum
++{
++    LOAD_LIGHT,
++    LOAD_HEAVY,
++    LOAD_LATE
++};
++
++#ifndef EGL_CONTEXT_PRIORITY_LEVEL_IMG
++#define EGL_CONTEXT_PRIORITY_LEVEL_IMG 0x3100
++#define EGL_CONTEXT_PRIORITY_HIGH_IMG  0x3101
++#endif
++
++#ifndef EGL_LINUX_DMA_BUF_EXT
++#define EGL_LINUX_DMA_BUF_EXT          0x3270
++#define EGL_LINUX_DRM_FOURCC_EXT       0x3271
++#define EGL_DMA_BUF_PLANE0_FD_EXT      0x3272
++#define EGL_DMA_BUF_PLANE0_OFFSET_EXT  0x3273
++#define EGL_DMA_BUF_PLANE0_PITCH_EXT   0x3274
++#endif
++
++struct mali_fb_dmabuf_export
++{
++    __u32 fd;
++    __u32 flags;
++};
++#define MALI_FBIOGET_DMABUF _IOR('F', 0x21, struct mali_fb_dmabuf_export)
++
+ /* used to simplify code */
+ static const GLchar *blit_vert_fmt =
+ "#version 100\n"
+@@ -89,6 +119,7 @@
+ 
+     EGLint context_attribs[] = {
+         EGL_CONTEXT_CLIENT_VERSION, 2,
++        EGL_CONTEXT_PRIORITY_LEVEL_IMG, EGL_CONTEXT_PRIORITY_HIGH_IMG,
+ 	    EGL_NONE
+     };
+ 
+@@ -116,6 +147,12 @@
+                                       configs[0],
+                                       EGL_NO_CONTEXT, context_attribs);
+     if (blitter->gl_context == EGL_NO_CONTEXT) {
++        context_attribs[2] = EGL_NONE;
++        blitter->gl_context = blitter->eglCreateContext(blitter->egl_display,
++                                          configs[0],
++                                          EGL_NO_CONTEXT, context_attribs);
++    }
++    if (blitter->gl_context == EGL_NO_CONTEXT) {
+         SDL_EGL_SetError("mali-fbdev: Could not create EGL context", "eglCreateContext");
+         return 0;
+     }
+@@ -233,6 +270,88 @@
+     blitter->glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, surf->egl_image);
+ }
+ 
++static void MALI_BlitterCloseScreen(MALI_Blitter *blitter)
++{
++    if (blitter->fb_fd < 0) {
++        return;
++    }
++
++    blitter->glBindFramebuffer(GL_FRAMEBUFFER, 0);
++    for (int i = 0; i < SDL_arraysize(blitter->pages); i++) {
++        MALI_ScreenPage *page = &blitter->pages[i];
++        blitter->glDeleteFramebuffers(1, &page->framebuffer);
++        blitter->glDeleteTextures(1, &page->texture);
++        if (page->egl_image != EGL_NO_IMAGE_KHR) {
++            blitter->eglDestroyImageKHR(blitter->egl_display, page->egl_image);
++        }
++    }
++    SDL_zeroa(blitter->pages);
++
++    if (blitter->fb_dmabuf >= 0) {
++        close(blitter->fb_dmabuf);
++    }
++    close(blitter->fb_fd);
++    blitter->fb_dmabuf = -1;
++    blitter->fb_fd = -1;
++}
++
++static int MALI_BlitterOpenScreen(MALI_Blitter *blitter)
++{
++    struct mali_fb_dmabuf_export dmabuf = { (__u32)-1, 0 };
++    struct fb_var_screeninfo *info = &blitter->fb_info;
++    struct fb_fix_screeninfo fixed;
++
++    blitter->fb_dmabuf = -1;
++    blitter->fb_fd = open("/dev/fb0", O_RDWR | O_CLOEXEC, 0);
++    if (blitter->fb_fd < 0) {
++        return 0;
++    }
++
++    if (ioctl(blitter->fb_fd, FBIOGET_VSCREENINFO, info) < 0 || ioctl(blitter->fb_fd, FBIOGET_FSCREENINFO, &fixed) < 0 ||
++        info->bits_per_pixel != 32 || info->red.offset != 16 || info->blue.offset != 0 ||
++        info->xres != (__u32)blitter->viewport_width || info->yres != (__u32)blitter->viewport_height ||
++        info->yres_virtual < info->yres * SDL_arraysize(blitter->pages) ||
++        ioctl(blitter->fb_fd, MALI_FBIOGET_DMABUF, &dmabuf) < 0) {
++        MALI_BlitterCloseScreen(blitter);
++        return 0;
++    }
++
++    blitter->fb_dmabuf = (int)dmabuf.fd;
++    blitter->fb_page = info->yoffset >= info->yres ? 1 : 0;
++
++    for (int i = 0; i < SDL_arraysize(blitter->pages); i++) {
++        MALI_ScreenPage *page = &blitter->pages[i];
++        const EGLint attribs[] = {
++            EGL_WIDTH, (EGLint)info->xres,
++            EGL_HEIGHT, (EGLint)info->yres,
++            EGL_LINUX_DRM_FOURCC_EXT, DRM_FORMAT_ARGB8888,
++            EGL_DMA_BUF_PLANE0_FD_EXT, blitter->fb_dmabuf,
++            EGL_DMA_BUF_PLANE0_OFFSET_EXT, (EGLint)(fixed.line_length * info->yres * i),
++            EGL_DMA_BUF_PLANE0_PITCH_EXT, (EGLint)fixed.line_length,
++            EGL_NONE
++        };
++
++        page->egl_image = blitter->eglCreateImageKHR(blitter->egl_display, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, NULL, attribs);
++        if (page->egl_image == EGL_NO_IMAGE_KHR) {
++            MALI_BlitterCloseScreen(blitter);
++            return 0;
++        }
++
++        blitter->glGenTextures(1, &page->texture);
++        blitter->glBindTexture(GL_TEXTURE_2D, page->texture);
++        blitter->glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, page->egl_image);
++        blitter->glGenFramebuffers(1, &page->framebuffer);
++        blitter->glBindFramebuffer(GL_FRAMEBUFFER, page->framebuffer);
++        blitter->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, page->texture, 0);
++        if (blitter->glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
++            MALI_BlitterCloseScreen(blitter);
++            return 0;
++        }
++    }
++
++    return 1;
++}
++
+ static int
+ MALI_InitBlitterContext(SDL_VideoDevice *_this, MALI_Blitter *blitter, SDL_WindowData *windata, NativeWindowType nw, int rotation)
+ {
+@@ -328,6 +447,11 @@
+     );
+ 
+     /* Setup viewport, projection, scale, texture size */
++    if (MALI_BlitterOpenScreen(blitter)) {
++        for (int i = 0; i < 4; i++) {
++            blitter->mat_projection[i][1] = -blitter->mat_projection[i][1];
++        }
++    }
+     blitter->glViewport(0, 0, blitter->viewport_width, blitter->viewport_height);
+     blitter->glUniformMatrix4fv(blitter->loc_uProj, 1, 0, (GLfloat*)blitter->mat_projection);
+     blitter->glUniform2f(blitter->loc_uScale, scale[0], scale[1]);
+@@ -373,6 +497,8 @@
+         }
+     }
+ 
++    MALI_BlitterCloseScreen(blitter);
++
+     /* Tear down egl */
+     blitter->eglMakeCurrent(blitter->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+     blitter->eglDestroySurface(blitter->egl_display, blitter->egl_surface);
+@@ -427,6 +553,132 @@
+     return !fail;
+ }
+ 
++static Uint64 MALI_BlitterFlip(MALI_Blitter *blitter, Uint64 taken)
++{
++    Uint64 drawn;
++    EGLSyncKHR fence = blitter->eglCreateSyncKHR(blitter->egl_display, EGL_SYNC_FENCE_KHR, NULL);
++
++    blitter->eglClientWaitSyncKHR(blitter->egl_display, fence, EGL_SYNC_FLUSH_COMMANDS_BIT_KHR, EGL_FOREVER_NV);
++    blitter->eglDestroySyncKHR(blitter->egl_display, fence);
++    drawn = SDL_GetTicksNS() - taken;
++
++    blitter->fb_info.yoffset = blitter->fb_info.yres * blitter->fb_page;
++    if (ioctl(blitter->fb_fd, FBIOPAN_DISPLAY, &blitter->fb_info) < 0) {
++        SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "mali-fbdev: Could not flip the screen");
++    }
++
++    return drawn;
++}
++
++static void MALI_BlitterMeasure(MALI_Blitter *blitter)
++{
++    const Uint64 now = SDL_GetTicksNS();
++    const Uint64 interval = now - blitter->last_flip;
++
++    blitter->last_flip = now;
++    if (blitter->flips < 2) {
++        blitter->flips++;
++    } else if (interval * 10 > blitter->period * 7 && interval * 10 < blitter->period * 13) {
++        blitter->period = (blitter->period * 15 + interval) / 16;
++    }
++}
++
++static void MALI_BlitterRaiseLoad(MALI_Blitter *blitter, int load)
++{
++    if (blitter->load >= load) {
++        return;
++    }
++
++    if (blitter->frames_since_lower < blitter->on_time_needed * 4) {
++        blitter->on_time_needed = SDL_min(blitter->on_time_needed * 2, ON_TIME_MAX);
++    } else {
++        blitter->on_time_needed = ON_TIME_MIN;
++    }
++    blitter->load = load;
++    blitter->on_time = 0;
++}
++
++static void MALI_BlitterWaitTurn(MALI_Blitter *blitter)
++{
++    const Uint64 deadline = blitter->last_return + blitter->period + blitter->period / 4;
++
++    while (blitter->load != LOAD_LATE && (blitter->busy || blitter->pending)) {
++        const Uint64 now = SDL_GetTicksNS();
++
++        if (blitter->fb_fd < 0 || blitter->flips < 2) {
++            SDL_WaitCondition(blitter->done, blitter->mutex);
++        } else if (now < deadline) {
++            SDL_WaitConditionTimeout(blitter->done, blitter->mutex, (Sint32)SDL_NS_TO_MS(deadline - now) + 1);
++        } else {
++            MALI_BlitterRaiseLoad(blitter, LOAD_LATE);
++        }
++    }
++
++    while (blitter->pending) {
++        SDL_WaitCondition(blitter->done, blitter->mutex);
++    }
++}
++
++static void MALI_BlitterNoteOnTime(MALI_Blitter *blitter, EGLSyncKHR fence)
++{
++    if (blitter->eglClientWaitSyncKHR(blitter->egl_display, fence, 0, 0) == EGL_CONDITION_SATISFIED_KHR) {
++        blitter->on_time++;
++    } else {
++        blitter->on_time = 0;
++    }
++}
++
++static void MALI_BlitterCheckLoad(MALI_Blitter *blitter, EGLSyncKHR fence)
++{
++    if (blitter->load == LOAD_HEAVY) {
++        MALI_BlitterNoteOnTime(blitter, fence);
++    }
++
++    if (blitter->on_time < blitter->on_time_needed) {
++        return;
++    }
++
++    blitter->load--;
++    blitter->on_time = 0;
++    blitter->frames_since_lower = 0;
++    while (blitter->busy) {
++        SDL_WaitCondition(blitter->done, blitter->mutex);
++    }
++}
++
++EGLSyncKHR MALI_BlitterSubmit(MALI_Blitter *blitter, void (*flush)(void))
++{
++    struct SDL_EGL_VideoData *egl_data = blitter->_this->egl_data;
++    EGLSyncKHR fence = EGL_NO_SYNC;
++    int submitted;
++
++    SDL_LockMutex(blitter->mutex);
++    submitted = blitter->load != LOAD_LIGHT || blitter->fb_fd < 0 || egl_data->egl_swapinterval == 0;
++    if (submitted) {
++        SDL_UnlockMutex(blitter->mutex);
++        fence = egl_data->eglCreateSyncKHR(egl_data->egl_display, EGL_SYNC_FENCE_KHR, NULL);
++        flush();
++        SDL_LockMutex(blitter->mutex);
++    }
++
++    if (blitter->fb_fd < 0 || egl_data->egl_swapinterval != 0) {
++        MALI_BlitterWaitTurn(blitter);
++    }
++
++    if (!submitted) {
++        fence = egl_data->eglCreateSyncKHR(egl_data->egl_display, EGL_SYNC_FENCE_KHR, NULL);
++        flush();
++    } else if (blitter->load != LOAD_LIGHT && egl_data->egl_swapinterval != 0) {
++        MALI_BlitterCheckLoad(blitter, fence);
++    }
++
++    if (blitter->frames_since_lower < ON_TIME_MAX * 4) {
++        blitter->frames_since_lower++;
++    }
++
++    return fence;
++}
++
+ static int SDLCALL MALI_BlitterThread(void *data)
+ {
+     int prevSwapInterval = -1;
+@@ -438,6 +690,8 @@
+     SDL_DisplayData *dispdata = SDL_GetDisplayDriverData(SDL_GetPrimaryDisplay());
+     unsigned int page;
+     MALI_EGL_Surface *current_surface = NULL;
++    EGLSyncKHR fence = EGL_NO_SYNC;
++    Uint64 taken = 0, drawn = 0;
+     
+     blitter->failed = !MALI_Blitter_LoadFuncs(blitter);
+ 
+@@ -446,11 +700,15 @@
+     SDL_SignalCondition(blitter->cond);
+ 
+     for (;;) {
+-        SDL_WaitCondition(blitter->cond, blitter->mutex);        
++        while (!blitter->pending && SDL_GetAtomicInt(&blitter->thread_stop) == 0) {
++            SDL_WaitCondition(blitter->cond, blitter->mutex);
++        }
+ 
+         // A thread stop can be either due to reconfigure requested, or due to
+         // SDL teardown, in both cases, we will destroy some resources.
+         const int stop = SDL_GetAtomicInt(&blitter->thread_stop);
++        blitter->pending = 0;
++        SDL_SignalCondition(blitter->done);
+         if (stop != 0) {
+             if (blitter->was_initialized) {
+                 MALI_DeinitBlitterContext(_this, blitter);
+@@ -503,11 +761,20 @@
+ 
+         /* select surface to wait and blit */
+         current_surface = &windata->surface[windata->front_buffer];
++        fence = current_surface->egl_fence;
++        current_surface->egl_fence = EGL_NO_SYNC;
++        blitter->busy = 1;
++        if (blitter->load == LOAD_LATE) {
++            MALI_BlitterNoteOnTime(blitter, fence);
++        }
++        SDL_UnlockMutex(blitter->mutex);
++        taken = SDL_GetTicksNS();
++        drawn = 0;
+ 
+         /* wait for fence and flip display */
+         if (blitter->eglClientWaitSyncKHR(
+             blitter->egl_display,
+-            current_surface->egl_fence, 
++            fence,
+             0,
+             EGL_FOREVER_NV))
+         {
+@@ -515,8 +782,12 @@
+                 JohnnyonFlame: Mali bug. If we don't manually destroy the fence here
+                 this is going to leak and crash.
+             */
+-            blitter->eglDestroySyncKHR(blitter->egl_display, current_surface->egl_fence);
+-            current_surface->egl_fence = EGL_NO_SYNC;
++            blitter->eglDestroySyncKHR(blitter->egl_display, fence);
++
++            if (blitter->fb_fd >= 0) {
++                blitter->fb_page = !blitter->fb_page;
++                blitter->glBindFramebuffer(GL_FRAMEBUFFER, blitter->pages[blitter->fb_page].framebuffer);
++            }
+ 
+             /* Discarding previous data... */
+             blitter->glClear(GL_COLOR_BUFFER_BIT);
+@@ -525,15 +796,25 @@
+             MALI_Blitter_Blit(_this, blitter, current_surface->texture);
+ 
+             /* Perform the final buffer swap. */
+-            if (!(blitter->eglSwapBuffers(blitter->egl_display, blitter->egl_surface))) {
++            if (blitter->fb_fd >= 0) {
++                drawn = MALI_BlitterFlip(blitter, taken);
++            } else if (!(blitter->eglSwapBuffers(blitter->egl_display, blitter->egl_surface))) {
+                 SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "eglSwapBuffers failed");
+             }
+         }
+         else
+         {
+-            SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "Sync %p failed.", current_surface->egl_fence);
++            SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "Sync %p failed.", fence);
+         }
+-    }    
++
++        SDL_LockMutex(blitter->mutex);
++        MALI_BlitterMeasure(blitter);
++        if (blitter->fb_fd >= 0 && drawn > blitter->period / 5 * 3) {
++            MALI_BlitterRaiseLoad(blitter, LOAD_HEAVY);
++        }
++        blitter->busy = 0;
++        SDL_SignalCondition(blitter->done);
++    }
+ 
+     /* Signal thread done */
+     SDL_UnlockMutex(blitter->mutex);
+@@ -548,6 +829,11 @@
+     SDL_SetAtomicInt(&blitter->thread_stop, 1);
+     blitter->mutex = SDL_CreateMutex();
+     blitter->cond = SDL_CreateCondition();
++    blitter->done = SDL_CreateCondition();
++    blitter->on_time_needed = ON_TIME_MIN;
++    blitter->frames_since_lower = ON_TIME_MAX * 4;
++    blitter->fb_fd = -1;
++    blitter->fb_dmabuf = -1;
+     blitter->thread = SDL_CreateThread(MALI_BlitterThread, "MALI_BlitterThread", blitter);
+ }
+ 
+@@ -574,6 +860,9 @@
+     blitter->plane_height = window->h;
+     blitter->plane_pitch = dispdata->stride;
+     blitter->rotation = dispdata->rotation;
++    blitter->flips = 0;
++    blitter->load = LOAD_LIGHT;
++    blitter->period = (Uint64)(SDL_NS_PER_SECOND / display->desktop_mode.refresh_rate);
+ blit_reconfig_done:
+     SDL_UnlockMutex(blitter->mutex);
+ }
+@@ -614,6 +903,7 @@
+     blitter->thread = NULL;
+     SDL_DestroyMutex(blitter->mutex);
+     SDL_DestroyCondition(blitter->cond);
++    SDL_DestroyCondition(blitter->done);
+     if (blitter->gles2_obj)
+         SDL_UnloadObject(blitter->gles2_obj);
+     if (blitter->egl_obj)
+diff -ruN a/src/video/mali-fbdev/SDL_maliblitter_gles_funcs.h b/src/video/mali-fbdev/SDL_maliblitter_gles_funcs.h
+--- a/src/video/mali-fbdev/SDL_maliblitter_gles_funcs.h
++++ b/src/video/mali-fbdev/SDL_maliblitter_gles_funcs.h
+@@ -18,7 +18,7 @@
+ SDL_PROC(void, glEnable, (GLenum))
+ SDL_PROC(void, glEnableVertexAttribArray, (GLuint))
+ // SDL_PROC(void, glFinish, (void))
+-// SDL_PROC(void, glGenFramebuffers, (GLsizei, GLuint *))
++SDL_PROC(void, glGenFramebuffers, (GLsizei, GLuint *))
+ SDL_PROC(void, glGenTextures, (GLsizei, GLuint *))
+ // SDL_PROC(const GLubyte *, glGetString, (GLenum))
+ SDL_PROC(GLenum, glGetError, (void))
+@@ -43,10 +43,10 @@
+ SDL_PROC(void, glUseProgram, (GLuint))
+ SDL_PROC(void, glVertexAttribPointer, (GLuint, GLint, GLenum, GLboolean, GLsizei, const void *))
+ SDL_PROC(void, glViewport, (GLint, GLint, GLsizei, GLsizei))
+-// SDL_PROC(void, glBindFramebuffer, (GLenum, GLuint))
+-// SDL_PROC(void, glFramebufferTexture2D, (GLenum, GLenum, GLenum, GLuint, GLint))
+-// SDL_PROC(GLenum, glCheckFramebufferStatus, (GLenum))
+-// SDL_PROC(void, glDeleteFramebuffers, (GLsizei, const GLuint *))
++SDL_PROC(void, glBindFramebuffer, (GLenum, GLuint))
++SDL_PROC(void, glFramebufferTexture2D, (GLenum, GLenum, GLenum, GLuint, GLint))
++SDL_PROC(GLenum, glCheckFramebufferStatus, (GLenum))
++SDL_PROC(void, glDeleteFramebuffers, (GLsizei, const GLuint *))
+ SDL_PROC(GLint, glGetAttribLocation, (GLuint, const GLchar *))
+ SDL_PROC(void, glGetProgramInfoLog, (GLuint, GLsizei, GLsizei*, GLchar*))
+ SDL_PROC(void, glGenBuffers, (GLsizei, GLuint *))
+diff -ruN a/src/video/mali-fbdev/SDL_maliblitter.h b/src/video/mali-fbdev/SDL_maliblitter.h
+--- a/src/video/mali-fbdev/SDL_maliblitter.h
++++ b/src/video/mali-fbdev/SDL_maliblitter.h
+@@ -9,6 +9,13 @@
+ 
+ #include "SDL_malivideo.h"
+ 
++typedef struct MALI_ScreenPage
++{
++    EGLImageKHR egl_image;
++    GLuint texture;
++    GLuint framebuffer;
++} MALI_ScreenPage;
++
+ typedef struct MALI_Blitter
+ {
+     SDL_VideoDevice *_this;
+@@ -26,6 +33,7 @@
+ 
+     SDL_Mutex *mutex;
+     SDL_Condition *cond;
++    SDL_Condition *done;
+     SDL_Thread *thread;
+     SDL_AtomicInt thread_stop;
+     int rotation;
+@@ -33,6 +41,23 @@
+     int was_initialized;
+     int failed;
+ 
++    int fb_fd;
++    int fb_dmabuf;
++    int fb_page;
++    struct fb_var_screeninfo fb_info;
++    MALI_ScreenPage pages[2];
++
++    int pending;
++    int busy;
++    int flips;
++    int load;
++    int on_time;
++    int on_time_needed;
++    int frames_since_lower;
++    Uint64 last_return;
++    Uint64 last_flip;
++    Uint64 period;
++
+ #define SDL_PROC(ret, func, params) ret (APIENTRY *func) params;
+ #include "SDL_maliblitter_egl_funcs.h"
+ #include "SDL_maliblitter_gles_funcs.h"
+@@ -43,6 +68,7 @@
+ extern void MALI_BlitterReconfigure(SDL_VideoDevice *_this, SDL_Window *window, MALI_Blitter *blitter);
+ extern void MALI_BlitterRelease(SDL_VideoDevice *_this, SDL_Window *window, MALI_Blitter *blitter);
+ extern void MALI_BlitterQuit(MALI_Blitter *blitter);
++extern EGLSyncKHR MALI_BlitterSubmit(MALI_Blitter *blitter, void (*flush)(void));
+ 
+ #endif // SDL_VIDEO_OPENGL_EGL
+ 
+diff -ruN a/src/video/mali-fbdev/SDL_maliopengles.c b/src/video/mali-fbdev/SDL_maliopengles.c
+--- a/src/video/mali-fbdev/SDL_maliopengles.c
++++ b/src/video/mali-fbdev/SDL_maliopengles.c
+@@ -71,11 +71,7 @@
+         return SDL_EGL_SwapBuffers(_this, windowdata->egl_surface);
+     }
+ 
+-    windowdata->glFlush();
+-
+-    SDL_LockMutex(blitter->mutex);
+-
+-    windowdata->surface[windowdata->back_buffer].egl_fence = _this->egl_data->eglCreateSyncKHR(_this->egl_data->egl_display, EGL_SYNC_FENCE_KHR, NULL);
++    windowdata->surface[windowdata->back_buffer].egl_fence = MALI_BlitterSubmit(blitter, windowdata->glFlush);
+ 
+     prev = windowdata->queued_buffer;
+     windowdata->queued_buffer = windowdata->back_buffer;
+@@ -90,6 +86,8 @@
+     windowdata->egl_surface = surf;
+     r = _this->egl_data->eglMakeCurrent(_this->egl_data->egl_display, surf, surf, (EGLContext)_this->current_glctx);
+ 
++    blitter->pending = 1;
++    blitter->last_return = SDL_GetTicksNS();
+     SDL_SignalCondition(blitter->cond);
+     SDL_UnlockMutex(blitter->mutex);
+ 

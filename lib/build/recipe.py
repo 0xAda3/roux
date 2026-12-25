@@ -286,8 +286,9 @@ def parse(path):
             fail(path, f"optional {word} must also be in depends")
     upstream = recipe.get("upstream", "").split()
     if upstream and not (upstream == ["none"] or (upstream[0] == "release-monitoring" and len(upstream) == 2)
+                         or (upstream[0] == "page" and len(upstream) == 2 and upstream[1].startswith("https://"))
                          or (upstream[0].startswith("https://") and len(upstream) <= 2)):
-        fail(path, "upstream is none, release-monitoring NAME, or a git URL with an optional tag prefix or branch:NAME")
+        fail(path, "upstream is none, release-monitoring NAME, page URL, or a git URL with an optional tag prefix or branch:NAME")
     if recipe.get("per_platform", "no") not in ("yes", "no"):
         fail(path, "per_platform must be yes or no")
     if any(site in address for site in ("buildroot.net", "buildroot.org") for address in (url, mirror)):

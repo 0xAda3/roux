@@ -12,8 +12,7 @@
             "name": "Snes9x 2005",
             "core": "snes9x2005_libretro.so",
             "config": "Snes9x 2005",
-            "bios_required": 0,
-            "extra": 1
+            "bios_required": 0
           }
         }
       }

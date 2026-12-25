@@ -6,8 +6,7 @@
           "openbor v7142 - standalone": {
             "name": "OpenBOR v7142 - Standalone",
             "core": "ext-openbor7142",
-            "launcher": "openbor.sh",
-            "stage_overlay": 1
+            "launcher": "openbor.sh"
           }
         }
       }

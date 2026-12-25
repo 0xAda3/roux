@@ -1,9 +1,9 @@
 import os
 import shlex
-import subprocess
 import sys
 import time
 
+from board import Board
 from memory import available_mib, job_limit, memory_problem, reserve_mib, wait_until_clear
 from pool import Pool, supported
 
@@ -82,10 +82,11 @@ def urgency(graph, usual):
     return found
 
 
-def progress(graph, done, running, slots, total, usual, pace):
+def progress(board, graph, done, running, slots, total, usual, pace):
     left = {name: usual.get(name, 60) for name in graph if name not in done}
     for name, (_, _, began) in running.items():
-        left[name] = max(5, left[name] - (time.monotonic() - began) / pace)
+        spent = (time.monotonic() - began) / pace
+        left[name] = max(5, left[name] - spent if spent < left[name] else spent / 4)
     chains = {}
 
     def chain(name):
@@ -98,7 +99,7 @@ def progress(graph, done, running, slots, total, usual, pace):
     minutes = max(1, round(seconds / 60))
     when = f"{minutes // 60} h {minutes % 60} min" if minutes >= 60 else f"{minutes} min"
     line = f">>> Progress: {total - len(left)} of {total} packages, about {when} left"
-    print(line, flush=True)
+    board.say(line)
     if os.environ.get("ROUX_INSTANCE"):
         try:
             with open(os.path.join(os.environ["ROUX_ROOT"], ".state/log"), "a", encoding="utf-8") as handle:
@@ -121,6 +122,7 @@ def main():
     total, usual, spent, expected = len(graph) - len(done), usual_times(), 0, 0
     urgent = urgency(graph, usual)
     pool = Pool(jobs) if total and not os.environ.get("ROUX_JOB_POOL") and supported() else None
+    board = Board()
     while len(done) < len(graph):
         if pool and not running:
             pool.refill()
@@ -145,14 +147,14 @@ def main():
                 env.update(ROUX_WORKER_JOBS=str(max(1, jobs // (len(running) + len(batch) - index))), ROUX_JOB_POOL=pool.path)
             else:
                 env.pop("ROUX_JOB_POOL", None)
-            running[name] = subprocess.Popen(command + [name], env=env), count, time.monotonic()
+            running[name] = board.start(name, command + [name], env), count, time.monotonic()
             free -= count
             if pool:
                 pool.started()
         if not running:
             break
         if total > 1:
-            progress(graph, done | blocked | set(failed), running, slots, total, usual, min(3, max(0.3, (spent + 60) / (expected + 60))))
+            progress(board, graph, done | blocked | set(failed), running, slots, total, usual, min(3, max(0.3, (spent + 60) / (expected + 60))))
         # Readiness cannot change until a worker exits or a pause ends.
         held = os.path.exists(PAUSED)
         while all(process.poll() is None for process, _, _ in running.values()):
@@ -166,6 +168,7 @@ def main():
             if code is None:
                 continue
             del running[name]
+            board.finish(name)
             if pool:
                 pool.finished()
             if code == 0:
@@ -181,6 +184,7 @@ def main():
                 failed.append(name)
                 blocked = blocked_by(graph, failed)
 
+    board.close()
     if pool:
         pool.close()
     if longest:

@@ -49,7 +49,6 @@
           }
         ],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "fuse": {
             "name": "Fuse",

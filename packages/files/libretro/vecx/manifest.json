@@ -17,7 +17,6 @@
         ],
         "bios": [],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "vecx": {
             "name": "vecx",

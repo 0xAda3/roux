@@ -50,7 +50,6 @@
           }
         ],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "bk": {
             "name": "BK",

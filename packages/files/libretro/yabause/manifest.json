@@ -11,8 +11,7 @@
           "yabause": {
             "name": "Yabause",
             "core": "yabause_libretro.so",
-            "config": "Yabause",
-            "extra": 1
+            "config": "Yabause"
           }
         }
       }

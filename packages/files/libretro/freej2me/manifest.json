@@ -18,7 +18,6 @@
         ],
         "bios": [],
         "runtime": "libretro",
-        "extra": 0,
         "libretro": {
           "freej2me": {
             "name": "FreeJ2ME",

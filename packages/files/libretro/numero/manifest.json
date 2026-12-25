@@ -29,7 +29,6 @@
           }
         ],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "numero": {
             "name": "Numero",

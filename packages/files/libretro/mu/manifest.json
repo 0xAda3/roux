@@ -37,7 +37,6 @@
           }
         ],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "mu": {
             "name": "Mu",

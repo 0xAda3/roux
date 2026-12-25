@@ -16,7 +16,6 @@
         ],
         "bios": [],
         "runtime": "libretro",
-        "extra": 1,
         "libretro": {
           "virtual jaguar": {
             "name": "Virtual Jaguar",

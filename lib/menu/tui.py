@@ -1532,6 +1532,9 @@ class Tail:
             phase = BUILD_PHASE.match(segment)
             if phase and phase[1] in self.building:
                 self.phases[phase[1]] = phase[2]
+                record = self.building[phase[1]]
+                record[0] = f"{record[1]} · {phase[2]}"
+                return
             success = BUILT.match(segment)
             done = success or FAILED.match(segment)
             if done:
@@ -1541,12 +1544,10 @@ class Tail:
                 else:
                     self.failed += 1
             record = self.building.pop(done.group(2), None) if done else None
-            if done and self.phases.pop(done.group(2), None):
-                # Keep completion after the package's phase announcements.
-                self.lines.append([segment])
-                return
+            if done:
+                self.phases.pop(done.group(2), None)
             if record is not None:
-                start = BUILDING.match(record[0])
+                start = BUILDING.match(record[1])
                 what = (start.group(2) + (start.group(3) or "")).split(" (")[0]
                 if success:
                     record[0] = f"{start.group(1) or ''}✓ Built {what} in {done.group(3)}"
@@ -1562,7 +1563,7 @@ class Tail:
                     self.lines.pop()
             start = BUILDING.match(segment)
             if start:
-                record = [segment]
+                record = [segment, segment]
                 self.building[start.group(2)] = record
                 self.since[start.group(2)] = time.time()
                 self.lines.append(record)
@@ -1754,7 +1755,7 @@ def run_follow(screen, title, path, pid, package=False):
         if fact:
             out.append(f" {C['dim']}{fit(fact, columns - 2)}{RESET}")
         height = rows - len(out) - 2
-        confirm = hold and not running
+        confirm = hold and not running and not cancelling[0]
         if confirm:
             height -= 2
         if changed or last_view != (columns, height, back):
@@ -1778,7 +1779,7 @@ def run_follow(screen, title, path, pid, package=False):
         controls = "Esc overview" if package else ("Tab package   Enter log" if tail.logs else "" if watching else "Ctrl+C cancel")
         if watching and not package:
             controls += "   Esc leave" if controls else "Esc leave"
-        if hold and not running:
+        if confirm:
             controls = "Enter continue"
         hints = f"{controls}   ↑↓ scroll   ? keys   {where + '   ' if where else ''}Log: "
         out.append(footer(hints + fit_path(path, columns - len(hints) - 10), columns))
@@ -1786,7 +1787,7 @@ def run_follow(screen, title, path, pid, package=False):
         if not running:
             if changed:
                 continue
-            if not hold:
+            if not confirm:
                 return
         key = screen.key(0.1)
         if confirm and (key in ("enter", "esc", "q", "space") or button_click(screen, key, ok_row, ["OK"]) == 0):

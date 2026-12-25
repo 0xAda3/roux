@@ -1,0 +1,34 @@
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
+@@ -136,6 +136,9 @@
+ 
+ 	bufferStorage = (!isGLESX && (numericVersion >= 44)) || Utils::isExtensionSupported(*this, "GL_ARB_buffer_storage") ||
+ 			Utils::isExtensionSupported(*this, "GL_EXT_buffer_storage");
++#if defined(HAVE_OPENGLES2)
++	bufferStorage = false;
++#endif
+ 
+ 	texStorage = (isGLESX && (numericVersion >= 30)) || (!isGLESX && numericVersion >= 42) ||
+ 			Utils::isExtensionSupported(*this, "GL_ARB_texture_storage");
+--- a/Makefile
++++ b/Makefile
+@@ -639,7 +639,7 @@
+ 
+ ifeq ($(HAVE_NEON), 1)
+    COREFLAGS += -DHAVE_NEON -D__ARM_NEON__ -D__NEON_OPT -ftree-vectorize -funsafe-math-optimizations -fno-finite-math-only -DUSE_SSE2NEON
+-   ifeq (,$(filter $(platform),ios-arm64 tvos-arm64))
++   ifeq (,$(findstring arm64,$(platform)))
+       COREFLAGS += -mvectorize-with-neon-quad -ftree-vectorizer-verbose=2
+    endif
+ endif
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -467,7 +467,7 @@
+ 
+ SOURCES_C += $(LIBRETRO_COMM_DIR)/libco/libco.c
+ 
+-ifeq ($(platform), $(filter $(platform), rpi3 rpi4 libnx jetson-xavier))
++ifeq ($(platform), $(filter $(platform), rpi3 rpi4 libnx jetson-xavier arm64_cortex_a53_gles2))
+ 	SOURCES_CXX += $(VIDEODIR_GLIDEN64)/src/CRC32_ARMV8.cpp
+ else
+ 	SOURCES_CXX += $(VIDEODIR_GLIDEN64)/src/CRC_OPT.cpp

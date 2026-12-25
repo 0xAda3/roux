@@ -4,6 +4,7 @@ file = scummvm-9ca99835452e.tar.gz
 sha256 = 8c465cf6cfbb41fd8ec1b882ee8b45a5e7ac7bc2d45db6beec983391ea3861e4
 style = libretro
 depends = toolchain
+extra = scummvm-libretro-common@backends/platform/libretro/deps/libretro-common scummvm-libretro-deps@backends/platform/libretro/deps/libretro-deps
 sysroot = no
 makefile = Makefile
 outputs = scummvm_libretro.so

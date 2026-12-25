@@ -11,8 +11,7 @@
           "parallel n64": {
             "name": "ParaLLel N64",
             "core": "parallel_n64_libretro.so",
-            "config": "ParaLLEl N64",
-            "extra": 1
+            "config": "ParaLLEl N64"
           }
         }
       }

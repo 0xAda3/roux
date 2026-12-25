@@ -40,6 +40,8 @@ How to add, change and update what Roux builds.
   `packages/patches/libretro/<core>/`.
 - Releases build the versions in the recipes. Set `ROUX_CORE_REFRESH=yes`
   to move every core to its newest version first.
+- A core that calls functions none of its libraries provide stops its own
+  build and lists them. Add the library to `depends` and link it.
 - `./roux add-core URL SYSTEM` adds one from its GitHub address, and
   `packages/recipes/libretro/README.md` explains what it writes.
 
@@ -97,6 +99,21 @@ the commit that did it:
   `packages/moves.list` after a source only moves, so nothing rebuilds.
 - `./roux bump NAME...` changes the version, commit and sha256 of each recipe
   together. One that cannot be updated does not stop the rest.
+- Sources in `extra` at the same version as the recipe move with it, or nothing
+  changes. Zulu's three JDK downloads work this way.
+
+## Where updates are found
+
+Roux reads newer versions from the recipe's own GitHub or GitLab repository,
+PyPI, or release-monitoring.org. Add `upstream` when it cannot tell:
+
+- `upstream = https://REPOSITORY` reads another repository's tags. Add a tag
+  prefix, or `branch:NAME` to follow a branch.
+- `upstream = release-monitoring NAME` looks up another project name.
+- `upstream = page URL` reads the newest version of the recipe's file from a
+  download page.
+- `upstream = none` never checks, for sources that only move with another
+  recipe.
 
 ## Pinning a recipe
 

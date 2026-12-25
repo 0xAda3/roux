@@ -1,0 +1,14 @@
+--- a/backends/platform/libretro/scripts/configure_submodules.sh
++++ b/backends/platform/libretro/scripts/configure_submodules.sh
+@@ -44,6 +44,11 @@
+ 
+ cd $SUBMODULES_PATH
+ 
++if [ -d $SUBMODULE_FOLDER ] && [ ! -e $SUBMODULE_FOLDER/.git ]; then
++	echo 0
++	exit 0
++fi
++
+ # Folder exists
+ if [ -d $SUBMODULE_FOLDER ]; then
+ 	# Folder is not our repo, not our commit or not git repo at all, remove and clone (no history) again
