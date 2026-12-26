@@ -128,8 +128,8 @@ int main(int argc, char **argv) {
     const int screen_w = atoi(argv[1]);
     const int screen_h = atoi(argv[2]);
     const double zoom = atof(argv[3]);
-    if (screen_w <= 0 || screen_h <= 0 || zoom < 1.0) {
-        fprintf(stderr, "pngfit: WIDTH and HEIGHT must be positive and ZOOM at least 1\n");
+    if (screen_w <= 0 || screen_h <= 0 || zoom <= 0.0) {
+        fprintf(stderr, "pngfit: WIDTH, HEIGHT and ZOOM must be positive\n");
         return 2;
     }
     int failed = 0;

@@ -100,6 +100,7 @@
     "io_is_busy": "",
     "max_freq": "/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq",
     "min_freq": "/sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq",
+    "min_freq_auto": 0,
     "path_thermal": "",
     "sampling_down_factor": "",
     "sampling_rate": "",

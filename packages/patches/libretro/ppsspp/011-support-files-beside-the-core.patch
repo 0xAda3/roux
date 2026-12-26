@@ -1,0 +1,57 @@
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -1413,9 +1413,27 @@
+ 
+    retro_base_dir /= "PPSSPP";
+ 
+-   // Check if '<system_dir>/PPSSPP/compat.ini' exists, if not we can assume
++   g_Config.currentDirectory = retro_base_dir;
++   g_Config.defaultCurrentDirectory = retro_base_dir;
++   g_Config.memStickDirectory = retro_save_dir;
++   g_Config.internalDataDirectory = retro_base_dir;
++   g_Config.bEnableNetworkChat = false;
++   g_Config.bDiscordRichPresence = false;
++   g_Config.nandRootDirectory = GetSysDirectory(PSPDirectories::DIRECTORY_NAND);
++
++#ifdef __linux__
++   Dl_info core_info;
++   if (dladdr((void *)&retro_init, &core_info) && core_info.dli_fname) {
++      const Path core_assets = Path(core_info.dli_fname).NavigateUp() / "ppsspp";
++      if (File::IsDirectory(core_assets))
++         g_VFS.Register("", new DirectoryReader(core_assets));
++   }
++#endif
++   g_VFS.Register("", new DirectoryReader(retro_base_dir));
++
++   // If compat.ini is neither beside the core nor in '<system_dir>/PPSSPP', we can assume
+    // the user is missing the assets entirely, so let's warn them about it.
+-   if (!File::Exists(Path(retro_base_dir / "compat.ini")))
++   if (!g_VFS.Exists("compat.ini"))
+    {
+       const char* str = "Core system files missing, expect bugs.";
+       unsigned msg_interface_version = 0;
+@@ -1449,24 +1467,6 @@
+                             "the PPSSPP assets: https://docs.libretro.com/library/ppsspp/");
+    }
+ 
+-   g_Config.currentDirectory = retro_base_dir;
+-   g_Config.defaultCurrentDirectory = retro_base_dir;
+-   g_Config.memStickDirectory = retro_save_dir;
+-   g_Config.internalDataDirectory = retro_base_dir;
+-   g_Config.bEnableNetworkChat = false;
+-   g_Config.bDiscordRichPresence = false;
+-   g_Config.nandRootDirectory = GetSysDirectory(PSPDirectories::DIRECTORY_NAND);
+-
+-#ifdef __linux__
+-   Dl_info core_info;
+-   if (dladdr((void *)&retro_init, &core_info) && core_info.dli_fname) {
+-      const Path core_assets = Path(core_info.dli_fname).NavigateUp() / "ppsspp";
+-      if (File::IsDirectory(core_assets))
+-         g_VFS.Register("", new DirectoryReader(core_assets));
+-   }
+-#endif
+-   g_VFS.Register("", new DirectoryReader(retro_base_dir));
+-
+    g_threadManager.Init(cpu_info.num_cores, cpu_info.logical_cpu_count);
+ 
+    pickles_ppsspp_perf_reset();

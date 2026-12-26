@@ -1,0 +1,595 @@
+--- a/assets/compat.ini
++++ b/assets/compat.ini
+@@ -363,6 +363,7 @@
+ # GOW: Chains of Olympus Demo
+ UCUS98705 = true
+ UCED00971 = true
++UCED00970 = true
+ UCUS98713 = true
+ # Daxter
+ UCUS98618 = true
+@@ -927,6 +928,7 @@
+ # GOW: Chains of Olympus Demo
+ UCUS98705 = true
+ UCED00971 = true
++UCED00970 = true
+ UCUS98713 = true
+ 
+ [FramerateHack30]
+@@ -1969,6 +1971,7 @@
+ # GOW: Chains of Olympus Demo
+ UCUS98705 = true
+ UCED00971 = true
++UCED00970 = true
+ UCUS98713 = true
+ 
+ [LoadCLUTFromCurrentFrameOnly]
+@@ -2593,7 +2596,12 @@
+ # GOW: Chains of Olympus Demo
+ UCUS98705 = true
+ UCED00971 = true
++UCED00970 = true
+ UCUS98713 = true
++# Outrun 2006: Coast to Coast
++ULES00262 = true
++ULUS10064 = true
++ULKS46087 = true
+ # Silent Hill: Origins
+ ULES00869 = true
+ ULUS10285 = true
+--- a/Common/CMakeLists.txt
++++ b/Common/CMakeLists.txt
+@@ -21,6 +21,8 @@
+ 		GPU/OpenGL/thin3d_gl.cpp
+ 		GPU/OpenGL/GLMemory.cpp
+ 		GPU/OpenGL/GLMemory.h
++		GPU/OpenGL/GLProgramCache.cpp
++		GPU/OpenGL/GLProgramCache.h
+ 		GPU/OpenGL/GLRenderManager.cpp
+ 		GPU/OpenGL/GLRenderManager.h
+ 		GPU/OpenGL/GLQueueRunner.cpp
+--- a/Common/GPU/OpenGL/GLProgramCache.cpp
++++ b/Common/GPU/OpenGL/GLProgramCache.cpp
+@@ -0,0 +1,184 @@
++#include "ppsspp_config.h"
++
++#include <cstring>
++#include <string>
++
++#include "ext/xxhash.h"
++
++#include "Common/GPU/OpenGL/GLProgramCache.h"
++#include "Common/GPU/OpenGL/GLFeatures.h"
++#include "Common/Log.h"
++
++static constexpr u32 PROGRAM_CACHE_MAGIC = 0x43504C47;
++static constexpr u32 PROGRAM_CACHE_VERSION = 1;
++static constexpr u64 PROGRAM_CACHE_MAX_SIZE = 32 * 1024 * 1024;
++
++struct ProgramCacheHeader {
++	u32 magic;
++	u32 version;
++	u64 driver;
++};
++
++struct ProgramCacheRecord {
++	u64 key;
++	u64 checksum;
++	u32 format;
++	u32 size;
++};
++
++void GLProgramCache::SetPath(const Path &path) {
++	std::lock_guard<std::mutex> lock(pathMutex_);
++	newPath_ = path;
++	pathChanged_ = true;
++}
++
++u64 GLProgramCache::DriverHash() const {
++	std::string id;
++	for (GLenum name : { GL_VENDOR, GL_RENDERER, GL_VERSION }) {
++		const char *str = (const char *)glGetString(name);
++		id += str ? str : "";
++		id += '\n';
++	}
++	return XXH3_64bits(id.data(), id.size());
++}
++
++bool GLProgramCache::Begin() {
++	Path path;
++	{
++		std::lock_guard<std::mutex> lock(pathMutex_);
++		if (!pathChanged_) {
++			return active_;
++		}
++		pathChanged_ = false;
++		path = newPath_;
++	}
++	if (path == path_) {
++		return active_;
++	}
++	End();
++	path_ = path;
++
++#if defined(USING_GLES2) && !PPSSPP_PLATFORM(IOS)
++	if (!path.Valid() || !gl_extensions.GLES3) {
++		return false;
++	}
++	GLint formats = 0;
++	glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, &formats);
++	if (formats <= 0) {
++		return false;
++	}
++	ReadEntries(path);
++	active_ = file_.IsOpen();
++#endif
++	return active_;
++}
++
++void GLProgramCache::End() {
++	file_.Close();
++	entries_.clear();
++	path_ = Path();
++	active_ = false;
++}
++
++void GLProgramCache::ReadEntries(const Path &path) {
++	const u64 driver = DriverHash();
++	bool intact = false;
++
++	File::IOFile in(path, "rb");
++	if (in.IsOpen()) {
++		const u64 size = in.GetSize();
++		ProgramCacheHeader header;
++		if (size <= PROGRAM_CACHE_MAX_SIZE && in.ReadArray(&header, 1) && header.magic == PROGRAM_CACHE_MAGIC && header.version == PROGRAM_CACHE_VERSION && header.driver == driver) {
++			u64 pos = sizeof(header);
++			ProgramCacheRecord record;
++			while (pos + sizeof(record) <= size && in.ReadArray(&record, 1)) {
++				pos += sizeof(record);
++				if (record.size > size - pos) {
++					break;
++				}
++				Entry entry;
++				entry.format = record.format;
++				entry.data.resize(record.size);
++				if (!in.ReadArray(entry.data.data(), entry.data.size()) || XXH3_64bits(entry.data.data(), entry.data.size()) != record.checksum) {
++					break;
++				}
++				pos += record.size;
++				entries_[record.key] = std::move(entry);
++				intact = pos == size;
++			}
++		}
++		in.Close();
++	}
++
++	if (intact) {
++		file_.Open(path, "ab");
++		return;
++	}
++
++	if (!file_.Open(path, "wb")) {
++		return;
++	}
++	const ProgramCacheHeader header{ PROGRAM_CACHE_MAGIC, PROGRAM_CACHE_VERSION, driver };
++	file_.WriteArray(&header, 1);
++	for (const auto &iter : entries_) {
++		WriteEntry(iter.first, iter.second);
++	}
++	file_.Flush();
++}
++
++bool GLProgramCache::WriteEntry(u64 key, const Entry &entry) {
++	const ProgramCacheRecord record{ key, XXH3_64bits(entry.data.data(), entry.data.size()), entry.format, (u32)entry.data.size() };
++	return file_.WriteArray(&record, 1) && file_.WriteArray(entry.data.data(), entry.data.size());
++}
++
++bool GLProgramCache::Load(GLuint program, u64 key) {
++#if defined(USING_GLES2) && !PPSSPP_PLATFORM(IOS)
++	auto iter = entries_.find(key);
++	if (iter == entries_.end()) {
++		return false;
++	}
++	glProgramBinary(program, iter->second.format, iter->second.data.data(), (GLsizei)iter->second.data.size());
++	GLint linked = GL_FALSE;
++	glGetProgramiv(program, GL_LINK_STATUS, &linked);
++	if (linked == GL_TRUE) {
++		return true;
++	}
++	while (glGetError() != GL_NO_ERROR) {
++	}
++	entries_.erase(iter);
++#endif
++	return false;
++}
++
++void GLProgramCache::Prepare(GLuint program) {
++#if defined(USING_GLES2) && !PPSSPP_PLATFORM(IOS)
++	glProgramParameteri(program, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
++#endif
++}
++
++void GLProgramCache::Save(GLuint program, u64 key) {
++#if defined(USING_GLES2) && !PPSSPP_PLATFORM(IOS)
++	GLint size = 0;
++	glGetProgramiv(program, GL_PROGRAM_BINARY_LENGTH, &size);
++	if (size <= 0) {
++		return;
++	}
++	Entry entry;
++	entry.data.resize(size);
++	GLsizei length = 0;
++	GLenum format = 0;
++	glGetProgramBinary(program, size, &length, &format, entry.data.data());
++	if (length <= 0) {
++		return;
++	}
++	entry.format = format;
++	entry.data.resize(length);
++	if (!WriteEntry(key, entry) || !file_.Flush()) {
++		WARN_LOG(Log::G3D, "Could not write to the program cache, turning it off");
++		active_ = false;
++		file_.Close();
++		return;
++	}
++	entries_[key] = std::move(entry);
++#endif
++}
+--- a/Common/GPU/OpenGL/GLProgramCache.h
++++ b/Common/GPU/OpenGL/GLProgramCache.h
+@@ -0,0 +1,42 @@
++#pragma once
++
++#include <cstdint>
++#include <mutex>
++#include <unordered_map>
++#include <vector>
++
++#include "Common/CommonTypes.h"
++#include "Common/File/FileUtil.h"
++#include "Common/File/Path.h"
++#include "Common/GPU/OpenGL/GLCommon.h"
++
++class GLProgramCache {
++public:
++	void SetPath(const Path &path);
++
++	bool Begin();
++	void End();
++
++	bool Load(GLuint program, u64 key);
++	void Prepare(GLuint program);
++	void Save(GLuint program, u64 key);
++
++private:
++	struct Entry {
++		u32 format;
++		std::vector<u8> data;
++	};
++
++	u64 DriverHash() const;
++	void ReadEntries(const Path &path);
++	bool WriteEntry(u64 key, const Entry &entry);
++
++	std::mutex pathMutex_;
++	Path newPath_;
++	bool pathChanged_ = false;
++
++	Path path_;
++	File::IOFile file_;
++	std::unordered_map<u64, Entry> entries_;
++	bool active_ = false;
++};
+--- a/Common/GPU/OpenGL/GLQueueRunner.cpp
++++ b/Common/GPU/OpenGL/GLQueueRunner.cpp
+@@ -12,6 +12,8 @@
+ #include "Common/StringUtils.h"
+ #include "Common/Data/Convert/SmallDataConvert.h"
+ 
++#include "ext/xxhash.h"
++
+ #include "GLQueueRunner.h"
+ #include "GLRenderManager.h"
+ #include "DataFormatGL.h"
+@@ -93,6 +95,7 @@
+ }
+ 
+ void GLQueueRunner::DestroyDeviceObjects() {
++	programCache_.End();
+ 	profiler_.Shutdown();
+ 	CHECK_GL_ERROR_IF_DEBUG();
+ 	if (gl_extensions.ARB_vertex_array_object) {
+@@ -122,6 +125,41 @@
+ 	return infoLog;
+ }
+ 
++void GLQueueRunner::CompileShader(GLRShader *glrShader) {
++	GLuint shader = glCreateShader(glrShader->stage);
++	glrShader->shader = shader;
++	const char *code = glrShader->code.c_str();
++	glShaderSource(shader, 1, &code, nullptr);
++	glCompileShader(shader);
++	GLint success = 0;
++	glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
++	if (!success) {
++		std::string infoLog = GetInfoLog(shader, glGetShaderiv, glGetShaderInfoLog);
++		std::string errorString = StringFromFormat(
++			"Error in shader compilation for: %s\n"
++			"Info log: %s\n"
++			"Shader source:\n%s\n//END\n\n",
++			glrShader->desc.c_str(),
++			infoLog.c_str(),
++			LineNumberString(code).c_str());
++		std::vector<std::string_view> lines;
++		SplitString(errorString, '\n', lines);
++		for (const auto &line : lines) {
++			ERROR_LOG(Log::G3D, "%.*s", (int)line.size(), line.data());
++		}
++		if (errorCallback_) {
++			std::string desc = StringFromFormat("Shader compilation failed: %s", glrShader->stage == GL_VERTEX_SHADER ? "vertex" : "fragment");
++			errorCallback_(desc.c_str(), errorString.c_str(), errorCallbackUserData_);
++		}
++		Reporting::ReportMessage("Error in shader compilation: info: %s\n%s\n%s", infoLog.c_str(), glrShader->desc.c_str(), (const char *)code);
++#ifdef SHADERLOG
++		OutputDebugStringUTF8(infoLog.c_str());
++#endif
++		glrShader->failed = true;
++		glrShader->error = infoLog;
++	}
++}
++
+ void GLQueueRunner::RunInitSteps(const FastVec<GLRInitStep> &steps, bool dryRun) {
+ 	if (dryRun) {
+ 		// Steps that will never run (left over at shutdown): only free what they own.
+@@ -211,8 +249,34 @@
+ 			GLRProgram *program = step.create_program.program;
+ 			program->program = glCreateProgram();
+ 			_assert_msg_(step.create_program.num_shaders > 0, "Can't create a program with zero shaders");
++
++			const bool useCache = programCache_.Begin();
++			bool cached = false;
++			u64 cacheKey = 0;
++			if (useCache) {
++				std::string source;
++				for (int j = 0; j < step.create_program.num_shaders; j++) {
++					source += step.create_program.shaders[j]->code;
++					source += '\0';
++				}
++				for (const auto &iter : program->semantics_) {
++					source += StringFromFormat("%d %s\n", iter.location, iter.attrib);
++				}
++				source += step.create_program.support_dual_source ? '1' : '0';
++				cacheKey = XXH3_64bits(source.data(), source.size());
++				cached = programCache_.Load(program->program, cacheKey);
++				if (!cached) {
++					programCache_.Prepare(program->program);
++					for (int j = 0; j < step.create_program.num_shaders; j++) {
++						if (!step.create_program.shaders[j]->shader) {
++							CompileShader(step.create_program.shaders[j]);
++						}
++					}
++				}
++			}
++
+ 			bool anyFailed = false;
+-			for (int j = 0; j < step.create_program.num_shaders; j++) {
++			for (int j = 0; !cached && j < step.create_program.num_shaders; j++) {
+ 				_dbg_assert_msg_(step.create_program.shaders[j]->shader, "Can't create a program with a null shader");
+ 				anyFailed = anyFailed || step.create_program.shaders[j]->failed;
+ 				glAttachShader(program->program, step.create_program.shaders[j]->shader);
+@@ -239,7 +303,9 @@
+ 				glBindFragDataLocationIndexedEXT(program->program, 0, 1, "fragColor1");
+ 			}
+ #endif
+-			glLinkProgram(program->program);
++			if (!cached) {
++				glLinkProgram(program->program);
++			}
+ 
+ 			GLint linkStatus = GL_FALSE;
+ 			glGetProgramiv(program->program, GL_LINK_STATUS, &linkStatus);
+@@ -273,6 +339,10 @@
+ 				break;
+ 			}
+ 
++			if (useCache && !cached) {
++				programCache_.Save(program->program, cacheKey);
++			}
++
+ 			glUseProgram(program->program);
+ 
+ 			// Query all the uniforms.
+@@ -306,42 +376,14 @@
+ 		case GLRInitStepType::CREATE_SHADER:
+ 		{
+ 			CHECK_GL_ERROR_IF_DEBUG();
+-			GLuint shader = glCreateShader(step.create_shader.stage);
+-			step.create_shader.shader->shader = shader;
+-			const char *code = step.create_shader.code;
+-			glShaderSource(shader, 1, &code, nullptr);
+-			glCompileShader(shader);
+-			GLint success = 0;
+-			glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
+-			if (!success) {
+-				std::string infoLog = GetInfoLog(shader, glGetShaderiv, glGetShaderInfoLog);
+-				std::string errorString = StringFromFormat(
+-					"Error in shader compilation for: %s\n"
+-					"Info log: %s\n"
+-					"Shader source:\n%s\n//END\n\n",
+-					step.create_shader.shader->desc.c_str(),
+-					infoLog.c_str(),
+-					LineNumberString(code).c_str());
+-				std::vector<std::string_view> lines;
+-				SplitString(errorString, '\n', lines);
+-				for (const auto &line : lines) {
+-					ERROR_LOG(Log::G3D, "%.*s", (int)line.size(), line.data());
+-				}
+-				if (errorCallback_) {
+-					std::string desc = StringFromFormat("Shader compilation failed: %s", step.create_shader.stage == GL_VERTEX_SHADER ? "vertex" : "fragment");
+-					errorCallback_(desc.c_str(), errorString.c_str(), errorCallbackUserData_);
+-				}
+-				Reporting::ReportMessage("Error in shader compilation: info: %s\n%s\n%s", infoLog.c_str(), step.create_shader.shader->desc.c_str(), (const char *)code);
+-#ifdef SHADERLOG
+-				OutputDebugStringUTF8(infoLog.c_str());
+-#endif
+-				step.create_shader.shader->failed = true;
+-				step.create_shader.shader->error = infoLog;  // Hm, we never use this.
+-			}
+-			// Before we throw away the code, attach it to the shader for debugging.
+-			step.create_shader.shader->code = code;
++			GLRShader *shader = step.create_shader.shader;
++			shader->stage = step.create_shader.stage;
++			shader->code = step.create_shader.code;
+ 			delete[] step.create_shader.code;
+-			step.create_shader.shader->valid = true;
++			if (!programCache_.Begin()) {
++				CompileShader(shader);
++			}
++			shader->valid = true;
+ 			CHECK_GL_ERROR_IF_DEBUG();
+ 			break;
+ 		}
+--- a/Common/GPU/OpenGL/GLQueueRunner.h
++++ b/Common/GPU/OpenGL/GLQueueRunner.h
+@@ -7,6 +7,7 @@
+ 
+ #include "Common/GPU/OpenGL/GLCommon.h"
+ #include "Common/GPU/OpenGL/GLFrameData.h"
++#include "Common/GPU/OpenGL/GLProgramCache.h"
+ #include "Common/GPU/OpenGL/GLProfiler.h"
+ #include "Common/GPU/DataFormat.h"
+ #include "Common/GPU/Shader.h"
+@@ -357,6 +358,10 @@
+ public:
+ 	GLQueueRunner() {}
+ 
++	void SetProgramCachePath(const Path &path) {
++		programCache_.SetPath(path);
++	}
++
+ 	void SetErrorCallback(ErrorCallbackFn callback, void *userdata) {
+ 		errorCallback_ = callback;
+ 		errorCallbackUserData_ = userdata;
+@@ -391,6 +396,7 @@
+ 	std::string GetGLString(int name) const;
+ 
+ private:
++	void CompileShader(GLRShader *shader);
+ 	void InitCreateFramebuffer(const GLRInitStep &step);
+ 
+ 	void PerformBindFramebufferAsRenderTarget(const GLRStep &pass);
+@@ -436,6 +442,7 @@
+ 
+ 	bool sawOutOfMemory_ = false;
+ 	// On from the first render pass of a frame to the last (a clear turns it off and on again within a pass).
++	GLProgramCache programCache_;
+ 	bool scissorTestOn_ = false;
+ 	bool useDebugGroups_ = false;
+ 
+--- a/Common/GPU/OpenGL/GLRenderManager.cpp
++++ b/Common/GPU/OpenGL/GLRenderManager.cpp
+@@ -91,6 +91,12 @@
+ 		bufferStrategy_ = GLBufferStrategy::SUBDATA;
+ 	}
+ 
++#if defined(USING_GLES2) && !PPSSPP_PLATFORM(ANDROID) && !PPSSPP_PLATFORM(IOS)
++	if (gl_extensions.gpuVendor == GPU_VENDOR_ARM && gl_extensions.VersionGEThan(3, 0, 0)) {
++		bufferStrategy_ = GLBufferStrategy::FLUSH_INVALIDATE_UNMAP;
++	}
++#endif
++
+ 	INFO_LOG(Log::G3D, "GLRenderManager::ThreadStart end");
+ }
+ 
+--- a/Common/GPU/OpenGL/GLRenderManager.h
++++ b/Common/GPU/OpenGL/GLRenderManager.h
+@@ -98,6 +98,7 @@
+ 	}
+ 
+ 	GLuint shader = 0;
++	GLenum stage = 0;
+ 	bool valid = false;
+ 	// Warning: Won't know until a future frame.
+ 	bool failed = false;
+@@ -909,6 +910,10 @@
+ 		return queueRunner_.GetGLString(name);
+ 	}
+ 
++	void SetProgramCachePath(const Path &path) {
++		queueRunner_.SetProgramCachePath(path);
++	}
++
+ 	int GetNumSteps() const {
+ 		return (int)steps_.size();
+ 	}
+--- a/GPU/Common/FramebufferManagerCommon.cpp
++++ b/GPU/Common/FramebufferManagerCommon.cpp
+@@ -2737,8 +2737,17 @@
+ 				}
+ 			} else {
+ 				// This is the Grand Knights History case.
++				const u32 lineOffset = byteOffset + y * byteStride + x_bytes;
++				if (lineOffset % vfb_byteStride != 0) {
++					continue;
++				}
++				candidate.x_bytes = 0;
+ 				candidate.w_bytes = byteStride * h;
++				candidate.y = lineOffset / vfb_byteStride;
+ 				candidate.h = 1;
++				candidate.vfb = vfb;
++				candidates.push_back(candidate);
++				continue;
+ 			}
+ 		} else {
+ 			candidate.w_bytes = w_bytes;
+--- a/GPU/GLES/GPU_GLES.cpp
++++ b/GPU/GLES/GPU_GLES.cpp
+@@ -47,6 +47,12 @@
+ 	: GPUCommonHW(gfxCtx, draw), drawEngine_(draw), fragmentTestCache_(draw) {
+ 	gstate_c.SetUseFlags(CheckGPUFeatures());
+ 
++	if (g_Config.bShaderCache) {
++		File::CreateFullPath(GetSysDirectory(DIRECTORY_APP_CACHE));
++		GLRenderManager *renderManager = (GLRenderManager *)draw->GetNativeObject(Draw::NativeObject::RENDER_MANAGER);
++		renderManager->SetProgramCachePath(GetSysDirectory(DIRECTORY_APP_CACHE) / "programs.glcache");
++	}
++
+ 	shaderManagerGL_ = new ShaderManagerGLES(draw);
+ 	framebufferManagerGL_ = new FramebufferManagerGLES(draw);
+ 	framebufferManager_ = framebufferManagerGL_;
+--- a/GPU/GPU.cpp
++++ b/GPU/GPU.cpp
+@@ -96,8 +96,8 @@
+ 
+ 	gpu = createdGPU;
+ 
+-	// The others either have thread affinities (OpenGL) or threads of their own.
+-	if (gpuCore == GPUCORE_VULKAN && createdGPU && g_Config.bGeThread) {
++	// The software renderer has threads of its own.
++	if ((gpuCore == GPUCORE_VULKAN || gpuCore == GPUCORE_GLES) && createdGPU && g_Config.bGeThread) {
+ 		createdGPU->StartGeThread();
+ 	}
+ 
+--- a/UI/NativeApp.cpp
++++ b/UI/NativeApp.cpp
+@@ -63,6 +63,7 @@
+ #include "Common/Render/TextureAtlas.h"
+ #include "Common/Render/Text/draw_text.h"
+ #include "Common/GPU/OpenGL/GLFeatures.h"
++#include "Common/GPU/OpenGL/GLRenderManager.h"
+ #include "Common/GPU/thin3d.h"
+ #include "Common/GPU/Vulkan/FixedSPIRVCache.h"
+ #include "Common/GPU/Vulkan/VulkanDriverVars.h"
+@@ -1152,6 +1153,12 @@
+ 
+ 	_assert_(g_draw);
+ 
++	if (GetGPUBackend() == GPUBackend::OPENGL && g_Config.bShaderCache) {
++		File::CreateFullPath(GetSysDirectory(DIRECTORY_APP_CACHE));
++		GLRenderManager *renderManager = (GLRenderManager *)g_draw->GetNativeObject(Draw::NativeObject::RENDER_MANAGER);
++		renderManager->SetProgramCachePath(GetSysDirectory(DIRECTORY_APP_CACHE) / "programs.glcache");
++	}
++
+ 	if (!CreateGlobalPipelines()) {
+ 		ERROR_LOG(Log::G3D, "Failed to create global pipelines");
+ 		return false;

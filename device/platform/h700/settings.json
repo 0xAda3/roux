@@ -43,6 +43,7 @@
     "cores": 4,
     "io_is_busy": "/sys/devices/system/cpu/cpufreq/ondemand/io_is_busy",
     "max_freq_default": 1800000,
+    "min_freq_auto": 936000,
     "min_freq_default": 288000,
     "path_thermal": "/sys/class/thermal/thermal_zone0/temp /sys/class/thermal/thermal_zone1/temp",
     "sampling_down_factor": "/sys/devices/system/cpu/cpufreq/ondemand/sampling_down_factor",

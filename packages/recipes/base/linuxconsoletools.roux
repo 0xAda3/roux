@@ -1,7 +1,7 @@
 version = 1.9.0
 url = https://downloads.sourceforge.net/project/linuxconsole/linuxconsoletools-{version}.tar.bz2
 sha256 = 805fa9ed6e588fcf2b08e88a4583a7786f3df2255837a7d78e9468cf1fd81885
-depends = toolchain sdl2
+depends = toolchain sdl3
 
 [build]
 make -C "$SRC" $ROUX_MAKE_J CC="$CC" CFLAGS="$CFLAGS -std=gnu99" DISABLE_INPUTATTACH=1

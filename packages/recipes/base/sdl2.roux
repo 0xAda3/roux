@@ -4,7 +4,7 @@ sha256 = 5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165
 style = cmake
 optimise = speed
 host_depends = host-cmake host-ninja
-depends = toolchain libdrm gbm-headers libglvnd alsa-lib pipewire pulseaudio eudev dbus
+depends = toolchain libdrm gbm-headers libglvnd alsa-lib pipewire pulseaudio eudev
 optional = pipewire pulseaudio
 
 [options]
@@ -37,5 +37,5 @@ optional = pipewire pulseaudio
 -DSDL_FUSIONSOUND=OFF
 -DSDL_LIBSAMPLERATE=OFF
 -DSDL_IBUS=OFF
--DSDL_DBUS=ON
+-DSDL_DBUS=OFF
 -DSDL_LIBUDEV=ON

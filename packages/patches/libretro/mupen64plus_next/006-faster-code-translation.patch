@@ -1,0 +1,615 @@
+--- /dev/null
++++ b/mupen64plus-core/src/device/r4300/new_dynarec/arm64/cull_arm64.h
+@@ -0,0 +1,92 @@
++static uint64_t cull_registers(int i,int slen,uint64_t nr)
++{
++  struct regstat *cur=&regs[i];
++  regvec entry=rv_load(cur->regmap_entry);
++  regvec map=rv_load(cur->regmap);
++  const regvec pre=rv_load(regmap_pre[i]);
++  const regvec map_low=rv_low(map);
++  const regvec pre_low=rv_low(pre);
++  const regvec entry_low=rv_low(entry);
++  const int store=itype[i]==STORE||itype[i]==STORELR||(opcode[i]&0x3b)==0x39;
++
++  if(i<slen-1) {
++    const regvec next=rv_load(regmap_pre[i+1]);
++    const regvec next_entry=rv_load(regs[i+1].regmap_entry);
++    u_int moved=rv_bits(rv_andnot(rv_differs(next,next_entry),rv_empty(next)));
++    while(moved) {
++      const int hr=__builtin_ctz(moved);
++      moved&=moved-1;
++      if(get_reg(regs[i+1].regmap_entry,regmap_pre[i+1][hr])<0) nr&=~(1LL<<hr);
++    }
++    nr&=~(uint64_t)rv_bits(rv_or(rv_or(rv_differs(map,next),rv_differs(map,pre)),rv_empty(map)));
++  }
++
++  regvec gone=rv_is(map_low,FTEMP);
++  if(rt1[i]) gone=rv_or(gone,rv_is(map_low,rt1[i]));
++  if(rt2[i]) gone=rv_or(gone,rv_is(map_low,rt2[i]));
++  nr&=~(uint64_t)rv_bits(gone);
++
++  regvec used=rv_or(rv_is(pre_low,us1[i]),rv_is(pre_low,us2[i]));
++  used=rv_or(used,rv_or(rv_is(pre,rs1[i]),rv_is(pre,rs2[i])));
++  used=rv_or(used,rv_or(rv_is(entry_low,us1[i]),rv_is(entry_low,us2[i])));
++  used=rv_or(used,rv_or(rv_is(entry,rs1[i]),rv_is(entry,rs2[i])));
++  if(dep1[i]&&!((unneeded_reg_upper[i]>>dep1[i])&1)) used=rv_or(used,rv_or(rv_is(pre_low,dep1[i]),rv_is(entry_low,dep1[i])));
++  if(dep2[i]&&!((unneeded_reg_upper[i]>>dep2[i])&1)) used=rv_or(used,rv_or(rv_is(pre_low,dep2[i]),rv_is(entry_low,dep2[i])));
++  if(store) used=rv_or(used,rv_or(rv_is(pre,INVCP),rv_is(entry,INVCP)));
++  nr|=rv_bits(used);
++
++  if(i>0&&!bt[i]) {
++    regvec written=rv_or(rv_is(pre_low,rt1[i-1]),rv_is(pre_low,rt2[i-1]));
++    written=rv_or(written,rv_or(rv_is(entry_low,rt1[i-1]),rv_is(entry_low,rt2[i-1])));
++    u_int recent=rv_bits(written)&(u_int)cur->wasdirty;
++    while(recent) {
++      const int hr=__builtin_ctz(recent);
++      const signed char held[2]={regmap_pre[i][hr],cur->regmap_entry[hr]};
++      int k;
++      recent&=recent-1;
++      for(k=0;k<2;k++) {
++        const int r=held[k];
++        if((r>0&&r<64&&!((unneeded_reg[i]>>r)&1))||(r>64&&!((unneeded_reg_upper[i]>>(r&63))&1))) {
++          if(rt1[i-1]==(r&63)||rt2[i-1]==(r&63)) nr|=1LL<<hr;
++        }
++      }
++    }
++  }
++
++  if(i==0||bt[i]||itype[i]==SPAN) {
++    if(regmap_pre[i][HOST_CCREG]==CCREG) nr|=1LL<<HOST_CCREG;
++    if(cur->regmap_entry[HOST_CCREG]==CCREG) nr|=1LL<<HOST_CCREG;
++  }
++  needed_reg[i]=nr;
++
++  const regvec spare=rv_mask(~(u_int)nr);
++  rv_store(cur->regmap_entry,rv_or(entry,rv_andnot(spare,rv_is(entry,CCREG))));
++
++  if(i>0) {
++    regvec keep=rv_or(rv_is(map_low,rt1[i]),rv_is(map_low,rt2[i]));
++    keep=rv_or(keep,rv_or(rv_is(map,us1[i]^64),rv_is(map,us2[i]^64)));
++    keep=rv_or(keep,rv_or(rv_is(map,rs1[i]),rv_is(map,rs2[i])));
++    if(get_reg(cur->regmap,rt1[i]|64)>=0) keep=rv_or(keep,rv_or(rv_is(map,dep1[i]^64),rv_is(map,dep2[i]^64)));
++    else keep=rv_or(keep,rv_is(map,64));
++    int pointer=-1;
++    if(using_tlb) {
++      if(itype[i]==LOAD||itype[i]==LOADLR||itype[i]==STORE||itype[i]==STORELR||itype[i]==C1LS) pointer=TLREG;
++    } else if(store) pointer=INVCP;
++    keep=rv_or(keep,rv_is(map,pointer));
++    if(itype[i]==LOADLR||itype[i]==STORELR||itype[i]==C1LS) keep=rv_or(keep,rv_is(map_low,FTEMP));
++    if(itype[i]==SPAN) keep=rv_or(keep,rv_is(map,CCREG));
++
++    const regvec drop=rv_andnot(spare,keep);
++    const u_int bits=rv_bits(drop);
++    if(i<slen-1&&!is_ds[i]) {
++      const regvec next=rv_load(regmap_pre[i+1]);
++      const regvec next_entry=rv_load(regs[i+1].regmap_entry);
++      rv_store(regmap_pre[i+1],rv_or(next,drop));
++      rv_store(regs[i+1].regmap_entry,rv_or(next_entry,rv_and(drop,rv_is(next_entry,CCREG))));
++      regs[i+1].wasconst&=~bits;
++    }
++    rv_store(cur->regmap,rv_or(map,drop));
++    cur->isconst&=~bits;
++  }
++  return nr;
++}
+--- /dev/null
++++ b/mupen64plus-core/src/device/r4300/new_dynarec/arm64/dirty_arm64.h
+@@ -0,0 +1,16 @@
++static inline void merge_dirty(int i,int after_first,u_int *will,u_int *wont)
++{
++  const regvec map=rv_load(regs[i].regmap);
++  const regvec low=rv_low(map);
++  const regvec cycles=rv_is(map,CCREG);
++  const regvec written=rv_or(rv_is(low,rt1[i]),rv_is(low,rt2[i]));
++  const uint8x16_t last=vdupq_n_u8(LOREG);
++  const regvec special={vcgtq_u8(low.head,last),vcgtq_u8(low.tail,last)};
++  const regvec none=rv_or(rv_empty(map),rv_is(map,0));
++  regvec kept=rv_or(written,cycles);
++
++  *will=((*will|rv_bits(written))&~rv_bits(rv_or(special,none)))|rv_bits(cycles);
++  if(after_first&&itype[i]!=RJUMP&&itype[i]!=UJUMP&&itype[i]!=CJUMP&&itype[i]!=SJUMP&&itype[i]!=FJUMP)
++    kept=rv_or(kept,rv_or(rv_is(low,rt1[i-1]),rv_is(low,rt2[i-1])));
++  *wont|=rv_bits(kept);
++}
+--- /dev/null
++++ b/mupen64plus-core/src/device/r4300/new_dynarec/arm64/regscan_arm64.h
+@@ -0,0 +1,122 @@
++#include <arm_neon.h>
++
++#define REGSCAN_TAIL (HOST_REGS-16)
++
++typedef struct
++{
++  uint8x16_t head;
++  uint8x16_t tail;
++} regvec;
++
++static inline regvec rv_load(const signed char *map)
++{
++  regvec v={vld1q_u8((const uint8_t *)map),vld1q_u8((const uint8_t *)map+REGSCAN_TAIL)};
++  return v;
++}
++
++static inline void rv_store(signed char *map,regvec v)
++{
++  vst1q_u8((uint8_t *)map,v.head);
++  vst1q_u8((uint8_t *)map+REGSCAN_TAIL,v.tail);
++}
++
++static inline regvec rv_or(regvec a,regvec b)
++{
++  regvec v={vorrq_u8(a.head,b.head),vorrq_u8(a.tail,b.tail)};
++  return v;
++}
++
++static inline regvec rv_and(regvec a,regvec b)
++{
++  regvec v={vandq_u8(a.head,b.head),vandq_u8(a.tail,b.tail)};
++  return v;
++}
++
++static inline regvec rv_andnot(regvec a,regvec b)
++{
++  regvec v={vbicq_u8(a.head,b.head),vbicq_u8(a.tail,b.tail)};
++  return v;
++}
++
++static inline regvec rv_low(regvec a)
++{
++  const uint8x16_t low=vdupq_n_u8(63);
++  regvec v={vandq_u8(a.head,low),vandq_u8(a.tail,low)};
++  return v;
++}
++
++static inline regvec rv_is(regvec a,int r)
++{
++  const uint8x16_t wanted=vdupq_n_u8((uint8_t)r);
++  regvec v={vceqq_u8(a.head,wanted),vceqq_u8(a.tail,wanted)};
++  return v;
++}
++
++static inline regvec rv_differs(regvec a,regvec b)
++{
++  regvec v={vmvnq_u8(vceqq_u8(a.head,b.head)),vmvnq_u8(vceqq_u8(a.tail,b.tail))};
++  return v;
++}
++
++static inline regvec rv_empty(regvec a)
++{
++  regvec v={vcltzq_s8(vreinterpretq_s8_u8(a.head)),vcltzq_s8(vreinterpretq_s8_u8(a.tail))};
++  return v;
++}
++
++static const uint8_t regscan_bit[16]={1,2,4,8,16,32,64,128,1,2,4,8,16,32,64,128};
++
++static inline u_int rv_bits(regvec v)
++{
++  const uint8x16_t bit=vld1q_u8(regscan_bit);
++  uint8x16_t sum=vpaddq_u8(vandq_u8(v.head,bit),vandq_u8(v.tail,bit));
++  sum=vpaddq_u8(sum,sum);
++  sum=vpaddq_u8(sum,sum);
++  const u_int both=vgetq_lane_u32(vreinterpretq_u32_u8(sum),0);
++  return (both&0xffff)|((both>>16)<<REGSCAN_TAIL);
++}
++
++static inline uint8x16_t regscan_spread(u_int bits)
++{
++  const uint8x16_t bit=vld1q_u8(regscan_bit);
++  return vtstq_u8(vcombine_u8(vdup_n_u8(bits&0xff),vdup_n_u8((bits>>8)&0xff)),bit);
++}
++
++static inline regvec rv_mask(u_int bits)
++{
++  regvec v={regscan_spread(bits),regscan_spread(bits>>REGSCAN_TAIL)};
++  return v;
++}
++
++static inline signed char get_reg(signed char regmap[],int r)
++{
++  const uint8x16_t wanted=vdupq_n_u8((uint8_t)r);
++  const uint8x16_t head=vceqq_u8(vld1q_u8((const uint8_t *)regmap),wanted);
++  const uint64_t low=vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(head),4)),0);
++  if(low) return __builtin_ctzll(low)>>2;
++  const uint8x16_t tail=vceqq_u8(vld1q_u8((const uint8_t *)regmap+REGSCAN_TAIL),wanted);
++  const uint64_t high=vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(tail),4)),0);
++  if(high) return (__builtin_ctzll(high)>>2)+REGSCAN_TAIL;
++  return -1;
++}
++
++static inline signed char get_reg2(signed char regmap1[],signed char regmap2[],int r)
++{
++  const u_int found=rv_bits(rv_and(rv_is(rv_load(regmap1),r),rv_is(rv_load(regmap2),r)));
++  return found?__builtin_ctz(found):-1;
++}
++
++static inline int count_free_regs(signed char regmap[])
++{
++  return __builtin_popcount(rv_bits(rv_empty(rv_load(regmap))));
++}
++
++static inline u_int regs_changed(signed char a[],signed char b[])
++{
++  return rv_bits(rv_differs(rv_load(a),rv_load(b)));
++}
++
++static inline u_int regs_same(signed char a[],signed char b[])
++{
++  return ~regs_changed(a,b)&((1u<<HOST_REGS)-1);
++}
+--- a/mupen64plus-core/src/device/r4300/new_dynarec/new_dynarec.c
++++ b/mupen64plus-core/src/device/r4300/new_dynarec/new_dynarec.c
+@@ -406,6 +406,9 @@
+   for (hr=0;hr<HOST_REGS;hr++) regmap[hr]=-1;
+ }
+ 
++#if NEW_DYNAREC == NEW_DYNAREC_ARM64
++#include "arm64/regscan_arm64.h"
++#else
+ static signed char get_reg(signed char regmap[],int r)
+ {
+   int hr;
+@@ -433,6 +436,23 @@
+   }
+   return count;
+ }
++
++static u_int regs_changed(signed char a[],signed char b[])
++{
++  u_int changed=0;
++  int hr;
++  for(hr=0;hr<HOST_REGS;hr++) if(hr!=EXCLUDE_REG&&a[hr]!=b[hr]) changed|=1<<hr;
++  return changed;
++}
++
++static u_int regs_same(signed char a[],signed char b[])
++{
++  u_int same=0;
++  int hr;
++  for(hr=0;hr<HOST_REGS;hr++) if(hr!=EXCLUDE_REG&&a[hr]==b[hr]) same|=1<<hr;
++  return same;
++}
++#endif
+ 
+ static void dirty_reg(struct regstat *cur,signed char reg)
+ {
+@@ -1306,6 +1326,10 @@
+   }
+ }
+ 
++#if NEW_DYNAREC == NEW_DYNAREC_ARM64
++#include "arm64/dirty_arm64.h"
++#endif
++
+ // Write back dirty registers as soon as we will no longer modify them,
+ // so that we don't end up with lots of writes at the branches.
+ static void clean_registers(int istart,int iend,int wr)
+@@ -1632,6 +1656,9 @@
+     }
+     will_dirty_next=will_dirty_i;
+     wont_dirty_next=wont_dirty_i;
++#if NEW_DYNAREC == NEW_DYNAREC_ARM64
++    merge_dirty(i,i>istart,&will_dirty_i,&wont_dirty_i);
++#else
+     for(r=0;r<HOST_REGS;r++) {
+       if(r!=EXCLUDE_REG) {
+         if((regs[i].regmap[r]&63)==rt1[i]) will_dirty_i|=1<<r;
+@@ -1653,6 +1680,7 @@
+         }
+       }
+     }
++#endif
+     // Save it
+     will_dirty[i]=will_dirty_i;
+     wont_dirty[i]=wont_dirty_i;
+@@ -1684,13 +1712,8 @@
+         else
+         {
+           if(i<iend) {
+-            for(r=0;r<HOST_REGS;r++) {
+-              if(r!=EXCLUDE_REG) {
+-                if(regs[i].regmap[r]==regmap_pre[i+1][r]) {
+-                  regs[i+1].wasdirty&=wont_dirty_i|~(1<<r);
+-                }else {/*DebugMessage(M64MSG_VERBOSE, "i: %x (%d) mismatch(+1): %d",start+i*4,i,r);/ *assert(!((wont_dirty_i>>r)&1));*/}
+-              }
+-            }
++            const u_int same=regs_same(regs[i].regmap,regmap_pre[i+1]);
++            if(same) regs[i+1].wasdirty&=wont_dirty_i|~same;
+           }
+         }
+         #endif
+@@ -1699,40 +1722,41 @@
+     // Deal with changed mappings
+     temp_will_dirty=will_dirty_i;
+     temp_wont_dirty=wont_dirty_i;
+-    for(r=0;r<HOST_REGS;r++) {
+-      if(r!=EXCLUDE_REG) {
+-        int nr;
+-        if(regs[i].regmap[r]==regmap_pre[i][r]) {
+-          if(wr) {
+-            #ifndef DESTRUCTIVE_WRITEBACK
+-            regs[i].wasdirty&=wont_dirty_i|~(1<<r);
+-            #endif
+-            regs[i].wasdirty|=will_dirty_i&(1<<r);
+-          }
+-        }
+-        else if(regmap_pre[i][r]>=0&&(nr=get_reg(regs[i].regmap,regmap_pre[i][r]))>=0) {
+-          // Register moved to a different register
+-          will_dirty_i&=~(1<<r);
+-          wont_dirty_i&=~(1<<r);
+-          will_dirty_i|=((temp_will_dirty>>nr)&1)<<r;
+-          wont_dirty_i|=((temp_wont_dirty>>nr)&1)<<r;
+-          if(wr) {
+-            #ifndef DESTRUCTIVE_WRITEBACK
+-            regs[i].wasdirty&=wont_dirty_i|~(1<<r);
+-            #endif
+-            regs[i].wasdirty|=will_dirty_i&(1<<r);
+-          }
+-        }
+-        else {
+-          will_dirty_i&=~(1<<r);
+-          wont_dirty_i&=~(1<<r);
+-          if((regmap_pre[i][r]&63)>0 && (regmap_pre[i][r]&63)<CSREG) {
+-            will_dirty_i|=((unneeded_reg[i]>>(regmap_pre[i][r]&63))&1)<<r;
+-            wont_dirty_i|=((unneeded_reg[i]>>(regmap_pre[i][r]&63))&1)<<r;
+-          } else {
+-            wont_dirty_i|=1<<r;
+-            /*DebugMessage(M64MSG_VERBOSE, "i: %x (%d) mismatch: %d",start+i*4,i,r);/ *assert(!((will_dirty>>r)&1));*/
+-          }
++    u_int left=regs_changed(regs[i].regmap,regmap_pre[i]);
++    if(wr) {
++      const u_int same=regs_same(regs[i].regmap,regmap_pre[i]);
++      if(same) {
++        #ifndef DESTRUCTIVE_WRITEBACK
++        regs[i].wasdirty&=wont_dirty_i|~same;
++        #endif
++        regs[i].wasdirty|=will_dirty_i&same;
++      }
++    }
++    for(;left;left&=left-1) {
++      r=__builtin_ctz(left);
++      int nr;
++      if(regmap_pre[i][r]>=0&&(nr=get_reg(regs[i].regmap,regmap_pre[i][r]))>=0) {
++        // Register moved to a different register
++        will_dirty_i&=~(1<<r);
++        wont_dirty_i&=~(1<<r);
++        will_dirty_i|=((temp_will_dirty>>nr)&1)<<r;
++        wont_dirty_i|=((temp_wont_dirty>>nr)&1)<<r;
++        if(wr) {
++          #ifndef DESTRUCTIVE_WRITEBACK
++          regs[i].wasdirty&=wont_dirty_i|~(1<<r);
++          #endif
++          regs[i].wasdirty|=will_dirty_i&(1<<r);
++        }
++      }
++      else {
++        will_dirty_i&=~(1<<r);
++        wont_dirty_i&=~(1<<r);
++        if((regmap_pre[i][r]&63)>0 && (regmap_pre[i][r]&63)<CSREG) {
++          will_dirty_i|=((unneeded_reg[i]>>(regmap_pre[i][r]&63))&1)<<r;
++          wont_dirty_i|=((unneeded_reg[i]>>(regmap_pre[i][r]&63))&1)<<r;
++        } else {
++          wont_dirty_i|=1<<r;
++          /*DebugMessage(M64MSG_VERBOSE, "i: %x (%d) mismatch: %d",start+i*4,i,r);/ *assert(!((will_dirty>>r)&1));*/
+         }
+       }
+     }
+@@ -3839,46 +3863,42 @@
+ /**** Assembler utils ****/
+ static void wb_invalidate(signed char pre[],signed char entry[],uint64_t dirty,uint64_t is32,uint64_t u,uint64_t uu)
+ {
++  const u_int changed=regs_changed(pre,entry);
++  u_int left;
+   int hr;
+-  for(hr=0;hr<HOST_REGS;hr++) {
+-    if(hr!=EXCLUDE_REG) {
+-      if(pre[hr]!=entry[hr]) {
+-        if(pre[hr]>=0) {
+-          if((dirty>>hr)&1) {
+-            if(get_reg(entry,pre[hr])<0) {
+-              if(pre[hr]<64) {
+-                if(!((u>>pre[hr])&1)) {
+-                  emit_storereg(pre[hr],hr);
+-                  if( ((is32>>pre[hr])&1) && !((uu>>pre[hr])&1) ) {
+-                    emit_sarimm(hr,31,hr);
+-                    emit_storereg(pre[hr]|64,hr);
+-                  }
+-                }
+-              }else{
+-                if(!((uu>>(pre[hr]&63))&1) && !((is32>>(pre[hr]&63))&1)) {
+-                  emit_storereg(pre[hr],hr);
+-                }
++  for(left=changed;left;left&=left-1) {
++    hr=__builtin_ctz(left);
++    if(pre[hr]>=0) {
++      if((dirty>>hr)&1) {
++        if(get_reg(entry,pre[hr])<0) {
++          if(pre[hr]<64) {
++            if(!((u>>pre[hr])&1)) {
++              emit_storereg(pre[hr],hr);
++              if( ((is32>>pre[hr])&1) && !((uu>>pre[hr])&1) ) {
++                emit_sarimm(hr,31,hr);
++                emit_storereg(pre[hr]|64,hr);
+               }
+             }
++          }else{
++            if(!((uu>>(pre[hr]&63))&1) && !((is32>>(pre[hr]&63))&1)) {
++              emit_storereg(pre[hr],hr);
++            }
+           }
+         }
+       }
+     }
+   }
+   // Move from one register to another (no writeback)
+-  for(hr=0;hr<HOST_REGS;hr++) {
+-    if(hr!=EXCLUDE_REG) {
+-      if(pre[hr]!=entry[hr]) {
+-        if(pre[hr]>=0&&(pre[hr]&63)<TEMPREG) {
+-          int nr;
+-          if((nr=get_reg(entry,pre[hr]))>=0) {
+-            #ifdef NATIVE_64
+-            if(pre[hr]>=INVCP) emit_mov64(hr,nr);
+-            else
+-            #endif
+-            emit_mov(hr,nr);
+-          }
+-        }
++  for(left=changed;left;left&=left-1) {
++    hr=__builtin_ctz(left);
++    if(pre[hr]>=0&&(pre[hr]&63)<TEMPREG) {
++      int nr;
++      if((nr=get_reg(entry,pre[hr]))>=0) {
++        #ifdef NATIVE_64
++        if(pre[hr]>=INVCP) emit_mov64(hr,nr);
++        else
++        #endif
++        emit_mov(hr,nr);
+       }
+     }
+   }
+@@ -4139,42 +4159,42 @@
+ // we don't want to load things that will be overwritten
+ static void load_regs(signed char entry[],signed char regmap[],int is32,int rs1,int rs2)
+ {
++  const u_int changed=regs_changed(entry,regmap);
++  u_int left;
+   int hr;
+   // Load 32-bit regs
+-  for(hr=0;hr<HOST_REGS;hr++) {
+-    if(hr!=EXCLUDE_REG&&regmap[hr]>=0) {
+-      if(entry[hr]!=regmap[hr]) {
+-        if(regmap[hr]==rs1||regmap[hr]==rs2)
++  for(left=changed;left;left&=left-1) {
++    hr=__builtin_ctz(left);
++    if(regmap[hr]>=0) {
++      if(regmap[hr]==rs1||regmap[hr]==rs2)
++      {
++        if(regmap[hr]==0) {
++          emit_zeroreg(hr);
++        }
++        else
+         {
+-          if(regmap[hr]==0) {
+-            emit_zeroreg(hr);
+-          }
++          emit_loadreg(regmap[hr],hr);
++        }
++      }
++    }
++  }
++  //Load 64-bit regs
++  for(left=changed;left;left&=left-1) {
++    hr=__builtin_ctz(left);
++    if(regmap[hr]>=0) {
++      if(regmap[hr]-64==rs1||regmap[hr]-64==rs2)
++      {
++        assert(regmap[hr]!=64);
++        if((is32>>(regmap[hr]&63))&1) {
++          int lr=get_reg(regmap,regmap[hr]-64);
++          if(lr>=0)
++            emit_sarimm(lr,31,hr);
+           else
+-          {
+             emit_loadreg(regmap[hr],hr);
+-          }
+-        }
+-      }
+-    }
+-  }
+-  //Load 64-bit regs
+-  for(hr=0;hr<HOST_REGS;hr++) {
+-    if(hr!=EXCLUDE_REG&&regmap[hr]>=0) {
+-      if(entry[hr]!=regmap[hr]) {
+-        if(regmap[hr]-64==rs1||regmap[hr]-64==rs2)
++        }
++        else
+         {
+-          assert(regmap[hr]!=64);
+-          if((is32>>(regmap[hr]&63))&1) {
+-            int lr=get_reg(regmap,regmap[hr]-64);
+-            if(lr>=0)
+-              emit_sarimm(lr,31,hr);
+-            else
+-              emit_loadreg(regmap[hr],hr);
+-          }
+-          else
+-          {
+-            emit_loadreg(regmap[hr],hr);
+-          }
++          emit_loadreg(regmap[hr],hr);
+         }
+       }
+     }
+@@ -4359,26 +4379,24 @@
+ // so that they are not loaded within the loop
+ static void loop_preload(signed char pre[],signed char entry[])
+ {
++  u_int left;
+   int hr;
+-  for(hr=0;hr<HOST_REGS;hr++) {
+-    if(hr!=EXCLUDE_REG) {
+-      if(pre[hr]!=entry[hr]) {
+-        if(entry[hr]>=0) {
+-          if(get_reg(pre,entry[hr])<0) {
+-            assem_debug("loop preload:");
+-            //DebugMessage(M64MSG_VERBOSE, "loop preload: %d",hr);
+-            if(entry[hr]==0) {
+-              emit_zeroreg(hr);
+-            }
+-            else if(entry[hr]<TEMPREG)
+-            {
+-              emit_loadreg(entry[hr],hr);
+-            }
+-            else if(entry[hr]-64<TEMPREG)
+-            {
+-              emit_loadreg(entry[hr],hr);
+-            }
+-          }
++  for(left=regs_changed(pre,entry);left;left&=left-1) {
++    hr=__builtin_ctz(left);
++    if(entry[hr]>=0) {
++      if(get_reg(pre,entry[hr])<0) {
++        assem_debug("loop preload:");
++        //DebugMessage(M64MSG_VERBOSE, "loop preload: %d",hr);
++        if(entry[hr]==0) {
++          emit_zeroreg(hr);
++        }
++        else if(entry[hr]<TEMPREG)
++        {
++          emit_loadreg(entry[hr],hr);
++        }
++        else if(entry[hr]-64<TEMPREG)
++        {
++          emit_loadreg(entry[hr],hr);
+         }
+       }
+     }
+@@ -8896,6 +8914,10 @@
+   if (munmap (ROM_COPY, 67108864) < 0) {DebugMessage(M64MSG_ERROR, "munmap() failed");}
+ #endif
+ }
++
++#if NEW_DYNAREC == NEW_DYNAREC_ARM64
++#include "arm64/cull_arm64.h"
++#endif
+ 
+ int new_recompile_block(int addr)
+ {
+@@ -10506,7 +10528,15 @@
+   for (i=slen-1;i>=0;i--)
+   {
+     int hr=0;
+-    if(itype[i]==RJUMP||itype[i]==UJUMP||itype[i]==CJUMP||itype[i]==SJUMP||itype[i]==FJUMP)
++    const int jump=itype[i]==RJUMP||itype[i]==UJUMP||itype[i]==CJUMP||itype[i]==SJUMP||itype[i]==FJUMP;
++#if NEW_DYNAREC == NEW_DYNAREC_ARM64
++    if(!jump&&!likely[i]&&itype[i]!=SYSCALL&&(itype[i]!=COP0||(source[i]&0x3f)!=0x18))
++    {
++      nr=cull_registers(i,slen,nr);
++      continue;
++    }
++#endif
++    if(jump)
+     {
+       if(ba[i]<start || ba[i]>=(start+slen*4))
+       {

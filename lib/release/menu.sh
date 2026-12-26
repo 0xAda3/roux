@@ -108,7 +108,6 @@ TOOL_MENU() {
 		retroarch 'Build RetroArch' \
 		ppsspp 'Build PPSSPP' \
 		scummvm 'Build ScummVM' \
-		mupen64plus 'Build Mupen64Plus' \
 		mke2fs 'Build static mke2fs') || return 0
 	case "$TOOL_CHOICE" in
 		mke2fs) RUN_ACTION tool mke2fs ;;

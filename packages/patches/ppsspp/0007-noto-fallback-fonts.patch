@@ -1,0 +1,33 @@
+--- a/Common/Render/Text/draw_text_sdl.cpp
++++ b/Common/Render/Text/draw_text_sdl.cpp
+@@ -240,6 +240,12 @@
+ 		"Droid Sans Fallback",
+ 		"Source Han Sans",
+ 		"Noto Sans CJK",
++		"Noto Sans JP",
++		"Noto Sans SC",
++		"Noto Sans TC",
++		"Noto Sans KR",
++		"Noto Sans Arabic",
++		"Noto Sans",
+ 		"Noto Sans Hebrew",
+ 		"Noto Sans Lao",
+ 		"Noto Sans Thai",
+@@ -259,13 +265,17 @@
+ 	std::vector<const char *> names;
+ 	if (locale == "zh_CN") {
+ 		names.push_back("Noto Sans CJK SC");
++		names.push_back("Noto Sans SC");
+ 	} else if (locale == "zh_TW") {
+ 		names.push_back("Noto Sans CJK TC");
+ 		names.push_back("Noto Sans CJK HK");
++		names.push_back("Noto Sans TC");
+ 	} else if (locale == "ja_JP") {
+ 		names.push_back("Noto Sans CJK JP");
++		names.push_back("Noto Sans JP");
+ 	} else if (locale == "ko_KR") {
+ 		names.push_back("Noto Sans CJK KR");
++		names.push_back("Noto Sans KR");
+ 	} else {
+ 		// Let's just pick one.
+ 		names.push_back("Noto Sans CJK JP");

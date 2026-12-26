@@ -4,7 +4,7 @@ sha256 = 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
 style = cmake
 optimise = speed
 host_depends = host-cmake host-ninja
-depends = toolchain libdrm gbm-headers libglvnd alsa-lib pipewire pulseaudio eudev dbus
+depends = toolchain libdrm gbm-headers libglvnd alsa-lib pipewire pulseaudio eudev
 optional = pipewire pulseaudio
 upstream = https://github.com/libsdl-org/SDL release-3.
 
@@ -42,6 +42,6 @@ upstream = https://github.com/libsdl-org/SDL release-3.
 -DSDL_FRIBIDI=OFF
 -DSDL_LIBTHAI=OFF
 -DSDL_IBUS=OFF
--DSDL_DBUS=ON
+-DSDL_DBUS=OFF
 -DSDL_LIBUDEV=ON
 -DSDL_HIDAPI_LIBUSB=OFF

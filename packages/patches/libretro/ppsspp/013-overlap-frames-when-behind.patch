@@ -1,0 +1,225 @@
+--- a/Common/GPU/OpenGL/GLFrameData.h
++++ b/Common/GPU/OpenGL/GLFrameData.h
+@@ -57,6 +57,11 @@
+ 	std::condition_variable fenceCondVar;
+ 	bool readyForFence = true;
+ 
++	double beginTime = 0.0;
++	double buildTime = 0.0;
++	double submitTime = 0.0;
++	double pickupTime = 0.0;
++
+ 	// Swapchain.
+ 	bool hasBegun = false;
+ 
+--- a/Common/GPU/OpenGL/GLRenderManager.cpp
++++ b/Common/GPU/OpenGL/GLRenderManager.cpp
+@@ -54,7 +54,8 @@
+ 
+ 	if (newInflightFrames_ != -1) {
+ 		INFO_LOG(Log::G3D, "OpenGL: Updating inflight frames to %d", newInflightFrames_);
+-		inflightFrames_ = newInflightFrames_;
++		startEarly_ = newInflightFrames_ == 2 && vblankTime_ > 0.0;
++		inflightFrames_ = startEarly_ ? 3 : newInflightFrames_;
+ 		newInflightFrames_ = -1;
+ 	}
+ 
+@@ -367,6 +368,71 @@
+ 	queueRunner_.CopyFromReadbackBuffer(nullptr, w, h, destFormat, pixelStride, pixels);
+ }
+ 
++static constexpr double START_MARGIN = 0.002;
++static constexpr double START_STEP = 0.0025;
++static constexpr double START_RELAX = 0.0000001;
++static constexpr double START_RETURN = 0.5;
++static constexpr double START_BUSY = 0.003;
++static constexpr double PACE_LEAK = 0.99;
++static constexpr double PACE_BREAK = 0.1;
++
++void GLRenderManager::NotePace(double emulatedTime) {
++	const double now = time_now_d();
++	const double elapsed = now - lastPace_;
++	const double emulated = emulatedTime - lastEmulated_;
++	lastPace_ = now;
++	lastEmulated_ = emulatedTime;
++	if (!startEarly_) {
++		return;
++	}
++	if (elapsed > PACE_BREAK || emulated < 0.0 || emulated > PACE_BREAK) {
++		behind_ = 0.0;
++		return;
++	}
++	behind_ = std::max((behind_ + elapsed - emulated) * PACE_LEAK, 0.0);
++	if (behind_ < vblankTime_) {
++		const double unused = std::max(spare_.exchange(0.0) - START_MARGIN, 0.0);
++		startOffset_ = std::min(startOffset_ + unused * START_RETURN + START_RELAX * ++steadyFrames_, 2.0 * vblankTime_);
++		return;
++	}
++	behind_ = 0.0;
++	steadyFrames_ = 0;
++	if (spare_ < START_MARGIN) {
++		startOffset_ = std::max(std::min(startOffset_, usedOffset_) - START_STEP, 0.0);
++	}
++}
++
++void GLRenderManager::WaitForFrameBefore(GLFrameData &before) {
++	std::unique_lock<std::mutex> lock(before.fenceMutex);
++	while (!before.readyForFence) {
++		if (before.pickupTime == 0.0) {
++			before.fenceCondVar.wait(lock);
++			continue;
++		}
++		const double left = before.pickupTime + startOffset_ - time_now_d();
++		if (left <= 0.0) {
++			break;
++		}
++		before.fenceCondVar.wait_for(lock, std::chrono::duration<double>(left));
++	}
++	const double used = time_now_d() - before.pickupTime;
++	if (used > START_BUSY && used < 2.0 * vblankTime_) {
++		usedOffset_ = used;
++	}
++}
++
++void GLRenderManager::NotePickup(GLFrameData &frameData, bool complete) {
++	const double now = time_now_d();
++	if (complete && frameData.buildTime > START_BUSY) {
++		spare_ = now - frameData.submitTime;
++	}
++	std::lock_guard<std::mutex> lock(frameData.fenceMutex);
++	if (frameData.pickupTime == 0.0) {
++		frameData.pickupTime = now;
++		frameData.fenceCondVar.notify_one();
++	}
++}
++
+ void GLRenderManager::BeginFrame(bool enableProfiling) {
+ 	_dbg_assert_(!exitNotified_);
+ 	_dbg_assert_(!hitExit_);
+@@ -393,7 +459,12 @@
+ 			frameData.fenceCondVar.wait(lock);
+ 		}
+ 		frameData.readyForFence = false;
++		frameData.pickupTime = 0.0;
++	}
++	if (startEarly_) {
++		WaitForFrameBefore(frameData_[(curFrame + 1) % inflightFrames_]);
+ 	}
++	frameData.beginTime = time_now_d();
+ 
+ 	insideFrame_ = true;
+ }
+@@ -405,6 +476,8 @@
+ 	GLFrameData &frameData = frameData_[curFrame];
+ 
+ 	frameTimeHistory_[frameData.frameId].firstSubmit = time_now_d();
++	frameData.submitTime = time_now_d();
++	frameData.buildTime = frameData.submitTime - frameData.beginTime;
+ 
+ 	frameData_[curFrame].deleter.Take(deleter_);
+ 
+@@ -501,6 +574,10 @@
+ 	if (!frameData.hasBegun) {
+ 		frameData.hasBegun = true;
+ 
++		if (startEarly_) {
++			NotePickup(frameData, task.runType == GLRRunType::SUBMIT);
++		}
++
+ 		frameData.deleter_prev.Perform(this);
+ 		frameData.deleter_prev.Take(frameData.deleter);
+ 	}
+--- a/Common/GPU/OpenGL/GLRenderManager.h
++++ b/Common/GPU/OpenGL/GLRenderManager.h
+@@ -867,6 +867,13 @@
+ 		newInflightFrames_ = f < 1 || f > MAX_INFLIGHT_FRAMES ? MAX_INFLIGHT_FRAMES : f;
+ 	}
+ 
++	void SetEarlyStart(double vblankTime) {
++		vblankTime_ = vblankTime;
++		startOffset_ = 2.0 * vblankTime;
++	}
++
++	void NotePace(double emulatedTime);
++
+ 	int GetCurFrame() const {
+ 		return curFrame_;
+ 	}
+@@ -981,6 +988,17 @@
+ 	GLBufferStrategy bufferStrategy_ = GLBufferStrategy::SUBDATA;
+ 
+ 	int inflightFrames_ = MAX_INFLIGHT_FRAMES;
++	double vblankTime_ = 0.0;
++	bool startEarly_ = false;
++	double startOffset_ = 0.0;
++	double usedOffset_ = 0.0;
++	double lastPace_ = 0.0;
++	double lastEmulated_ = 0.0;
++	double behind_ = 0.0;
++	int steadyFrames_ = 0;
++	std::atomic<double> spare_{};
++	void WaitForFrameBefore(GLFrameData &before);
++	void NotePickup(GLFrameData &frameData, bool complete);
+ 	int newInflightFrames_ = -1;
+ 
+ 	int swapInterval_ = 0;
+--- a/libretro/LibretroGLContext.cpp
++++ b/libretro/LibretroGLContext.cpp
+@@ -46,6 +46,7 @@
+     CheckGLExtensions();
+     draw_ = Draw::T3DCreateGLContext(false);
+     renderManager_ = (GLRenderManager *)draw_->GetNativeObject(Draw::NativeObject::RENDER_MANAGER);
++    renderManager_->SetEarlyStart(1.001 / 60.0);
+     renderManager_->SetInflightFrames(g_Config.iInflightFrames);
+     renderManager_->SetPicklesServiceCallback(picklesServiceCallback_, picklesServiceUserdata_);
+     SetGPUBackend(GPUBackend::OPENGL);
+--- a/libretro/LibretroGLContext.h
++++ b/libretro/LibretroGLContext.h
+@@ -30,6 +30,7 @@
+ 
+ 	void ThreadStart() override { renderManager_->ThreadStart(draw_); }
+ 	bool ThreadFramePending() override { return renderManager_->HasQueuedThreadWork(); }
++	void NotePace(double emulatedTime) override { renderManager_->NotePace(emulatedTime); }
+ 	void ThreadEnd() override { renderManager_->ThreadEnd(); }
+ 	void SetPicklesServiceCallback(PicklesServiceCallback callback, void *userdata) override {
+ 		picklesServiceCallback_ = callback;
+--- a/libretro/LibretroGLCoreContext.cpp
++++ b/libretro/LibretroGLCoreContext.cpp
+@@ -35,6 +35,7 @@
+ 	}
+ 	draw_ = Draw::T3DCreateGLContext(false);
+ 	renderManager_ = (GLRenderManager *)draw_->GetNativeObject(Draw::NativeObject::RENDER_MANAGER);
++	renderManager_->SetEarlyStart(1.001 / 60.0);
+ 	renderManager_->SetInflightFrames(g_Config.iInflightFrames);
+ 	renderManager_->SetPicklesServiceCallback(picklesServiceCallback_, picklesServiceUserdata_);
+ 	SetGPUBackend(GPUBackend::OPENGL);
+--- a/libretro/LibretroGLCoreContext.h
++++ b/libretro/LibretroGLCoreContext.h
+@@ -24,6 +24,7 @@
+ 
+ 	void ThreadStart() override { renderManager_->ThreadStart(draw_); }
+ 	bool ThreadFramePending() override { return renderManager_->HasQueuedThreadWork(); }
++	void NotePace(double emulatedTime) override { renderManager_->NotePace(emulatedTime); }
+ 	void ThreadEnd() override { renderManager_->ThreadEnd(); }
+ 	void SetPicklesServiceCallback(PicklesServiceCallback callback, void *userdata) override {
+ 		picklesServiceCallback_ = callback;
+--- a/libretro/LibretroGraphicsContext.h
++++ b/libretro/LibretroGraphicsContext.h
+@@ -43,6 +43,7 @@
+ 	void Resize() override {}
+ 	// True if ThreadFrame() has queued work to run (emu thread backends only).
+ 	virtual bool ThreadFramePending() { return false; }
++	virtual void NotePace(double emulatedTime) {}
+ 
+ 	// For a frontend that shares its context with us only while we hold a lock on it (D3D11 interface
+ 	// version 2). LockContext/UnlockContext nest. BeginFrameAccess is called at the top of retro_run, and
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -1578,6 +1578,7 @@
+    static std::thread emuThread;
+    static void EmuFrame() {
+       ctx->SetRenderTarget();
++      ctx->NotePace(CoreTiming::GetGlobalTimeUs() / 1000000.0);
+       Draw::DrawContext *draw = ctx->GetDrawContext();
+       if (draw) {
+          draw->BeginFrame(Draw::DebugFlags::NONE);

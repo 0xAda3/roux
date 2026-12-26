@@ -137,7 +137,7 @@ BUILD_OPT_STAGE() {
 	printf '\t- Assembling emulators\n'
 	EMULATOR_ROOT=${MUOS_ROUX_OUT:?MUOS_ROUX_OUT is required for the emulators}
 	for EMULATOR_PKG in "$EMULATOR_ROOT/platform/$ROOTFS_PLATFORM/pkg/retroarch" "$EMULATOR_ROOT/platform/$ROOTFS_PLATFORM/pkg/ppsspp" \
-		"$EMULATOR_ROOT/platform/$ROOTFS_PLATFORM/pkg/scummvm" "$EMULATOR_ROOT/pkg/mupen64plus" "$EMULATOR_ROOT/pkg/gliden64"; do
+		"$EMULATOR_ROOT/platform/$ROOTFS_PLATFORM/pkg/scummvm"; do
 		[ -d "$EMULATOR_PKG/opt/muos" ] || {
 			printf 'Error: emulator build missing: %s, so run ./roux -p %s rootfs emulator\n' "$EMULATOR_PKG" "$ROOTFS_PLATFORM" >&2
 			return 1

@@ -1,0 +1,170 @@
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_CachedFunctions.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_CachedFunctions.cpp
+@@ -114,11 +114,43 @@
+ 
+ /*---------------CachedBindTexture-------------*/
+ 
++bool CachedBindTexture::isBound(Parameter _tmuIndex, Parameter _target, ObjectHandle _name) const
++{
++	const u32 index = GLuint(_tmuIndex);
++	return index < m_units.size() && _name.isNotNull() &&
++		m_units[index].name == _name && m_units[index].target == _target;
++}
++
+ void CachedBindTexture::bind(Parameter _tmuIndex, Parameter _target, ObjectHandle _name)
+ {
+-	if (update(_tmuIndex, _name)) {
++	if (!(m_activeUnit == _tmuIndex)) {
+ 		glActiveTexture(GL_TEXTURE0 + GLuint(_tmuIndex));
+-		glBindTexture(GLenum(_target), GLuint(_name));
++		m_activeUnit = _tmuIndex;
++	}
++
++	if (isBound(_tmuIndex, _target, _name))
++		return;
++
++	glBindTexture(GLenum(_target), GLuint(_name));
++	const u32 index = GLuint(_tmuIndex);
++	if (index < m_units.size()) {
++		m_units[index].target = _target;
++		m_units[index].name = _name;
++	}
++}
++
++void CachedBindTexture::bindForDraw(Parameter _tmuIndex, Parameter _target, ObjectHandle _name)
++{
++	if (!isBound(_tmuIndex, _target, _name))
++		bind(_tmuIndex, _target, _name);
++}
++
++void CachedBindTexture::reset()
++{
++	m_activeUnit.reset();
++	for (Unit & unit : m_units) {
++		unit.target.reset();
++		unit.name.reset();
+ 	}
+ }
+ 
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_CachedFunctions.h
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_CachedFunctions.h
+@@ -128,10 +128,26 @@
+ 		void bind(graphics::Parameter _target, graphics::ObjectHandle _name);
+ 	};
+ 
+-	class CachedBindTexture : public Cached2<graphics::Parameter, graphics::ObjectHandle>
++	class CachedBindTexture
+ 	{
+ 	public:
+ 		void bind(graphics::Parameter _tmuIndex, graphics::Parameter _target, graphics::ObjectHandle _name);
++
++		void bindForDraw(graphics::Parameter _tmuIndex, graphics::Parameter _target, graphics::ObjectHandle _name);
++
++		void reset();
++
++	private:
++		bool isBound(graphics::Parameter _tmuIndex, graphics::Parameter _target, graphics::ObjectHandle _name) const;
++
++		struct Unit
++		{
++			graphics::Parameter target;
++			graphics::ObjectHandle name;
++		};
++
++		std::array<Unit, 32> m_units;
++		graphics::Parameter m_activeUnit;
+ 	};
+ 
+ 	class CachedCullFace : public Cached1<graphics::Parameter>
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
+@@ -225,6 +225,7 @@
+ 	m_init2DTexture->reset(_name);
+ 
+ 	m_cachedFunctions->getTexParams()->erase(u32(_name));
++	m_cachedFunctions->getCachedBindTexture()->reset();
+ }
+ 
+ void ContextImpl::init2DTexture(const graphics::Context::InitTextureParams & _params)
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_TextureManipulationObjectFactory.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_TextureManipulationObjectFactory.cpp
+@@ -269,9 +269,21 @@
+ 		void setTextureParameters(const graphics::Context::TexParameters & _parameters) override
+ 		{
+ 			TextureParams::const_iterator iter = m_texparams->find(u32(_parameters.handle));
++			const bool iterValid = iter != m_texparams->end();
++#if !defined(IOS) && !defined(EMSCRIPTEN)
++			if (iterValid &&
++				(!_parameters.magFilter.isValid() || iter->second.magFilter == GLint(_parameters.magFilter)) &&
++				(!_parameters.minFilter.isValid() || iter->second.minFilter == GLint(_parameters.minFilter)) &&
++				(!_parameters.wrapS.isValid() || iter->second.wrapS == GLint(_parameters.wrapS)) &&
++				(!_parameters.wrapT.isValid() || iter->second.wrapT == GLint(_parameters.wrapT)) &&
++				(!m_supportMipmapLevel || !_parameters.maxMipmapLevel.isValid() || iter->second.maxMipmapLevel == GLint(_parameters.maxMipmapLevel)) &&
++				(!_parameters.maxAnisotropy.isValid() || iter->second.maxAnisotropy == GLfloat(_parameters.maxAnisotropy))) {
++				m_bind->bindForDraw(_parameters.textureUnitIndex, _parameters.target, _parameters.handle);
++				return;
++			}
++#endif
+ 			m_bind->bind(_parameters.textureUnitIndex, _parameters.target, _parameters.handle);
+ 
+-			const bool iterValid = iter != m_texparams->end();
+ 			const GLenum target(_parameters.target);
+ 			if (_parameters.magFilter.isValid() && !(iterValid && iter->second.magFilter == GLint(_parameters.magFilter))) {
+ 				glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GLint(_parameters.magFilter));
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Command.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Command.cpp
+@@ -7,6 +7,8 @@
+ 
+ 	// Max memory pool size
+ 	RingBufferPool OpenGlCommand::m_ringBufferPool(1024 * 1024 * 200 );
++	std::mutex OpenGlCommand::m_condvarMutex;
++	std::condition_variable OpenGlCommand::m_condition;
+ 
+ 	void OpenGlCommand::performCommandSingleThreaded()
+ 	{
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Command.h
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Command.h
+@@ -54,7 +54,7 @@
+ 	private:
+ 		std::atomic<bool> m_synced;
+ 		bool m_executed;
+-		std::mutex m_condvarMutex;
+-		std::condition_variable m_condition;
++		static std::mutex m_condvarMutex;
++		static std::condition_variable m_condition;
+ 	};
+ }
+--- a/libretro-common/glsm/glsm.c
++++ b/libretro-common/glsm/glsm.c
+@@ -1093,9 +1093,11 @@
+ #endif
+    int i, p;
+    for (i = 0; i < n; ++i) {
+-      if (textures[i] == gl_state.bind_textures.ids[active_texture]) {
+-         gl_state.bind_textures.ids[active_texture] = 0;
+-         gl_state.bind_textures.target[active_texture] = GL_TEXTURE_2D;
++      for (p = 0; p < glsm_max_textures; ++p) {
++         if (textures[i] == gl_state.bind_textures.ids[p]) {
++            gl_state.bind_textures.ids[p] = 0;
++            gl_state.bind_textures.target[p] = GL_TEXTURE_2D;
++         }
+       }
+       for (p = 0; p < MAX_FRAMEBUFFERS; ++p) {
+          if (framebuffers[p] != NULL) {
+@@ -3211,8 +3213,15 @@
+             gl_state.stencilfunc.ref,
+             gl_state.stencilfunc.mask);
+ 
++   for (i = 0; i < glsm_max_textures; i++)
++   {
++      if (gl_state.bind_textures.ids[i] == 0 && i != active_texture)
++         continue;
++      glActiveTexture(GL_TEXTURE0 + i);
++      glBindTexture(gl_state.bind_textures.target[i], gl_state.bind_textures.ids[i]);
++   }
++
+    glActiveTexture(GL_TEXTURE0 + active_texture);
+-   glBindTexture(gl_state.bind_textures.target[active_texture], gl_state.bind_textures.ids[active_texture]);
+ }
+ 
+ static void glsm_state_unbind(void)

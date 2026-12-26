@@ -1,0 +1,274 @@
+--- a/core/hw/aica/dsp_arm64.cpp
++++ b/core/hw/aica/dsp_arm64.cpp
+@@ -87,14 +87,22 @@
+ 		Mov(ADRS_REG, 0);
+ 		Ldr(MDEC_CT, dsp_operand(&DSP->MDEC_CT));
+ 
++		Instruction ops[128];
+ 		for (int step = 0; step < 128; ++step)
++			DecodeInst(&DSPData->MPRO[step * 4], &ops[step]);
++		bool accUsed[128] {};
++		for (int step = 126; step >= 0; --step)
+ 		{
+-			u32 *mpro = &DSPData->MPRO[step * 4];
+-			Instruction op;
+-			DecodeInst(mpro, &op);
++			const Instruction& next = ops[step + 1];
++			accUsed[step] = usesShifter(next) || (accUsed[step + 1] && !next.ZERO && next.BSEL);
++		}
++
++		for (int step = 0; step < 128; ++step)
++		{
++			const Instruction& op = ops[step];
+ 			const u32 COEF = step;
+ 
+-			if (op.XSEL || op.YRL || (op.ADRL && op.SHIFT != 3))
++			if ((op.XSEL && accUsed[step]) || op.YRL || (op.ADRL && op.SHIFT != 3))
+ 			{
+ 				if (op.IRA <= 0x1f)
+ 					//INPUTS = DSP->MEMS[op.IRA];
+@@ -124,73 +132,76 @@
+ 				Str(w1, dsp_operand(DSP->MEMS, op.IWA));
+ 			}
+ 
+-			// Operand sel
+-			// B
+-			if (!op.ZERO)
+-			{
+-				if (op.BSEL)
+-					//B = ACC;
+-					Mov(B, ACC);
+-				else
+-				{
+-					//B = DSP->TEMP[(TRA + DSP->MDEC_CT) & 0x7F];
+-					if (op.TRA)
+-						Add(w1, MDEC_CT, op.TRA);
+-					else
+-						Mov(w1, MDEC_CT);
+-					Bfc(w1, 7, 25);
+-					Ldr(B, dsp_operand(DSP->TEMP, x1));
+-				}
+-				if (op.NEGB)
+-					//B = 0 - B;
+-					Neg(B, B);
+-			}
+-
+-			// X
+ 			const Register* X_alias = &X;
+-			if (op.XSEL)
+-				//X = INPUTS;
+-				X_alias = &INPUTS;
+-			else
+-			{
+-				//X = DSP->TEMP[(TRA + DSP->MDEC_CT) & 0x7F];
+-				if (!op.ZERO && !op.BSEL && !op.NEGB)
+-					X_alias = &B;
++			if (accUsed[step])
++			{
++				// Operand sel
++				// B
++				if (!op.ZERO)
++				{
++					if (op.BSEL)
++						//B = ACC;
++						Mov(B, ACC);
++					else
++					{
++						//B = DSP->TEMP[(TRA + DSP->MDEC_CT) & 0x7F];
++						if (op.TRA)
++							Add(w1, MDEC_CT, op.TRA);
++						else
++							Mov(w1, MDEC_CT);
++						Bfc(w1, 7, 25);
++						Ldr(B, dsp_operand(DSP->TEMP, x1));
++					}
++					if (op.NEGB)
++						//B = 0 - B;
++						Neg(B, B);
++				}
++
++				// X
++				if (op.XSEL)
++					//X = INPUTS;
++					X_alias = &INPUTS;
+ 				else
+ 				{
+-					if (op.TRA)
+-						Add(w1, MDEC_CT, op.TRA);
++					//X = DSP->TEMP[(TRA + DSP->MDEC_CT) & 0x7F];
++					if (!op.ZERO && !op.BSEL && !op.NEGB)
++						X_alias = &B;
+ 					else
+-						Mov(w1, MDEC_CT);
+-					Bfc(w1, 7, 25);
+-					Ldr(X, dsp_operand(DSP->TEMP, x1));
+-				}
+-			}
+-
+-			// Y
+-			if (op.YSEL == 0)
+-			{
+-				//Y = FRC_REG;
+-				Mov(Y, FRC_REG);
+-			}
+-			else if (op.YSEL == 1)
+-			{
+-				//Y = DSPData->COEF[COEF] >> 3;	//COEF is 16 bits
+-				Ldr(Y, dspdata_operand(DSPData->COEF, COEF));
+-				Sbfx(Y, Y, 3, 13);
++					{
++						if (op.TRA)
++							Add(w1, MDEC_CT, op.TRA);
++						else
++							Mov(w1, MDEC_CT);
++						Bfc(w1, 7, 25);
++						Ldr(X, dsp_operand(DSP->TEMP, x1));
++					}
++				}
++
++				// Y
++				if (op.YSEL == 0)
++				{
++					//Y = FRC_REG;
++					Mov(Y, FRC_REG);
++				}
++				else if (op.YSEL == 1)
++				{
++					//Y = DSPData->COEF[COEF] >> 3;	//COEF is 16 bits
++					Ldr(Y, dspdata_operand(DSPData->COEF, COEF));
++					Sbfx(Y, Y, 3, 13);
++				}
++				else if (op.YSEL == 2)
++					//Y = Y_REG >> 11;
++					Asr(Y, Y_REG, 11);
++				else if (op.YSEL == 3)
++					//Y = (Y_REG >> 4) & 0x0FFF;
++					Ubfx(Y, Y_REG, 4, 12);
+ 			}
+-			else if (op.YSEL == 2)
+-				//Y = Y_REG >> 11;
+-				Asr(Y, Y_REG, 11);
+-			else if (op.YSEL == 3)
+-				//Y = (Y_REG >> 4) & 0x0FFF;
+-				Ubfx(Y, Y_REG, 4, 12);
+ 
+ 			if (op.YRL)
+ 				//Y_REG = INPUTS;
+ 				Mov(Y_REG, INPUTS);
+ 
+-			if (op.TWT || op.FRCL || op.MWT || (op.ADRL && op.SHIFT == 3) || op.EWT)
++			if (usesShifter(op))
+ 			{
+ 				// Shifter
+ 				// There's a 1-step delay at the output of the X*Y + B adder. So we use the ACC value from the previous step.
+@@ -230,18 +241,21 @@
+ 				}
+ 			}
+ 
+-			// ACCUM
+-			//ACC = (((s64)X * (s64)Y) >> 12) + B;
+-			const Register& X64 = XRegister(X_alias->GetCode());
+-			const Register& Y64 = XRegister(Y.GetCode());
+-			Sxtw(X64, *X_alias);
+-			Sxtw(Y64, Y);
+-			Mul(x0, X64, Y64);
+-			Asr(x0, x0, 12);
+-			if (op.ZERO)
+-				Mov(ACC, w0);
+-			else
+-				Add(ACC, w0, B);
++			if (accUsed[step])
++			{
++				// ACCUM
++				//ACC = (((s64)X * (s64)Y) >> 12) + B;
++				const Register& X64 = XRegister(X_alias->GetCode());
++				const Register& Y64 = XRegister(Y.GetCode());
++				Sxtw(X64, *X_alias);
++				Sxtw(Y64, Y);
++				Mul(x0, X64, Y64);
++				Asr(x0, x0, 12);
++				if (op.ZERO)
++					Mov(ACC, w0);
++				else
++					Add(ACC, w0, B);
++			}
+ 
+ 			if (op.TWT)
+ 			{
+@@ -334,6 +348,10 @@
+ 	}
+ 
+ private:
++	static bool usesShifter(const Instruction& op) {
++		return op.TWT || op.FRCL || op.MWT || (op.ADRL && op.SHIFT == 3) || op.EWT;
++	}
++
+ 	MemOperand dsp_operand(void *data, int index = 0, u32 element_size = 4)
+ 	{
+ 		ptrdiff_t offset = ((u8*)data - (u8*)DSP) - offsetof(DSPState, TEMP) + index  * element_size;
+--- a/core/hw/aica/sgc_if.cpp
++++ b/core/hw/aica/sgc_if.cpp
+@@ -416,6 +416,7 @@
+ struct ChannelEx
+ {
+ 	static ChannelEx Chans[64];
++	static u64 enabledChannels;
+ 
+ 	ChannelCommonData* ccd;
+ 
+@@ -592,9 +593,18 @@
+ 		disable();
+ 	}
+ 
++	void setEnabled(bool enabled)
++	{
++		this->enabled = enabled;
++		if (enabled)
++			enabledChannels |= 1ull << ChannelNumber;
++		else
++			enabledChannels &= ~(1ull << ChannelNumber);
++	}
++
+ 	void disable()
+ 	{
+-		enabled = false;
++		setEnabled(false);
+ 		SetAegState(EG_Release);
+ 		AEG.SetValue(0x3FF);
+ 		CA = 0;
+@@ -602,7 +612,7 @@
+ 
+ 	void enable()
+ 	{
+-		enabled = true;
++		setEnabled(true);
+ 	}
+ 
+ 	SampleType InterpolateSample()
+@@ -715,8 +725,8 @@
+ 
+ 	static void StepAll(SampleType& mixl, SampleType& mixr)
+ 	{
+-		for (ChannelEx& channel : Chans)
+-			channel.Step(mixl, mixr);
++		for (u64 channels = enabledChannels; channels != 0; channels &= channels - 1)
++			Chans[__builtin_ctzll(channels)].Step(mixl, mixr);
+ 	}
+ 
+ 	void SetAegState(EGState newstate)
+@@ -1462,6 +1472,7 @@
+ static OnLoad staticInit(staticinitialise);
+ 
+ ChannelEx ChannelEx::Chans[64];
++u64 ChannelEx::enabledChannels;
+ 
+ #define Chans ChannelEx::Chans
+ 
+@@ -1715,6 +1726,7 @@
+ 		deser >> channel.lfo.state;
+ 		channel.UpdateLFO(true);
+ 		deser >> channel.enabled;
++		channel.setEnabled(channel.enabled);
+ 		channel.quiet = false;
+ 	}
+ 	beep.deserialize(deser);

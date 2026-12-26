@@ -1,0 +1,25 @@
+--- a/Common/GPU/OpenGL/GLFeatures.cpp
++++ b/Common/GPU/OpenGL/GLFeatures.cpp
+@@ -470,9 +470,10 @@
+ 		void *invalidAddress2 = (void *)eglGetProcAddress("AnotherInvalidGlCall2");
+ 		DEBUG_LOG(Log::G3D, "Addresses returned for invalid extensions: %p %p", invalidAddress, invalidAddress2);
+ #endif
++#endif
+ 
+-		// These are all the same.  Let's alias.
+-		if (!gl_extensions.OES_copy_image) {
++#if defined(USING_GLES2)
++		if (!glCopyImageSubDataOES) {
+ 			if (gl_extensions.NV_copy_image) {
+ 				glCopyImageSubDataOES = (decltype(glCopyImageSubDataOES))eglGetProcAddress("glCopyImageSubDataNV");
+ 			} else if (gl_extensions.EXT_copy_image) {
+@@ -480,6 +481,9 @@
+ 			}
+ 		}
+ 
++#endif
++
++#if defined(__ANDROID__)
+ 		if (gl_extensions.NV_framebuffer_blit) {
+ 			glBlitFramebufferNV = (PFNGLBLITFRAMEBUFFERNVPROC)eglGetProcAddress("glBlitFramebufferNV");
+ 		}

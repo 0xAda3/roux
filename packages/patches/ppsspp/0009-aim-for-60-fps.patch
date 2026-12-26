@@ -1,0 +1,206 @@
+--- a/Core/HLE/sceDisplay.cpp
++++ b/Core/HLE/sceDisplay.cpp
+@@ -216,6 +216,32 @@
+ 
+ // For the "max 60 fps" setting.
+ static int lastFlipsTooFrequent = 0;
++
++struct FlipRateState {
++	double windowStart;
++	double windowCpu;
++	int vblanks;
++	int slowWindows;
++	int spareWindows;
++	bool held;
++	double heldAt;
++	double releasedAt;
++	double retryDelay;
++};
++static FlipRateState flipRate;
++static std::atomic<s64> hostWaitUs{};
++static std::atomic<s64> hostPresentUs{};
++static constexpr int FLIP_RATE_WINDOW_VBLANKS = 20;
++static constexpr double FLIP_RATE_MAX_WINDOW = 2.0;
++static constexpr double FLIP_RATE_BEHIND = 1.05;
++static constexpr double FLIP_RATE_FAR_BEHIND = 1.25;
++static constexpr double FLIP_RATE_WAITING = 0.10;
++static constexpr double FLIP_RATE_SPARE = 0.60;
++static constexpr int FLIP_RATE_SPARE_WINDOWS = 3;
++static constexpr double FLIP_RATE_RETRY = 2.0;
++static constexpr double FLIP_RATE_RETRY_MAX = 120.0;
++static constexpr double FLIP_RATE_SETTLED = 10.0;
++static constexpr int FLIPS_TOO_FREQUENT = 30;
+ static u64 lastFlipCycles = 0;
+ static u64 nextFlipCycles = 0;
+ 
+@@ -362,6 +388,9 @@
+ 	curFrameTime = 0.0;
+ 	nextFrameTime = 0.0;
+ 	lastFrameTime = 0.0;
++	flipRate = {};
++	hostWaitUs = 0;
++	hostPresentUs = 0;
+ 	hostFrameStartTime = 0.0;
+ 	frameTimeWindowStart = 0.0;
+ 	frameTimeWindowFrames = 0;
+@@ -603,6 +632,21 @@
+ 	return FrameTimingLimit();
+ }
+ 
++void __DisplayAddHostWait(double seconds) {
++	hostWaitUs += (s64)(seconds * 1000000.0);
++}
++
++void __DisplayAddHostPresent(double seconds) {
++	hostPresentUs += (s64)(seconds * 1000000.0);
++}
++
++static void AddPacingWait(double seconds) {
++	lagSyncWindowIdle += seconds;
++#ifndef __LIBRETRO__
++	__DisplayAddHostWait(seconds);
++#endif
++}
++
+ static bool FrameTimingThrottled() {
+ 	return FrameTimingLimit() != 0;
+ }
+@@ -672,7 +716,7 @@
+ 		if (nextFrameTime - curFrameTime > 2*scaledTimestep) {
+ 			nextFrameTime = curFrameTime;
+ 		} else {
+-			lagSyncWindowIdle += nextFrameTime - curFrameTime;
++			AddPacingWait(nextFrameTime - curFrameTime);
+ 			// Wait until we've caught up.
+ 			// If we're ending the frame here, we'll defer the sleep until after the command buffers
+ 			// have been handed off to the render thread, for some more overlap.
+@@ -725,7 +769,7 @@
+ 			}
+ #endif
+ 		}
+-		lagSyncWindowIdle += time_now_d() - before;
++		AddPacingWait(time_now_d() - before);
+ 
+ 		if ((DebugOverlay)g_Config.iDebugOverlay == DebugOverlay::FRAME_GRAPH || g_coreCollectDebugStats) {
+ 			DisplayNotifySleep(time_now_d() - before);
+@@ -787,12 +831,82 @@
+ 	return UseLagSync() ? LagSyncMode::BURSTING : LagSyncMode::OFF;
+ }
+ 
++static double ThreadCpuTime() {
++#ifdef __linux__
++	timespec t;
++	if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t) == 0) {
++		return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
++	}
++#endif
++	return 0.0;
++}
++
++static bool FlipRateIsAutomatic() {
++	return PSP_CoreParameter().compat.flags().LimitFlipsTo30 && (FrameRateLimit30)g_Config.iLimitFrameRateTo30 == FrameRateLimit30::AUTO;
++}
++
++static void HoldFlipRate(double now) {
++	const bool soonAfterRelease = flipRate.releasedAt != 0.0 && now - flipRate.releasedAt < FLIP_RATE_SETTLED;
++	flipRate.retryDelay = soonAfterRelease ? std::min(flipRate.retryDelay * 2.0, FLIP_RATE_RETRY_MAX) : FLIP_RATE_RETRY;
++	flipRate.held = true;
++	flipRate.heldAt = now;
++	flipRate.spareWindows = 0;
++	lastFlipsTooFrequent = FLIPS_TOO_FREQUENT;
++}
++
++static void ReleaseFlipRate(double now) {
++	flipRate.held = false;
++	flipRate.releasedAt = now;
++	flipRate.slowWindows = 0;
++}
++
++static void UpdateFlipRate() {
++	if (!FlipRateIsAutomatic()) {
++		flipRate = {};
++		return;
++	}
++	if (++flipRate.vblanks < FLIP_RATE_WINDOW_VBLANKS) {
++		return;
++	}
++
++	const double now = time_now_d();
++	const double cpu = ThreadCpuTime();
++	const double elapsed = now - flipRate.windowStart;
++	const double busy = cpu - flipRate.windowCpu;
++	const double waited = hostWaitUs.exchange(0) * 0.000001;
++	const double presented = hostPresentUs.exchange(0) * 0.000001;
++	const bool usable = flipRate.windowStart != 0.0 && busy >= 0.0 && elapsed < FLIP_RATE_MAX_WINDOW;
++	flipRate.windowStart = now;
++	flipRate.windowCpu = cpu;
++	flipRate.vblanks = 0;
++	if (!usable) {
++		return;
++	}
++
++	const double expected = FLIP_RATE_WINDOW_VBLANKS * timePerVblank;
++	if (flipRate.held) {
++		const double spare = std::min(waited + presented, elapsed - busy);
++		flipRate.spareWindows = spare > elapsed * FLIP_RATE_SPARE ? flipRate.spareWindows + 1 : 0;
++		if (flipRate.spareWindows >= FLIP_RATE_SPARE_WINDOWS && now - flipRate.heldAt >= flipRate.retryDelay) {
++			ReleaseFlipRate(now);
++		}
++		return;
++	}
++
++	const bool behind = elapsed > expected * FLIP_RATE_BEHIND && waited < elapsed * FLIP_RATE_WAITING;
++	flipRate.slowWindows = behind ? flipRate.slowWindows + 1 : 0;
++	if (flipRate.slowWindows >= 2 || (behind && elapsed > expected * FLIP_RATE_FAR_BEHIND)) {
++		HoldFlipRate(now);
++	}
++}
++
+ void hleEnterVblank(u64 userdata, int cyclesLate) {
+ 	// Counted per frame: Tools/profile_report.py compares a frame's length with the vblanks in it.
+ 	PROFILE_THIS_SCOPE("vblank");
+ 	int vbCount = userdata;
+ 
+ 	UpdateLagSyncMode();
++	UpdateFlipRate();
+ 
+ 	VERBOSE_LOG(Log::sceDisplay, "Enter VBlank %i", vbCount);
+ 
+@@ -1146,7 +1260,7 @@
+ 		sleep_approx(goal - before - lagSyncWakeLate, "lag-sync");
+ 		now = time_now_d();
+ 		lagSyncWakeLate = std::clamp(lagSyncWakeLate + (now - goal) * 0.125, 0.0, LAG_SYNC_MIN_SLEEP * 0.5);
+-		lagSyncWindowIdle += now - before;
++		AddPacingWait(now - before);
+ 		lagSyncStats.sleeps++;
+ 		lagSyncStats.slept += now - before;
+ 		lagSyncStats.late += now - goal;
+@@ -1258,7 +1372,7 @@
+ 	switch ((FrameRateLimit30)g_Config.iLimitFrameRateTo30) {
+ 	case FrameRateLimit30::ALWAYS: return true;
+ 	case FrameRateLimit30::OFF: return false;
+-	default: return flags.LimitFlipsTo30;
++	default: return flags.LimitFlipsTo30 && flipRate.held;
+ 	}
+ }
+ 
+@@ -1300,7 +1414,7 @@
+ 		const s64 FLIP_DELAY_CYCLES_MIN = usToCycles(1000);
+ 		// Some games (like Final Fantasy 4) only call this too much in spurts.
+ 		// The goal is to fix games where this would result in a consistent overhead.
+-		const int FLIP_DELAY_MIN_FLIPS = 30;
++		const int FLIP_DELAY_MIN_FLIPS = FLIPS_TOO_FREQUENT;
+ 		// Since we move nextFlipCycles forward a whole frame each time, we allow it to be a little ahead.
+ 		// Otherwise it'll always be ahead if the game messes up even once.
+ 		const s64 LEEWAY_CYCLES_PER_FLIP = usToCycles(10);
+--- a/Core/HLE/sceDisplay.h
++++ b/Core/HLE/sceDisplay.h
+@@ -29,6 +29,8 @@
+ 
+ // Get information about the current framebuffer.
+ bool __DisplayGetFramebuf(PSPPointer<u8> *topaddr, u32 *linesize, GEBufferFormat *pixelFormat, int mode);
++void __DisplayAddHostWait(double seconds);
++void __DisplayAddHostPresent(double seconds);
+ void __DisplaySetFramebuf(u32 topaddr, int linesize, int pixelformat, int sync);
+ 
+ // Does the flip of an earlier vblank, if that had to wait for the GE thread.

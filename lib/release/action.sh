@@ -113,7 +113,7 @@ PREPARE_PLATFORM_INPUT() (
 	elif [ ! -f "$image" ]; then
 		RUN_WORKER "$RELEASE_ROOT" "$SH_COMMAND" "$ROUX_ROOT/lib/image/workspace-rootfs.sh" "$platform" "$image"
 	else
-		RUN_WORKER "$RELEASE_ROOT" "$ROUX_ROOT/roux" -p "$platform" build retroarch ppsspp scummvm mupen64plus gliden64
+		RUN_WORKER "$RELEASE_ROOT" "$ROUX_ROOT/roux" -p "$platform" build retroarch ppsspp scummvm
 	fi
 )
 
@@ -292,16 +292,14 @@ ACTION_MAINTENANCE() {
 ACTION_TOOL() {
 	TOOL_ACTION=$1
 	shift
-	TOOL_INTERPRETER=$SH_COMMAND
 	case "$TOOL_ACTION" in
 		retroarch) TOOL_SCRIPT=build_retroarch.sh ;;
 		ppsspp) TOOL_SCRIPT=build_ppsspp.sh ;;
 		scummvm) TOOL_SCRIPT=build_scummvm.sh ;;
-		mupen64plus) TOOL_SCRIPT=build_mupen64plussa.sh; TOOL_INTERPRETER=$BASH_SHELL ;;
 		mke2fs) TOOL_SCRIPT=build_mke2fs.sh ;;
 		*) printf "Error: unknown tool build: %s\n" "$TOOL_ACTION" >&2; return 1 ;;
 	esac
-	RUN_WORKER "$TOOL_ROOT" "$ENV_COMMAND" "XTOOL=$MUOS_TOOLCHAIN_ROOT" "$TOOL_INTERPRETER" "$TOOL_ROOT/$TOOL_SCRIPT" "$@"
+	RUN_WORKER "$TOOL_ROOT" "$ENV_COMMAND" "XTOOL=$MUOS_TOOLCHAIN_ROOT" "$SH_COMMAND" "$TOOL_ROOT/$TOOL_SCRIPT" "$@"
 }
 
 RUN_ACTION_DISPATCH() {
@@ -384,7 +382,7 @@ packages
 verify-single $ACTION_DEVICES
 verify-all
 maintenance translations|language-source|cheats|portmaster
-tool retroarch|ppsspp|scummvm|mupen64plus DEVICE
+tool retroarch|ppsspp|scummvm DEVICE
 tool mke2fs
 EOF
 }

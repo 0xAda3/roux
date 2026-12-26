@@ -1,0 +1,79 @@
+--- a/GLideN64/src/FrameBuffer.cpp
++++ b/GLideN64/src/FrameBuffer.cpp
+@@ -1482,6 +1482,7 @@
+ 
+ 	blitParams.readBuffer = m_FBO;
+ 	blitParams.invertY = false;
++	blitParams.insideSource = true;
+ 
+ 	gfxContext.clearColorBuffer(0.0f, 0.0f, 0.0f, 0.0f);
+ //	drawer.blitOrCopyTexturedRect(blitParams);
+--- a/GLideN64/src/GraphicsDrawer.cpp
++++ b/GLideN64/src/GraphicsDrawer.cpp
+@@ -1666,6 +1666,17 @@
+ 	return false;
+ }
+ 
++static
++void _keepInsideSource(f32 & _start, f32 & _end, s32 _dstSize)
++{
++	if (_dstSize < 2)
++		return;
++	const f32 step = (fabsf(_end - _start) - 1.0f) / static_cast<f32>(_dstSize - 1);
++	const f32 inset = copysignf(0.5f * (1.0f - step), _end - _start);
++	_start += inset;
++	_end -= inset;
++}
++
+ void GraphicsDrawer::copyTexturedRect(const CopyRectParams & _params)
+ {
+ 	m_drawingState = DrawingState::Non;
+@@ -1707,10 +1718,19 @@
+ 	const float scaleS = 1.0f / _params.srcWidth;
+ 	const float scaleT = 1.0f / _params.srcHeight;
+ 
+-	const float S0 = _params.srcX0 * scaleS;
+-	const float S1 = _params.srcX1 * scaleS;
+-	const float T0 = _params.srcY0 * scaleT;
+-	const float T1 = _params.srcY1 * scaleT;
++	f32 srcX0 = static_cast<f32>(_params.srcX0);
++	f32 srcX1 = static_cast<f32>(_params.srcX1);
++	f32 srcY0 = static_cast<f32>(_params.srcY0);
++	f32 srcY1 = static_cast<f32>(_params.srcY1);
++	if (_params.insideSource) {
++		_keepInsideSource(srcX0, srcX1, abs(_params.dstX1 - _params.dstX0));
++		_keepInsideSource(srcY0, srcY1, abs(_params.dstY1 - _params.dstY0));
++	}
++
++	const float S0 = srcX0 * scaleS;
++	const float S1 = srcX1 * scaleS;
++	const float T0 = srcY0 * scaleT;
++	const float T1 = srcY1 * scaleT;
+ 
+ 	m_rect[0].s0 = S0;
+ 	m_rect[0].t0 = T0;
+--- a/GLideN64/src/GraphicsDrawer.h
++++ b/GLideN64/src/GraphicsDrawer.h
+@@ -103,6 +103,7 @@
+ 		u32 dstHeight;
+ 		bool invertX = false;
+ 		bool invertY = false;
++		bool insideSource = false;
+ 		typedef std::array<CachedTexture *, 2> Textures;
+ 		Textures tex = Textures{ { nullptr, nullptr } };
+ 		graphics::CombinerProgram * combiner = nullptr;
+--- a/mupen64plus-core/src/device/rcp/ai/ai_controller.c
++++ b/mupen64plus-core/src/device/rcp/ai/ai_controller.c
+@@ -62,11 +62,9 @@
+ 
+ static unsigned int get_dma_duration(struct ai_controller* ai)
+ {
+-    unsigned int samples_per_sec = ai->vi->clock / (1 + ai->regs[AI_DACRATE_REG]);
+     unsigned int bytes_per_sample = 4; /* XXX: assume 16bit stereo - should depends on bitrate instead */
+-    unsigned int cpu_counts_per_sec = ai->vi->delay == 0 ? ai->vi->clock : ai->vi->delay * ai->vi->expected_refresh_rate; /* estimate cpu counts/sec using VI */
+ 
+-    return ai->regs[AI_LEN_REG] * (cpu_counts_per_sec / (bytes_per_sample * samples_per_sec));
++    return (uint64_t)ai->regs[AI_LEN_REG] * (1 + ai->regs[AI_DACRATE_REG]) / bytes_per_sample;
+ }
+ 
+ 

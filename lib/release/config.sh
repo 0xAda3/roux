@@ -56,7 +56,6 @@ BUILD_GROUP=${BUILD_GROUP:-$(id -gn "$BUILD_OWNER")}
 SH_COMMAND=${SH_COMMAND:-$(command -v sh)}
 ENV_COMMAND=${ENV_COMMAND:-$(command -v env)}
 SUDO_COMMAND=${SUDO_COMMAND:-$(command -v sudo 2>/dev/null || printf 'sudo')}
-BASH_SHELL=${BASH_SHELL:-$(command -v bash 2>/dev/null || printf 'bash')}
 
 APPLY_PATHS() {
 	if [ -n "$MUOS_REPO_ROOT" ]; then

@@ -1,0 +1,464 @@
+--- a/core/hw/pvr/ta_ctx.h
++++ b/core/hw/pvr/ta_ctx.h
+@@ -3,9 +3,13 @@
+ #include "ta_structs.h"
+ #include "pvr_regs.h"
+ #include "oslib/oslib.h"
++#include "cfg/option.h"
+ #include <glm/glm.hpp>
+ 
+ #include <algorithm>
++#include <cmath>
++#include <cstddef>
++#include <cstring>
+ #include <vector>
+ 
+ class BaseTextureCacheData;
+@@ -31,6 +35,86 @@
+ 	float nx,ny,nz;
+ };
+ 
++static inline bool isInvalidVertex(const Vertex& vtx)
++{
++	// manic panic ghosts needs 1.0e25f for x and y
++	return !(fabsf(vtx.x) <= 1e25f && fabsf(vtx.y) <= 1e25f && vtx.z <= 3.4e37f);
++}
++
++class VertexList
++{
++public:
++	void setCompact(bool compact)
++	{
++		vertexSize = compact ? CompactSize : sizeof(Vertex);
++		count = 0;
++	}
++
++	bool isCompact() const { return vertexSize == CompactSize; }
++	u32 stride() const { return vertexSize; }
++	size_t size() const { return count; }
++	size_t bytes() const { return count * vertexSize; }
++	const void *raw() const { return storage.data(); }
++
++	Vertex& operator[](size_t i) { return *(Vertex *)&storage[i * vertexSize]; }
++	const Vertex& operator[](size_t i) const { return *(const Vertex *)&storage[i * vertexSize]; }
++	Vertex& back() { return (*this)[count - 1]; }
++
++	void set(size_t i, const Vertex& vtx) { memcpy(&storage[i * vertexSize], &vtx, vertexSize); }
++
++	void reserve(size_t capacity)
++	{
++		const size_t needed = (capacity + 1) * sizeof(Vertex);
++		if (storage.size() < needed)
++			storage.resize(std::max(needed, storage.size() * 2));
++	}
++
++	Vertex& emplace_back()
++	{
++		if ((count + 2) * sizeof(Vertex) > storage.size())
++			reserve(count + 1);
++		u8 *data = &storage[count++ * vertexSize];
++		if (isCompact())
++			memset(data, 0, CompactSize);
++		else
++			memset(data, 0, sizeof(Vertex));
++		return *(Vertex *)data;
++	}
++
++	void push_back(const Vertex& vtx)
++	{
++		emplace_back();
++		set(count - 1, vtx);
++	}
++
++	void resize(size_t size)
++	{
++		while (count < size)
++			emplace_back();
++		count = size;
++	}
++
++	Vertex *data()
++	{
++		if (isCompact())
++		{
++			const std::vector<u8> compact = storage;
++			vertexSize = sizeof(Vertex);
++			memset(storage.data(), 0, bytes());
++			for (size_t i = 0; i < count; i++)
++				memcpy(&storage[i * sizeof(Vertex)], &compact[i * CompactSize], CompactSize);
++		}
++		return (Vertex *)storage.data();
++	}
++
++private:
++	static constexpr u32 CompactSize = offsetof(Vertex, col1);
++
++	std::vector<u8> storage;
++	size_t count = 0;
++	u32 vertexSize = sizeof(Vertex);
++};
++
+ struct PolyParam
+ {
+ 	u32 first;		//entry index , holds vertex/pos data
+@@ -263,7 +347,8 @@
+ 	RGBAColor fog_clamp_min;
+ 	RGBAColor fog_clamp_max;
+ 
+-	std::vector<Vertex> verts;
++	VertexList verts;
++	std::vector<u32> invalidVertices;
+ 	std::vector<u32> idx;
+ 	std::vector<ModTriangle> modtrig;
+ 	std::vector<ModifierVolumeParam> global_param_mvo;
+@@ -293,7 +378,9 @@
+ 		// Reserve space for background poly
+ 		global_param_op.emplace_back();
+ 		global_param_op.back().init();
++		verts.setCompact(config::RendererType == RenderType::OpenGL && !settings.platform.isNaomi2());
+ 		verts.resize(4);
++		invalidVertices.clear();
+ 
+ 		fZ_max = 1.0f;
+ 		matrices.clear();
+--- a/core/hw/pvr/ta_util.cpp
++++ b/core/hw/pvr/ta_util.cpp
+@@ -19,20 +19,13 @@
+ #include "ta_ctx.h"
+ #include "pvr_mem.h"
+ #include <algorithm>
++#include <numeric>
+ #include <glm/glm.hpp>
+ #include <glm/gtc/type_ptr.hpp>
+ 
+ //
+ // Check if a vertex has NaN or huge x,y,z values
+ //
+-static bool is_vertex_inf(const Vertex& vtx)
+-{
+-	// manic panic ghosts needs 1.0e25f for x and y
+-	return std::isnan(vtx.x) || fabsf(vtx.x) > 1e25f
+-			|| std::isnan(vtx.y) || fabsf(vtx.y) > 1e25f
+-			|| std::isnan(vtx.z) || vtx.z > 3.4e37f;
+-}
+-
+ struct IndexTrig
+ {
+ 	IndexTrig() = default;
+@@ -47,7 +40,7 @@
+ 	f32 z;
+ };
+ 
+-static float minZ(const Vertex *v, const u32 *mod)
++static float minZ(const VertexList& v, const u32 *mod)
+ {
+ 	return std::min(std::min(v[mod[0]].z, v[mod[1]].z), v[mod[2]].z);
+ }
+@@ -85,41 +78,41 @@
+ 		if (pp->count < 3)
+ 			continue;
+ 
+-		const Vertex *v0 = &ctx.verts[pp->first];
+-		const Vertex *v1 = &ctx.verts[pp->first + 1];
++		constexpr u32 NoVertex = ~0;
++		u32 v0 = pp->first;
++		u32 v1 = pp->first + 1;
+ 		float z0 = 0, z1 = 0;
+ 
+ 		if (pp->isNaomi2())
+ 		{
+-			z0 = getProjectedZ(v0, ctx.matrices[pp->mvMatrix].mat);
+-			z1 = getProjectedZ(v1, ctx.matrices[pp->mvMatrix].mat);
++			z0 = getProjectedZ(&ctx.verts[v0], ctx.matrices[pp->mvMatrix].mat);
++			z1 = getProjectedZ(&ctx.verts[v1], ctx.matrices[pp->mvMatrix].mat);
+ 		}
+ 		else
+ 		{
+-			if (is_vertex_inf(*v0))
+-				v0 = nullptr;
+-			if (is_vertex_inf(*v1))
+-				v1 = nullptr;
++			if (isInvalidVertex(ctx.verts[v0]))
++				v0 = NoVertex;
++			if (isInvalidVertex(ctx.verts[v1]))
++				v1 = NoVertex;
+ 		}
+ 		for (u32 i = 2; i < pp->count; i++)
+ 		{
+-			const Vertex *v2 = &ctx.verts[pp->first + i];
+-			if (!pp->isNaomi2() && is_vertex_inf(*v2))
+-				v2 = nullptr;
+-			if (v0 != nullptr && v1 != nullptr && v2 != nullptr)
++			u32 v2 = pp->first + i;
++			if (!pp->isNaomi2() && isInvalidVertex(ctx.verts[v2]))
++				v2 = NoVertex;
++			if (v0 != NoVertex && v1 != NoVertex && v2 != NoVertex)
+ 			{
+-				triangleList.emplace_back((u32)(pp - pp_base),
+-						(u32)(v0 - &ctx.verts[0]), (u32)(v1 - &ctx.verts[0]), (u32)(v2 - &ctx.verts[0]));
++				triangleList.emplace_back((u32)(pp - pp_base), v0, v1, v2);
+ 				if (pp->isNaomi2())
+ 				{
+-					float z2 = getProjectedZ(v2, ctx.matrices[pp->mvMatrix].mat);
++					float z2 = getProjectedZ(&ctx.verts[v2], ctx.matrices[pp->mvMatrix].mat);
+ 					triangleList.back().z = std::min(z0, std::min(z1, z2));
+ 					z0 = z1;
+ 					z1 = z2;
+ 				}
+ 				else
+ 				{
+-					triangleList.back().z = minZ(&ctx.verts[0], triangleList.back().vid);
++					triangleList.back().z = minZ(ctx.verts, triangleList.back().vid);
+ 				}
+ 			}
+ 			if (i & 1)
+@@ -209,20 +202,19 @@
+ 		}
+ 		else
+ 		{
+-			Vertex *vtx = &ctx.verts[pp->first];
+-			Vertex *vtx_end = vtx + pp->count;
++			const u32 last = pp->first + pp->count;
+ 
+ 			if (pp->isNaomi2())
+ 			{
+ 				glm::mat4 mvMat = glm::make_mat4(ctx.matrices[pp->mvMatrix].mat);
+ 				glm::vec3 min{ 1e38f, 1e38f, 1e38f };
+ 				glm::vec3 max{ -1e38f, -1e38f, -1e38f };
+-				while (vtx != vtx_end)
++				for (u32 i = pp->first; i < last; i++)
+ 				{
+-					glm::vec3 pos{ vtx->x, vtx->y, vtx->z };
++					const Vertex& vtx = ctx.verts[i];
++					glm::vec3 pos{ vtx.x, vtx.y, vtx.z };
+ 					min = glm::min(min, pos);
+ 					max = glm::max(max, pos);
+-					vtx++;
+ 				}
+ 				glm::vec4 center((min + max) / 2.f, 1);
+ 				glm::vec4 extents(max - glm::vec3(center), 0);
+@@ -243,13 +235,14 @@
+ 			else
+ 			{
+ 				u32 zv = 0xFFFFFFFF;
+-				while (vtx != vtx_end)
++				for (u32 i = pp->first; i < last; i++)
+ 				{
+-					zv = std::min(zv, (u32&)vtx->z);
+-					vtx++;
++					u32 z;
++					memcpy(&z, &ctx.verts[i].z, sizeof(z));
++					zv = std::min(zv, z);
+ 				}
+ 
+-				pp->zvZ = (f32&)zv;
++				memcpy(&pp->zvZ, &zv, sizeof(zv));
+ 			}
+ 		}
+ 	}
+@@ -389,18 +382,29 @@
+ 			last_poly = poly;
+ 			first_index = ctx.idx.size();
+ 		}
++		u32 i = 0;
++		const auto invalid = std::lower_bound(ctx.invalidVertices.begin(), ctx.invalidVertices.end(), poly->first);
++		if (invalid == ctx.invalidVertices.end() || *invalid >= poly->first + poly->count)
++		{
++			if (dupe_next_vtx && poly->count != 0)
++				ctx.idx.push_back(poly->first);
++			const size_t size = ctx.idx.size();
++			ctx.idx.resize(size + poly->count);
++			std::iota(ctx.idx.begin() + size, ctx.idx.end(), poly->first);
++			i = poly->count;
++		}
+ 		int last_good_vtx = -1;
+-		for (u32 i = 0; i < poly->count; i++)
++		for (; i < poly->count; i++)
+ 		{
+ 			const Vertex& vtx = ctx.verts[poly->first + i];
+-			if (!poly->isNaomi2() && is_vertex_inf(vtx))
++			if (!poly->isNaomi2() && isInvalidVertex(vtx))
+ 			{
+ 				bool odd = i & 1;
+ 				while (i < poly->count - 1)
+ 				{
+ 					odd = !odd;
+ 					const Vertex& next_vtx = ctx.verts[poly->first + i + 1];
+-					if (!is_vertex_inf(next_vtx))
++					if (!isInvalidVertex(next_vtx))
+ 					{
+ 						if (poly->count - (i + 1) < 3)
+ 							// skip remaining incomplete triangle
+@@ -490,12 +494,12 @@
+ 		for (u32 i = 0; i < poly->count; i++)
+ 		{
+ 			const Vertex& vtx = ctx.verts[poly->first + i];
+-			if (!poly->isNaomi2() && is_vertex_inf(vtx))
++			if (!poly->isNaomi2() && isInvalidVertex(vtx))
+ 			{
+ 				while (i < poly->count - 1)
+ 				{
+ 					const Vertex& next_vtx = ctx.verts[poly->first + i + 1];
+-					if (!is_vertex_inf(next_vtx))
++					if (!isInvalidVertex(next_vtx))
+ 					{
+ 						// repeat last and next vertices to link strips
+ 						if (last_good_vtx >= 0)
+--- a/core/hw/pvr/ta_vtx.cpp
++++ b/core/hw/pvr/ta_vtx.cpp
+@@ -664,11 +664,12 @@
+ 	static Vertex* vert_cvt_base_(T* vtx)
+ 	{
+ 		f32 invW = vtx->xyz[2];
+-		vd_rc.verts.emplace_back();
+-		Vertex* cv = &vd_rc.verts.back();
++		Vertex* cv = &vd_rc.verts.emplace_back();
+ 		cv->x = vtx->xyz[0];
+ 		cv->y = vtx->xyz[1];
+ 		cv->z = invW;
++		if (unlikely(isInvalidVertex(*cv)))
++			vd_rc.invalidVertices.push_back(vd_rc.verts.size() - 1);
+ 		update_fz(invW);
+ 		return cv;
+ 	}
+@@ -998,6 +999,11 @@
+ 		cv[indx].u = f16(sv->u_name);\
+ 		cv[indx].v = f16(sv->v_name);
+ 
++	struct SpriteVertices
++	{
++		Vertex& operator[](int i) { return vd_rc.verts[vd_rc.verts.size() - 4 + i]; }
++	};
++
+ 	//Sprite Vertex Handlers
+ 	static void AppendSpriteVertexA(TA_Sprite1A* sv)
+ 	{
+@@ -1006,7 +1012,7 @@
+         CurrentPP->count = 4;
+ 
+         vd_rc.verts.resize(vd_rc.verts.size() + 4);
+-		Vertex *cv = &vd_rc.verts.back() - 3;
++		SpriteVertices cv;
+ 
+ 		//Fill static stuff
+ 		append_sprite(0);
+@@ -1027,7 +1033,7 @@
+ 		cv[1].x=sv->x2;
+ 	}
+ 
+-	static void CaclulateSpritePlane(Vertex* base)
++	static void CaclulateSpritePlane(SpriteVertices& base)
+ 	{
+ 		const Vertex& A=base[2];
+ 		const Vertex& B=base[3];
+@@ -1080,8 +1086,7 @@
+ 	{
+ 		if (CurrentPP == nullptr)
+ 			return;
+-		vert_res_base;
+-		cv-=3;
++		SpriteVertices cv;
+ 
+ 		cv[1].y=sv->y2;
+ 		cv[1].z=sv->z2;
+@@ -1097,6 +1102,9 @@
+ 		//sprite_uv(0, u0,v2);//or sprite_uv(u2,v0); ?
+ 
+ 		CaclulateSpritePlane(cv);
++		for (int i = 0; i < 4; i++)
++			if (isInvalidVertex(cv[i]))
++				vd_rc.invalidVertices.push_back(vd_rc.verts.size() - 4 + i);
+ 
+ 		update_fz(cv[0].z);
+ 
+@@ -1575,7 +1583,7 @@
+ {
+ 	// Background polygon handling
+ 	PolyParam *bgpp = &ctx->rend.global_param_op[0];
+-	Vertex *cv = &ctx->rend.verts[0];
++	Vertex cv[4] {};
+ 
+ 	//Get the strip base
+ 	const u32 param_base = PARAM_BASE & 0xF00000;
+@@ -1659,6 +1667,12 @@
+ 		cv[3].x = cv[1].x;
+ 		cv[3].u = cv[1].u;
+ 	}
++	for (int i = 0; i < 4; i++)
++	{
++		ctx->rend.verts.set(i, cv[i]);
++		if (isInvalidVertex(cv[i]))
++			ctx->rend.invalidVertices.push_back(i);
++	}
+ }
+ 
+ static void getRegionTileClipping(u32& xmin, u32& xmax, u32& ymin, u32& ymax)
+--- a/core/rend/gles/gldraw.cpp
++++ b/core/rend/gles/gldraw.cpp
+@@ -456,21 +456,24 @@
+ 
+ void MainVertexArray::defineVtxAttribs()
+ {
++	const GLsizei stride = gl.rendContext->verts.stride();
+ 	//setup vertex buffers attrib pointers
+ 	glEnableVertexAttribArray(VERTEX_POS_ARRAY);
+-	glVertexAttribPointer(VERTEX_POS_ARRAY, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex,x));
++	glVertexAttribPointer(VERTEX_POS_ARRAY, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex,x));
+ 
+ 	glEnableVertexAttribArray(VERTEX_COL_BASE_ARRAY);
+-	glVertexAttribPointer(VERTEX_COL_BASE_ARRAY, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex), (void*)offsetof(Vertex,col));
++	glVertexAttribPointer(VERTEX_COL_BASE_ARRAY, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, (void*)offsetof(Vertex,col));
+ 
+ 	glEnableVertexAttribArray(VERTEX_COL_OFFS_ARRAY);
+-	glVertexAttribPointer(VERTEX_COL_OFFS_ARRAY, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex), (void*)offsetof(Vertex,spc));
++	glVertexAttribPointer(VERTEX_COL_OFFS_ARRAY, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride, (void*)offsetof(Vertex,spc));
+ 
+ 	glEnableVertexAttribArray(VERTEX_UV_ARRAY);
+-	glVertexAttribPointer(VERTEX_UV_ARRAY, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex,u));
++	glVertexAttribPointer(VERTEX_UV_ARRAY, 2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex,u));
+ 
++	if (gl.rendContext->verts.isCompact())
++		return;
+ 	glEnableVertexAttribArray(VERTEX_NORM_ARRAY);
+-	glVertexAttribPointer(VERTEX_NORM_ARRAY, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, nx));
++	glVertexAttribPointer(VERTEX_NORM_ARRAY, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, nx));
+ }
+ 
+ void SetupMainVBO()
+--- a/core/rend/gles/gles.cpp
++++ b/core/rend/gles/gles.cpp
+@@ -1240,7 +1240,12 @@
+ 		glClear(GL_COLOR_BUFFER_BIT);
+ 	//move vertex to gpu
+ 	//Main VBO
+-	gl.vbo.geometry->update(&gl.rendContext->verts[0], gl.rendContext->verts.size() * sizeof(decltype(gl.rendContext->verts[0])));
++	if (gl.vbo.vertexStride != gl.rendContext->verts.stride())
++	{
++		gl.vbo.mainVAO.term();
++		gl.vbo.vertexStride = gl.rendContext->verts.stride();
++	}
++	gl.vbo.geometry->update(gl.rendContext->verts.raw(), gl.rendContext->verts.bytes());
+ 
+ 	upload_vertex_indices();
+ 
+--- a/core/rend/gles/gles.h
++++ b/core/rend/gles/gles.h
+@@ -252,6 +252,7 @@
+ 	struct
+ 	{
+ 		MainVertexArray mainVAO;
++		u32 vertexStride;
+ 		ModvolVertexArray modvolVAO;
+ 		std::unique_ptr<GlBuffer> geometry;
+ 		std::unique_ptr<GlBuffer> modvols;
+--- a/tests/src/SorterTest.cpp
++++ b/tests/src/SorterTest.cpp
+@@ -62,7 +62,7 @@
+ 	ctx.global_param_tr.push_back(makeTrPoly(false, 0, 4));
+ 	ctx.sortedTriangles.push_back({ 0, 0, 6 });
+ 
+-	const std::vector<Vertex> vertsBefore = ctx.verts;
++	const VertexList vertsBefore = ctx.verts;
+ 
+ 	setFirstProvokingVertex(ctx);
+ 

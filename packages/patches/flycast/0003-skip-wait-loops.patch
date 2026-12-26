@@ -1,0 +1,364 @@
+--- a/core/hw/sh4/dyna/blockmanager.h
++++ b/core/hw/sh4/dyna/blockmanager.h
+@@ -43,6 +43,11 @@
+ 	BlockEndType BlockType;
+ 	bool has_jcond;
+ 	bool read_only;
++	bool idle_candidate = false;
++	u8 idle_misses = 0;
++	u32 idle_target = NullAddress;
++	DynarecCodeEntryPtr idle_code = nullptr;
++	RuntimeBlockInfo* idle_block = nullptr;
+ 
+ 	std::vector<shil_opcode> oplist;
+ 	//predecessors references
+--- a/core/hw/sh4/dyna/driver.cpp
++++ b/core/hw/sh4/dyna/driver.cpp
+@@ -85,6 +85,280 @@
+ 	clear_temp_cache(true);
+ }
+ 
++bool rdv_IsIdleCandidate(const RuntimeBlockInfo* block)
++{
++	if (mmu_enabled() || block->temp_block)
++		return false;
++	if (block->BlockType == BET_StaticIntr || block->BlockType == BET_DynamicIntr)
++		return false;
++	for (const shil_opcode& op : block->oplist)
++	{
++		if (!op.rd2.is_null())
++			return false;
++		if ((!op.rd.is_null() && !op.rd.is_r32())
++				|| (op.rs1.is_reg() && !op.rs1.is_r32())
++				|| (op.rs2.is_reg() && !op.rs2.is_r32())
++				|| (op.rs3.is_reg() && !op.rs3.is_r32()))
++			return false;
++		switch (op.op)
++		{
++		case shop_readm:
++			if (op.size > 4)
++				return false;
++			break;
++		case shop_mov32:
++		case shop_jdyn:
++		case shop_jcond:
++		case shop_and:
++		case shop_or:
++		case shop_xor:
++		case shop_not:
++		case shop_add:
++		case shop_sub:
++		case shop_neg:
++		case shop_shl:
++		case shop_shr:
++		case shop_sar:
++		case shop_ext_s8:
++		case shop_ext_s16:
++		case shop_test:
++		case shop_seteq:
++		case shop_setge:
++		case shop_setgt:
++		case shop_setae:
++		case shop_setab:
++			break;
++		default:
++			return false;
++		}
++	}
++	return true;
++}
++
++constexpr int IdleMaxBlocks = 8;
++constexpr int IdleMaxReads = 24;
++static u8 idleWait[256];
++
++static struct
++{
++	int count;
++	int total;
++	int reads;
++	int cycles[IdleMaxBlocks];
++	u32 pc[IdleMaxBlocks];
++	DynarecCodeEntryPtr code[IdleMaxBlocks];
++	Sh4Context state[IdleMaxBlocks];
++	struct {
++		const u8 *data;
++		u32 size;
++		u32 value;
++	} read[IdleMaxReads];
++} idleLoop;
++
++static u32 idleParam(const shil_param& param, Sh4Context& ctx)
++{
++	if (param.is_imm())
++		return param._imm;
++	return param.is_null() ? 0 : *param.reg_ptr(ctx);
++}
++
++static u32 idleRead(const u8 *data, u32 size)
++{
++	if (size == 1)
++		return (s32)*(const s8 *)data;
++	else if (size == 2)
++		return (s32)*(const s16 *)data;
++	else
++		return *(const u32 *)data;
++}
++
++static RuntimeBlockInfo *idleNextBlock(RuntimeBlockInfo *block, u32 target)
++{
++	DynarecCodeEntryPtr code = bm_GetCodeByVAddr(target);
++	if (block->idle_target != target || block->idle_code != code)
++	{
++		block->idle_target = target;
++		block->idle_code = code;
++		RuntimeBlockInfo *next = bm_GetBlock(target).get();
++		block->idle_block = next != nullptr && next->idle_candidate ? next : nullptr;
++	}
++	return block->idle_block;
++}
++
++static RuntimeBlockInfo *idleRunBlock(RuntimeBlockInfo *block, Sh4Context& ctx)
++{
++	u32 jump = 0;
++	for (const shil_opcode& op : block->oplist)
++	{
++		const u32 r1 = idleParam(op.rs1, ctx);
++		const u32 r2 = idleParam(op.rs2, ctx);
++		u32 rd;
++		switch (op.op)
++		{
++		case shop_readm:
++			{
++				const u32 addr = r1 + idleParam(op.rs3, ctx);
++				if (addr >= 0xE0000000 || ((addr >> 26) & 7) != 3 || (addr & (op.size - 1)) != 0)
++					return nullptr;
++				const u8 *data = &mem_b[addr & RAM_MASK];
++				if (idleLoop.reads == IdleMaxReads)
++					return nullptr;
++				rd = idleRead(data, op.size);
++				idleLoop.read[idleLoop.reads++] = { data, op.size, rd };
++			}
++			break;
++		case shop_jdyn:
++		case shop_jcond:
++			jump = r1 + (op.rs2.is_imm() ? r2 : 0);
++			continue;
++		case shop_mov32: rd = r1; break;
++		case shop_and: rd = r1 & r2; break;
++		case shop_or: rd = r1 | r2; break;
++		case shop_xor: rd = r1 ^ r2; break;
++		case shop_not: rd = ~r1; break;
++		case shop_add: rd = r1 + r2; break;
++		case shop_sub: rd = r1 - r2; break;
++		case shop_neg: rd = -r1; break;
++		case shop_shl: rd = r1 << (r2 & 31); break;
++		case shop_shr: rd = r1 >> (r2 & 31); break;
++		case shop_sar: rd = (s32)r1 >> (r2 & 31); break;
++		case shop_ext_s8: rd = (s32)(s8)r1; break;
++		case shop_ext_s16: rd = (s32)(s16)r1; break;
++		case shop_test: rd = (r1 & r2) == 0; break;
++		case shop_seteq: rd = r1 == r2; break;
++		case shop_setge: rd = (s32)r1 >= (s32)r2; break;
++		case shop_setgt: rd = (s32)r1 > (s32)r2; break;
++		case shop_setae: rd = r1 >= r2; break;
++		case shop_setab: rd = r1 > r2; break;
++		default:
++			return nullptr;
++		}
++		*op.rd.reg_ptr(ctx) = rd;
++	}
++	switch (block->BlockType)
++	{
++	case BET_StaticJump:
++	case BET_StaticCall:
++		return idleNextBlock(block, block->BranchBlock);
++	case BET_Cond_0:
++	case BET_Cond_1:
++		{
++			const bool cond = (block->has_jcond ? jump : ctx.sr.T) != 0;
++			return idleNextBlock(block, cond == (block->BlockType == BET_Cond_1) ? block->BranchBlock : block->NextBlock);
++		}
++	case BET_DynamicJump:
++	case BET_DynamicCall:
++	case BET_DynamicRet:
++		return idleNextBlock(block, jump);
++	default:
++		return nullptr;
++	}
++}
++
++static bool idleFindLoop(RuntimeBlockInfo *start)
++{
++	RuntimeBlockInfo *block = start;
++	idleLoop.count = 0;
++	idleLoop.total = 0;
++	idleLoop.reads = 0;
++	idleLoop.state[0] = Sh4cntx;
++	for (;;)
++	{
++		const int i = idleLoop.count++;
++		if (block->guest_cycles > SH4_TIMESLICE)
++			return false;
++		idleLoop.cycles[i] = block->guest_cycles;
++		idleLoop.total += block->guest_cycles;
++		idleLoop.pc[i] = block->vaddr;
++		idleLoop.code[i] = bm_GetCodeByVAddr(block->vaddr);
++		if (i + 1 == IdleMaxBlocks)
++			return false;
++		idleLoop.state[i + 1] = idleLoop.state[i];
++		block = idleRunBlock(block, idleLoop.state[i + 1]);
++		if (block == start)
++			return memcmp(&idleLoop.state[i + 1], &idleLoop.state[0], sizeof(Sh4Context)) == 0;
++		if (block == nullptr)
++			return false;
++	}
++}
++
++static void idleSetState(int index)
++{
++	constexpr size_t start = offsetof(Sh4Context, xf);
++	constexpr size_t end = offsetof(Sh4Context, pc);
++	const Sh4Context& state = idleLoop.state[index];
++	memcpy((u8 *)&Sh4cntx + start, (const u8 *)&state + start, end - start);
++	Sh4cntx.sr.T = state.sr.T;
++	Sh4cntx.pc = idleLoop.pc[index];
++}
++
++static bool idleUnchanged()
++{
++	for (int i = 0; i < idleLoop.reads; i++)
++		if (idleRead(idleLoop.read[i].data, idleLoop.read[i].size) != idleLoop.read[i].value)
++			return false;
++	for (int i = 0; i < idleLoop.count; i++)
++		if (bm_GetCodeByVAddr(idleLoop.pc[i]) != idleLoop.code[i])
++			return false;
++	return true;
++}
++
++int DYNACALL rdv_UpdateSystemIdle(RuntimeBlockInfo* block)
++{
++	u8& wait = idleWait[(Sh4cntx.pc >> 1) & 255];
++	if (wait != 0)
++	{
++		wait--;
++		return UpdateSystem_INTC();
++	}
++	if (Sh4cntx.interrupt_pend != 0)
++		return UpdateSystem_INTC();
++	if (!idleFindLoop(block))
++	{
++		block->idle_misses = std::min(block->idle_misses + 1, 6);
++		wait = 1 << block->idle_misses;
++		return UpdateSystem_INTC();
++	}
++	block->idle_misses = 0;
++
++	int& next = Sh4cntx.sh4_sched_next;
++	int counter = Sh4cntx.cycle_counter - SH4_TIMESLICE;
++	int index = 0;
++	for (;;)
++	{
++		if (counter < 0)
++		{
++			counter += SH4_TIMESLICE;
++			if (next >= SH4_TIMESLICE)
++				next -= SH4_TIMESLICE;
++			else
++			{
++				idleSetState(index);
++				Sh4cntx.cycle_counter = counter;
++				if (UpdateSystem_INTC())
++					return 1;
++				if (!Sh4cntx.CpuRunning || !idleUnchanged())
++					return index != 0;
++			}
++		}
++		if (index == 0)
++		{
++			const int last = idleLoop.cycles[idleLoop.count - 1];
++			const int rounds = (counter + next / SH4_TIMESLICE * SH4_TIMESLICE + last) / idleLoop.total;
++			if (rounds > 0)
++			{
++				const int skipped = rounds * idleLoop.total;
++				const int slices = std::max(0, (skipped - last - counter + SH4_TIMESLICE - 1) / SH4_TIMESLICE);
++				next -= slices * SH4_TIMESLICE;
++				counter += slices * SH4_TIMESLICE - skipped;
++				continue;
++			}
++		}
++		counter -= idleLoop.cycles[index];
++		index = (index + 1) % idleLoop.count;
++	}
++}
++
+ void Sh4Recompiler::Run()
+ {
+ 	getContext()->restoreHostRoundingMode();
+--- a/core/hw/sh4/dyna/ngen.h
++++ b/core/hw/sh4/dyna/ngen.h
+@@ -30,6 +30,9 @@
+ //code -> pointer to code of block, dpc -> if dynamic block, pc. if cond, 0 for next, 1 for branch
+ void* DYNACALL rdv_LinkBlock(u8* code,u32 dpc);
+ 
++bool rdv_IsIdleCandidate(const RuntimeBlockInfo* block);
++int DYNACALL rdv_UpdateSystemIdle(RuntimeBlockInfo* block);
++
+ //Value to be returned when the block manager failed to find a block,
+ //should call rdv_FailedToFindBlock and then jump to the return value
+ // Set with rdv_SetFailedToFindBlockHandler(). Internal use only.
+--- a/core/rec-ARM64/rec_arm64.cpp
++++ b/core/rec-ARM64/rec_arm64.cpp
+@@ -67,6 +67,7 @@
+ struct DynaCode;
+ 
+ static DynaCode *arm64_intc_sched;
++static DynaCode *arm64_idle_sched;
+ static DynaCode *arm64_no_update;
+ static DynaCode *blockCheckFail;
+ static DynaCode *checkBlockAddr;
+@@ -995,7 +996,14 @@
+ 
+ 		Bind(&cycles_elapsed);
+ 		Mov(w0, block->vaddr);
+-		GenCall(arm64_intc_sched);
++		block->idle_candidate = rdv_IsIdleCandidate(block);
++		if (block->idle_candidate)
++		{
++			Mov(x1, reinterpret_cast<uintptr_t>(block));
++			GenCall(arm64_idle_sched);
++		}
++		else
++			GenCall(arm64_intc_sched);
+ 		B(&cycles_remaining);
+ 
+ 		Finalize();
+@@ -1524,6 +1532,20 @@
+ 		Mov(lr, x29);
+ 		Ret();
+ 
++		Label idle_sched;
++		Bind(&idle_sched);
++		Str(w0, sh4_context_mem_operand(&sh4ctx.pc));
++		Add(cycleReg, cycleReg, SH4_TIMESLICE);
++		Str(cycleReg, sh4_context_mem_operand(&sh4ctx.cycle_counter));
++		Ldr(w0, sh4_context_mem_operand(&sh4ctx.CpuRunning));
++		Cbz(w0, &end_mainloop);
++		Mov(x29, lr);
++		Mov(x0, x1);
++		GenCallRuntime(rdv_UpdateSystemIdle);
++		Cbnz(w0, &do_interrupts);
++		Mov(lr, x29);
++		Ret();
++
+ 		Bind(&do_interrupts);
+ 		Ldr(w29, sh4_context_mem_operand(&sh4ctx.pc));
+ 		B(&no_update);
+@@ -1604,6 +1626,7 @@
+ 		verify(unwindSize <= 128);
+ 
+ 		arm64_no_update = GetLabelAddress<DynaCode *>(&no_update);
++		arm64_idle_sched = GetLabelAddress<DynaCode *>(&idle_sched);
+ 		handleException = (void (*)())CC_RW2RX(GetLabelAddress<uintptr_t>(&handleExceptionLabel));
+ 		blockCheckFail = GetLabelAddress<DynaCode *>(&blockCheckFailLabel);
+ 

@@ -215,7 +215,6 @@ opt/muos/share/emulator/crisp
 opt/muos/share/emulator/drastic-legacy
 opt/muos/share/emulator/drastic-trngaje
 opt/muos/share/emulator/flycast
-opt/muos/share/emulator/mupen64plus
 opt/muos/share/emulator/openbor
 opt/muos/share/emulator/pico8
 opt/muos/share/emulator/ports
@@ -241,7 +240,6 @@ opt/muos/script/launch/ext-flycast.sh
 opt/muos/script/launch/ext-frotz.sh
 opt/muos/script/launch/ext-general.sh
 opt/muos/script/launch/ext-mpv.sh
-opt/muos/script/launch/ext-mupen64plus.sh
 opt/muos/script/launch/ext-openbor.sh
 opt/muos/script/launch/ext-pico8.sh
 opt/muos/script/launch/ext-ppsspp.sh

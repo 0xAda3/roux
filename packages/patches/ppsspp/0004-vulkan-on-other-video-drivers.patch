@@ -1,0 +1,567 @@
+From 6e519fe5979842482b4a6e91f41ccd151ade0f7a Mon Sep 17 00:00:00 2001
+From: Ganimoth <143072466+Ganimoth@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 23:52:07 +0100
+Subject: [PATCH] SDL: Support Vulkan on video drivers other than X11 and
+ Wayland
+
+DetermineVulkanWindowSystem only knew SDL3's X11 and Wayland windows. With
+any other video driver, such as the SDL3-on-SDL2 shim on handhelds, it now
+checks which surface extensions SDL asks for: with VK_KHR_display PPSSPP
+presents straight to the display, otherwise SDL creates the surface.
+
+For VK_KHR_display:
+- A display that only has the window's size turned by 90 degrees gets a
+  rotated picture (portrait panels in landscape devices).
+- DRM master is dropped for the Vulkan driver, and taken back if Vulkan
+  fails and OpenGL takes over.
+- Failures return an error instead of asserting, so the OpenGL fallback
+  works.
+
+The Vulkan loader is opened with RTLD_DEEPBIND on Linux, since Mali blobs
+export vk* functions of their own. PPSSPP_VULKAN_LIBRARY names the loader to
+use, and PPSSPP_VULKAN_CHECKED=1 skips the test of the driver at startup.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ Common/GPU/Vulkan/VulkanContext.cpp         |  62 ++++++++++--
+ Common/GPU/Vulkan/VulkanContext.h           |   7 ++
+ Common/GPU/Vulkan/VulkanGraphicsContext.cpp |   1 +
+ Common/GPU/Vulkan/VulkanGraphicsContext.h   |   9 ++
+ Common/GPU/Vulkan/VulkanLoader.cpp          |  44 ++++++++-
+ SDL/SDLMain.cpp                             |  34 ++++++-
+ SDL/SDLUtil.cpp                             | 104 ++++++++++++++++++++
+ SDL/SDLUtil.h                               |  10 ++
+ 8 files changed, 258 insertions(+), 13 deletions(-)
+
+diff --git a/Common/GPU/Vulkan/VulkanContext.cpp b/Common/GPU/Vulkan/VulkanContext.cpp
+index 4aa15e526..19c12f6f5 100644
+--- a/Common/GPU/Vulkan/VulkanContext.cpp
++++ b/Common/GPU/Vulkan/VulkanContext.cpp
+@@ -336,6 +336,10 @@ VkResult VulkanContext::FinishInstanceInit() {
+ 	gpu_count = 0;
+ #else
+ 	VkResult res = vkEnumeratePhysicalDevices(instance_, &gpu_count, nullptr);
++	if (res != VK_SUCCESS) {
++		ERROR_LOG(Log::G3D, "Failed to count physical devices: %s", VulkanResultToString(res));
++		gpu_count = 0;
++	}
+ #endif
+ 	if (gpu_count <= 0) {
+ 		ERROR_LOG(Log::G3D, "Vulkan driver found but no supported GPU is available");
+@@ -1189,7 +1193,7 @@ VkResult VulkanContext::CreateSurface(WindowSystem winsys, void *data1, void *da
+ 		   !vkGetDisplayModePropertiesKHR || 
+ 		   !vkGetDisplayPlaneSupportedDisplaysKHR || 
+ 		   !vkGetDisplayPlaneCapabilitiesKHR ) {
+-			_assert_msg_(false, "DISPLAY Vulkan cannot find any vulkan function symbols.");
++			ERROR_LOG(Log::G3D, "DISPLAY Vulkan cannot find any vulkan function symbols.");
+ 			return VK_ERROR_INITIALIZATION_FAILED;
+ 		}
+ 
+@@ -1228,7 +1232,7 @@ VkResult VulkanContext::CreateSurface(WindowSystem winsys, void *data1, void *da
+ 		display_count = 0;
+ 		vkGetPhysicalDeviceDisplayPropertiesKHR(phys_device, &display_count, NULL);
+ 		if (display_count == 0) {
+-			_assert_msg_(false, "DISPLAY Vulkan couldn't find any displays.");
++			ERROR_LOG(Log::G3D, "DISPLAY Vulkan couldn't find any displays.");
+ 			return VK_ERROR_INITIALIZATION_FAILED;
+ 		}
+ 		display_props = new VkDisplayPropertiesKHR[display_count];
+@@ -1238,7 +1242,7 @@ VkResult VulkanContext::CreateSurface(WindowSystem winsys, void *data1, void *da
+ 		plane_count = 0;
+ 		vkGetPhysicalDeviceDisplayPlanePropertiesKHR(phys_device, &plane_count, NULL);
+ 		if (plane_count == 0) {
+-			_assert_msg_(false, "DISPLAY Vulkan couldn't find any planes on the physical device");
++			ERROR_LOG(Log::G3D, "DISPLAY Vulkan couldn't find any planes on the physical device");
+ 			return VK_ERROR_INITIALIZATION_FAILED;
+ 
+ 		}
+@@ -1252,7 +1256,7 @@ VkResult VulkanContext::CreateSurface(WindowSystem winsys, void *data1, void *da
+ 		uint32_t mode_count = 0;
+ 		vkGetDisplayModePropertiesKHR(phys_device, myDisplay, &mode_count, NULL);
+ 		if (mode_count == 0) {
+-			_assert_msg_(false, "DISPLAY Vulkan couldn't find any video modes on the display");
++			ERROR_LOG(Log::G3D, "DISPLAY Vulkan couldn't find any video modes on the display");
+ 			return VK_ERROR_INITIALIZATION_FAILED;
+ 		}
+ 		mode_props = new VkDisplayModePropertiesKHR[mode_count];
+@@ -1260,6 +1264,7 @@ VkResult VulkanContext::CreateSurface(WindowSystem winsys, void *data1, void *da
+ 
+ 		// See if there's an appropiate mode available on the display 
+ 		display_mode = VK_NULL_HANDLE;
++		displayRotated_ = false;
+ 		for (i = 0; i < mode_count; ++i)
+ 		{
+ 			const VkDisplayModePropertiesKHR* mode = &mode_props[i];
+@@ -1268,18 +1273,41 @@ VkResult VulkanContext::CreateSurface(WindowSystem winsys, void *data1, void *da
+ 			    mode->parameters.visibleRegion.height == g_display.pixel_yres)
+ 			{
+ 				display_mode = mode->displayMode;
++				image_size = mode->parameters.visibleRegion;
+ 				mode_found = true;
+ 				break;
+ 			}
+ 		}
+ 
++		// Handhelds can have a portrait panel mounted sideways. Their SDL2 reports it rotated (480x320), but
++		// the driver only has the panel's own mode (320x480). InitSwapchain then rotates what we draw.
++		for (i = 0; i < mode_count && !mode_found; ++i) {
++			const VkExtent2D &region = mode_props[i].parameters.visibleRegion;
++			if (region.width == g_display.pixel_yres && region.height == g_display.pixel_xres) {
++				display_mode = mode_props[i].displayMode;
++				image_size = region;
++				displayRotated_ = true;
++				mode_found = true;
++			}
++		}
++
++		// No match at all: use the display's first (native) mode.
++		if (!mode_found) {
++			display_mode = mode_props[0].displayMode;
++			image_size = mode_props[0].parameters.visibleRegion;
++			displayRotated_ = image_size.height > image_size.width && g_display.pixel_xres > g_display.pixel_yres;
++			mode_found = true;
++		}
++		INFO_LOG(Log::G3D, "DISPLAY Vulkan mode %dx%d (window %dx%d), rotated: %d", image_size.width, image_size.height,
++			g_display.pixel_xres, g_display.pixel_yres, (int)displayRotated_);
++
+ 		// Free the mode list now.
+ 		delete [] mode_props;
+ 
+ 		// If there are no useable modes found on the display, error out
+ 		if (display_mode == VK_NULL_HANDLE)
+ 		{
+-			_assert_msg_(false, "DISPLAY Vulkan couldn't find any video modes on the display");
++			ERROR_LOG(Log::G3D, "DISPLAY Vulkan couldn't find any video modes on the display");
+ 			return VK_ERROR_INITIALIZATION_FAILED;
+ 		}
+ 
+@@ -1339,13 +1367,12 @@ VkResult VulkanContext::CreateSurface(WindowSystem winsys, void *data1, void *da
+ 
+ 		/* If we couldn't find an appropiate plane, error out. */
+ 		if (plane == UINT32_MAX) {
+-			_assert_msg_(false, "DISPLAY Vulkan couldn't find an appropiate plane");
++			ERROR_LOG(Log::G3D, "DISPLAY Vulkan couldn't find an appropiate plane");
+ 			return VK_ERROR_INITIALIZATION_FAILED;
+ 		}
+ 	
+ 		// Finally, create the vulkan surface.
+-		image_size.width = g_display.pixel_xres;
+-		image_size.height = g_display.pixel_yres;
++		displayExtent_ = image_size;
+ 
+ 		display.displayMode = display_mode;
+ 		display.imageExtent = image_size;
+@@ -1364,6 +1391,14 @@ VkResult VulkanContext::CreateSurface(WindowSystem winsys, void *data1, void *da
+ 	}
+ #endif
+ 
++	case WINDOWSYSTEM_SDL:
++		// SDL knows the window system, and makes the surface itself.
++		if (!cbCreateSurface_) {
++			return VK_ERROR_INITIALIZATION_FAILED;
++		}
++		retval = cbCreateSurface_(instance_, surface);
++		break;
++
+ 	default:
+ 		_assert_msg_(false, "Vulkan support for chosen window system (%s) not implemented", WindowSystemToString(winsys));
+ 		return VK_ERROR_INITIALIZATION_FAILED;
+@@ -1679,6 +1714,17 @@ bool VulkanContext::InitSwapchain(VkPresentModeKHR desiredPresentMode) {
+ 		preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+ 	}
+ 
++#if defined(VK_USE_PLATFORM_DISPLAY_KHR) && !defined(__LIBRETRO__)
++	// See CreateSurface. The plane can't rotate, so the swapchain keeps the panel's size and we rotate
++	// everything we draw, like for a pretransform. The direction is that of the firmwares' SDL2 (dArkOS).
++	if (winsys_ == WINDOWSYSTEM_DISPLAY && displayRotated_) {
++		preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
++		g_display.rotation = DisplayRotation::ROTATE_270;
++		g_display.rot_matrix.setRotationZ270();
++		swapChainExtent_ = displayExtent_;
++	}
++#endif
++
+ 	swapchainTransformMismatch_ = preTransform != surfCapabilities_.currentTransform;
+ 
+ 	// Only log transforms if relevant.
+diff --git a/Common/GPU/Vulkan/VulkanContext.h b/Common/GPU/Vulkan/VulkanContext.h
+index 79aa23c87..c12ef9958 100644
+--- a/Common/GPU/Vulkan/VulkanContext.h
++++ b/Common/GPU/Vulkan/VulkanContext.h
+@@ -244,6 +244,8 @@ public:
+ 	// If the present mode is not available, will fall back to the first available (which is almost always FIFO).
+ 	bool InitSwapchain(VkPresentModeKHR desiredPresentMode);
+ 	void SetCbGetDrawSize(std::function<VkExtent2D()>);
++	// Creates the surface for WINDOWSYSTEM_SDL.
++	void SetCbCreateSurface(std::function<VkResult(VkInstance, VkSurfaceKHR *)> cb) { cbCreateSurface_ = std::move(cb); }
+ 
+ 	void DestroySwapchain();
+ 	void DestroySurface();
+@@ -542,6 +544,11 @@ private:
+ 	void *winsysData2_ = nullptr;
+ 	// The window's current size in pixels, from the platform. Optional.
+ 	std::function<VkExtent2D()> cbGetDrawSize_;
++	std::function<VkResult(VkInstance, VkSurfaceKHR *)> cbCreateSurface_;
++
++	// WINDOWSYSTEM_DISPLAY: the size of the chosen display mode, and whether it's the window's turned by 90 degrees.
++	VkExtent2D displayExtent_{};
++	bool displayRotated_ = false;
+ 
+ 	VkInstance instance_ = VK_NULL_HANDLE;
+ 	VkDevice device_ = VK_NULL_HANDLE;
+diff --git a/Common/GPU/Vulkan/VulkanGraphicsContext.cpp b/Common/GPU/Vulkan/VulkanGraphicsContext.cpp
+index 1d2d33ca7..0863787c6 100644
+--- a/Common/GPU/Vulkan/VulkanGraphicsContext.cpp
++++ b/Common/GPU/Vulkan/VulkanGraphicsContext.cpp
+@@ -190,6 +190,7 @@ bool VulkanGraphicsContext::InitAPI(void *wnd, std::string *deviceName, std::str
+ 
+ 	VulkanContext::CreateInfo info{};
+ 	InitVulkanCreateInfoFromConfig(&info);
++	info.extraInstanceExtensions = extraInstanceExtensions_;
+ 	if (vr_) {
+ 		info.extraInstanceExtensions = VR_GetVulkanInstanceExtensions();
+ 	}
+diff --git a/Common/GPU/Vulkan/VulkanGraphicsContext.h b/Common/GPU/Vulkan/VulkanGraphicsContext.h
+index 24c851a1b..c12a5a260 100644
+--- a/Common/GPU/Vulkan/VulkanGraphicsContext.h
++++ b/Common/GPU/Vulkan/VulkanGraphicsContext.h
+@@ -17,6 +17,9 @@
+ 
+ #pragma once
+ 
++#include <string>
++#include <vector>
++
+ #include "Common/GPU/GraphicsContext.h"
+ #include "Common/GPU/thin3d.h"
+ 
+@@ -34,6 +37,11 @@ public:
+ 		offscreenHeight_ = height;
+ 	}
+ 
++	// Instance extensions the window system needs, on top of the ones we ask for. Call before InitAPI.
++	void SetExtraInstanceExtensions(std::vector<std::string> extensions) {
++		extraInstanceExtensions_ = std::move(extensions);
++	}
++
+ 	bool InitAPI(void *wnd, std::string *deviceName, std::string *errorMessage) override;
+ 	bool InitSurface(WindowSystem winsys, void *data1, void *data2, std::string *errorMessage) override;
+ 	void ShutdownSurface() override;
+@@ -52,6 +60,7 @@ private:
+ 	Draw::DrawContext *draw_;
+ 	VulkanContext *vulkan_ = nullptr;
+ 	VulkanRenderManager *renderManager_ = nullptr;
++	std::vector<std::string> extraInstanceExtensions_;
+ 	bool windowRestored_ = false;
+ 	// Set when recreating the swapchain failed, to when to try again.
+ 	double swapchainRetryTime_ = 0.0;
+diff --git a/Common/GPU/Vulkan/VulkanLoader.cpp b/Common/GPU/Vulkan/VulkanLoader.cpp
+index 3d89a3c9f..bcee3b46a 100644
+--- a/Common/GPU/Vulkan/VulkanLoader.cpp
++++ b/Common/GPU/Vulkan/VulkanLoader.cpp
+@@ -329,6 +329,16 @@ static PFN_vkVoidFunction LoadDeviceFuncCore(VkDevice device, const char *name,
+ #define LOAD_GLOBAL_FUNC_LOCAL(lib, x)  (PFN_ ## x)NULL;
+ #endif // PPSSPP_PLATFORM(SWITCH)
+ 
++// The Vulkan loader hands out the addresses of its own exported vk* functions, which the dynamic linker
++// looks up in the global scope first. On Rockchip handheld firmwares libEGL/libGLESv2 are the Mali blob
++// (libmali), which exports vk* functions too, so with any other Vulkan driver (malisx2) the loader mixed in
++// some of libmali's functions and aborted with "Invalid physicalDevice". This makes it bind to itself.
++#if PPSSPP_PLATFORM(LINUX) && !PPSSPP_PLATFORM(ANDROID) && defined(RTLD_DEEPBIND)
++#define VULKAN_DLOPEN_FLAGS (RTLD_NOW | RTLD_LOCAL | RTLD_DEEPBIND)
++#elif !defined(_WIN32)
++#define VULKAN_DLOPEN_FLAGS (RTLD_NOW | RTLD_LOCAL)
++#endif
++
+ static const char * const g_deviceNameBlacklist[] = {
+ 	"NVIDIA:SHIELD Tablet K1",
+ 	"SDL:Horizon",
+@@ -363,11 +373,13 @@ static const char * const so_names[] = {
+ 	"@executable_path/PPSSPPSDL.app/Contents/Frameworks/libMoltenVK.dylib",
+ 	"libMoltenVK.dylib",
+ 	"/opt/homebrew/lib/libMoltenVK.dylib",
+-#else
++#elif defined(__ANDROID__)
+ 	"libvulkan.so",
+-#if !defined(__ANDROID__)
++#else
++	// The runtime name first. "libvulkan.so" is a development symlink, which can lead to another loader
++	// than the one on LD_LIBRARY_PATH.
+ 	"libvulkan.so.1",
+-#endif
++	"libvulkan.so",
+ #endif
+ };
+ #endif
+@@ -438,9 +450,22 @@ static VulkanLibraryHandle VulkanLoadLibrary(std::string *errorString) {
+ 	}
+ #endif
+ 
++#if PPSSPP_PLATFORM(LINUX) && !PPSSPP_PLATFORM(ANDROID)
++	// Lets a launch script name the exact loader to use.
++	const char *loaderPath = getenv("PPSSPP_VULKAN_LIBRARY");
++	if (loaderPath && loaderPath[0]) {
++		lib = dlopen(loaderPath, VULKAN_DLOPEN_FLAGS);
++		if (lib) {
++			INFO_LOG(Log::G3D, "Vulkan library loaded ('%s', from PPSSPP_VULKAN_LIBRARY)", loaderPath);
++		} else {
++			ERROR_LOG(Log::G3D, "PPSSPP_VULKAN_LIBRARY '%s' failed to load: %s", loaderPath, dlerror());
++		}
++	}
++#endif
++
+ 	if (!lib) {
+ 		for (int i = 0; i < ARRAY_SIZE(so_names); i++) {
+-			lib = dlopen(so_names[i], RTLD_NOW | RTLD_LOCAL);
++			lib = dlopen(so_names[i], VULKAN_DLOPEN_FLAGS);
+ 			if (lib) {
+ 				INFO_LOG(Log::G3D, "Vulkan library loaded ('%s')", so_names[i]);
+ 				break;
+@@ -513,6 +538,17 @@ bool VulkanMayBeAvailable() {
+ 		return g_vulkanMayBeAvailable;
+ 	}
+ 
++#if PPSSPP_PLATFORM(LINUX) && !PPSSPP_PLATFORM(ANDROID)
++	// The launch script has already checked the driver in this environment, so skip the test instance.
++	const char *checked = getenv("PPSSPP_VULKAN_CHECKED");
++	if (checked && !strcmp(checked, "1")) {
++		INFO_LOG(Log::G3D, "VulkanMayBeAvailable: Already checked (PPSSPP_VULKAN_CHECKED=1)");
++		g_vulkanAvailabilityChecked = true;
++		g_vulkanMayBeAvailable = true;
++		return true;
++	}
++#endif
++
+ 	// Note: Here it's device name as in the entire physical device, not GPU device.
+ 	const std::string hwDeviceName = System_GetProperty(SYSPROP_NAME);
+ 	for (std::string_view blacklisted_name : g_deviceNameBlacklist) {
+diff --git a/SDL/SDLMain.cpp b/SDL/SDLMain.cpp
+index 4d158ca4b..d80962583 100644
+--- a/SDL/SDLMain.cpp
++++ b/SDL/SDLMain.cpp
+@@ -2103,6 +2103,9 @@ int main(int argc, char *argv[]) {
+ 		setvbuf(stdout, nullptr, _IOLBF, 0);
+ 	}
+ #else // HAVE_LIBNX
++	// Line by line, so a log written to a file is in order with stderr, and complete after a crash.
++	setvbuf(stdout, nullptr, _IOLBF, 0);
++
+ 	// Ignore sigpipe.
+ 	if (signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
+ 		perror("Unable to ignore SIGPIPE");
+@@ -2382,6 +2385,7 @@ int main(int argc, char *argv[]) {
+ 			// Use a local copy of mode: this flag combination is Vulkan-specific, and if we fall back to
+ 			// OpenGL below, we don't want SDL_WINDOW_VULKAN to stick around and get OR'd in there too.
+ 			Uint32 vulkanMode = mode | SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN;
++			PrepareSDLVulkanLoader();
+ 			window = SDL_CreateWindow("Initializing graphics...", w, h, (SDL_WindowFlags)vulkanMode);
+ 			if (!window) {
+ 				if (errorMessage) {
+@@ -2397,12 +2401,22 @@ int main(int argc, char *argv[]) {
+ 			if (!DetermineVulkanWindowSystem(window, &windowDesc, errorMessage)) {
+ 				return false;
+ 			}
++			if (windowDesc.winsys == WINDOWSYSTEM_DISPLAY) {
++				ReleaseDisplayToVulkan();
++			}
+ 			// NOTE : This should match the lines below in the Vulkan case.
+-			ctx = new VulkanGraphicsContext();
++			VulkanGraphicsContext *vulkanContext = new VulkanGraphicsContext();
++			if (windowDesc.winsys == WINDOWSYSTEM_SDL) {
++				Uint32 count = 0;
++				const char * const *extensions = SDL_Vulkan_GetInstanceExtensions(&count);
++				vulkanContext->SetExtraInstanceExtensions(std::vector<std::string>(extensions, extensions + count));
++			}
++			ctx = vulkanContext;
+ 		}
+ 
+ 		if (!ctx->InitAPI(nullptr, &g_Config.sVulkanDevice, errorMessage)) {
+ 			fprintf(stderr, "Graphics initialization failed: %s\n", errorMessage->c_str());
++			delete ctx;
+ 			return false;
+ 		}
+ 
+@@ -2415,10 +2429,23 @@ int main(int argc, char *argv[]) {
+ 				SDL_GetWindowSizeInPixels(window, &w, &h);
+ 				return VkExtent2D {(uint32_t)w, (uint32_t)h};
+ 			});
++			vkctx->SetCbCreateSurface([window](VkInstance instance, VkSurfaceKHR *surface) {
++				if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, surface)) {
++					ERROR_LOG(Log::G3D, "SDL_Vulkan_CreateSurface failed: %s", SDL_GetError());
++					return VK_ERROR_INITIALIZATION_FAILED;
++				}
++				return VK_SUCCESS;
++			});
+ 		}
+ 
+ 		if (!ctx->InitSurface(windowDesc.winsys, windowDesc.data1, windowDesc.data2, errorMessage)) {
+ 			fprintf(stderr, "Surface creation failed: %s\n", errorMessage->c_str());
++			if (backend == GPUBackend::VULKAN) {
++				// The driver has to let go of the display before OpenGL can use it.
++				((VulkanContext *)((VulkanGraphicsContext *)ctx)->GetAPIContext())->DestroySurface();
++				ctx->ShutdownAPI();
++				delete ctx;
++			}
+ 			return false;
+ 		}
+ 
+@@ -2432,6 +2459,11 @@ int main(int argc, char *argv[]) {
+ 		fprintf(stderr, "Failed to initialize graphics backend: %s\n", error_message.c_str());
+ 		if (fallbackGPUBackend != -1) {
+ 			fprintf(stderr, "Attempting to fall back to %s...\n", GPUBackendToString((GPUBackend)fallbackGPUBackend).c_str());
++			if (window) {
++				SDL_DestroyWindow(window);
++				window = nullptr;
++			}
++			RestoreDisplayFromVulkan();
+ 			g_Config.iGPUBackend = fallbackGPUBackend;
+ 			error_message.clear();
+ 			if (!initializeBackend((GPUBackend)g_Config.iGPUBackend, &graphicsContext, &error_message)) {
+diff --git a/SDL/SDLUtil.cpp b/SDL/SDLUtil.cpp
+index d363f0790..66d19c5fe 100644
+--- a/SDL/SDLUtil.cpp
++++ b/SDL/SDLUtil.cpp
+@@ -1,3 +1,5 @@
++#include <cstring>
++
+ #include <SDL3/SDL.h>
+ 
+ #include "ppsspp_config.h"
+@@ -13,6 +15,88 @@
+ 
+ #include "SDL/SDLUtil.h"
+ 
++// After VulkanLoader.h, or it declares its own Vulkan types.
++#include <SDL3/SDL_vulkan.h>
++
++#if PPSSPP_PLATFORM(LINUX)
++#include <dlfcn.h>
++#endif
++
++using namespace PPSSPP_VK;
++
++#if defined(VK_USE_PLATFORM_DISPLAY_KHR)
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <vector>
++#include <dirent.h>
++#include <sys/ioctl.h>
++#include <unistd.h>
++
++// From drm.h, to not need libdrm.
++#define DRM_SET_MASTER  _IO('d', 0x1e)
++#define DRM_DROP_MASTER _IO('d', 0x1f)
++
++static std::vector<int> g_sdlDrmFds;
++
++static bool IsDrmCard(int fd) {
++	char link[64], target[256];
++	snprintf(link, sizeof(link), "/proc/self/fd/%d", fd);
++	ssize_t len = readlink(link, target, sizeof(target) - 1);
++	if (len <= 0) {
++		return false;
++	}
++	target[len] = '\0';
++	return !strncmp(target, "/dev/dri/card", 13);
++}
++#endif
++
++void ReleaseDisplayToVulkan() {
++#if defined(VK_USE_PLATFORM_DISPLAY_KHR)
++	g_sdlDrmFds.clear();
++	DIR *dir = opendir("/proc/self/fd");
++	if (!dir) {
++		return;
++	}
++	while (struct dirent *entry = readdir(dir)) {
++		int fd = atoi(entry->d_name);
++		if (fd > 2 && fd != dirfd(dir) && IsDrmCard(fd)) {
++			// Fails if SDL has already dropped it, which is fine.
++			ioctl(fd, DRM_DROP_MASTER, 0);
++			g_sdlDrmFds.push_back(fd);
++		}
++	}
++	closedir(dir);
++#endif
++}
++
++void RestoreDisplayFromVulkan() {
++#if defined(VK_USE_PLATFORM_DISPLAY_KHR)
++	for (int fd : g_sdlDrmFds) {
++		// SDL may have closed it, and the number may have been reused.
++		if (IsDrmCard(fd) && ioctl(fd, DRM_SET_MASTER, 0) != 0) {
++			WARN_LOG(Log::G3D, "Couldn't take DRM master back on fd %d", fd);
++		}
++	}
++	g_sdlDrmFds.clear();
++#endif
++}
++
++void PrepareSDLVulkanLoader() {
++#if PPSSPP_PLATFORM(LINUX)
++	std::string error;
++	Dl_info info{};
++	if (!VulkanLoad(&error) || !dladdr((void *)vkGetInstanceProcAddr, &info) || !info.dli_fname) {
++		// Creating the window will fail, or SDL finds a loader on its own.
++		return;
++	}
++	SDL_SetHint(SDL_HINT_VULKAN_LIBRARY, info.dli_fname);
++	if (!SDL_Vulkan_LoadLibrary(info.dli_fname)) {
++		WARN_LOG(Log::G3D, "SDL couldn't load the Vulkan loader '%s': %s", info.dli_fname, SDL_GetError());
++	}
++#endif
++}
++
+ bool DetermineVulkanWindowSystem(SDL_Window *window, WindowDesc *desc, std::string *errorMessage) {
+ 	_dbg_assert_(window);
+ 	SDL_PropertiesID windowProps = SDL_GetWindowProperties(window);
+@@ -59,6 +143,26 @@ bool DetermineVulkanWindowSystem(SDL_Window *window, WindowDesc *desc, std::stri
+ 	}
+ #endif
+ #endif  // VK_USE_PLATFORM_METAL_EXT
++#if PPSSPP_PLATFORM(LINUX)
++	// Other SDL video drivers. SDL's instance extensions tell what it presents to.
++	Uint32 extensionCount = 0;
++	const char * const *extensions = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
++	if (extensions) {
++		desc->winsys = WINDOWSYSTEM_SDL;
++		desc->data1 = window;
++		desc->data2 = nullptr;
++#if defined(VK_USE_PLATFORM_DISPLAY_KHR)
++		for (Uint32 i = 0; i < extensionCount; i++) {
++			if (!strcmp(extensions[i], VK_KHR_DISPLAY_EXTENSION_NAME)) {
++				// Straight to the display. Ours handles panels mounted sideways, SDL's doesn't.
++				desc->winsys = WINDOWSYSTEM_DISPLAY;
++				desc->data1 = nullptr;
++			}
++		}
++#endif
++		return true;
++	}
++#endif
+ 	if (errorMessage) {
+ 		*errorMessage = "Unable to determine Vulkan window system from SDL3 window properties";
+ 	}
+diff --git a/SDL/SDLUtil.h b/SDL/SDLUtil.h
+index 7300d4bcc..62e6f224e 100644
+--- a/SDL/SDLUtil.h
++++ b/SDL/SDLUtil.h
+@@ -6,4 +6,14 @@
+ 
+ struct WindowDesc;
+ 
++// Loads the Vulkan loader ourselves first, then points SDL at the same one, so that both use one copy of it
++// (opened with our flags, see VulkanLoader.cpp). Call before creating a Vulkan window.
++void PrepareSDLVulkanLoader();
++
++// With VK_KHR_display, the Vulkan driver sets the display mode itself, for which SDL's kmsdrm driver has to
++// give up DRM master. Call Release after creating the window, before any Vulkan instance exists. Restore
++// hands the display back to SDL, for falling back to OpenGL.
++void ReleaseDisplayToVulkan();
++void RestoreDisplayFromVulkan();
++
+ bool DetermineVulkanWindowSystem(SDL_Window *window, WindowDesc *desc, std::string *errorMessage);
+-- 
+2.47.0
+

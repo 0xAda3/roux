@@ -1,11 +1,11 @@
-version = 1.20.4
+version = 2.0.2
 url = https://github.com/hrydgard/ppsspp/releases/download/v{version}/ppsspp-{version}.tar.xz
-sha256 = 4de21db3105d9d81a465a8a7e78c68ee3c0e0bf6597d1c1d530f7555f3ad8b31
+sha256 = e3d26045861453796908c3319fef7e2ffd55ebe8af269b8dfc903f1206849462
 style = cmake
 per_platform = yes
 optimise = speed
 host_depends = host-cmake host-ninja
-depends = toolchain sdl2 sdl2-video sdl2-ttf libglvnd zlib libpng zstd bzip2 ffmpeg
+depends = toolchain sdl3 sdl3-video sdl3-ttf fontconfig fribidi libglvnd zlib libpng
 
 [options]
 -DUSING_EGL=ON
@@ -19,7 +19,8 @@ depends = toolchain sdl2 sdl2-video sdl2-ttf libglvnd zlib libpng zstd bzip2 ffm
 -DCMAKE_DISABLE_FIND_PACKAGE_Vulkan=ON
 -DCMAKE_DISABLE_FIND_PACKAGE_X11=ON
 -DUSE_FFMPEG=ON
--DUSE_SYSTEM_FFMPEG=ON
+-DUSE_SYSTEM_FFMPEG=OFF
+-DUSE_SYSTEM_LIBZIP=OFF
 -DUSE_DISCORD=OFF
 -DUNITTEST=OFF
 -DSIMULATOR=OFF

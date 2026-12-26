@@ -6,6 +6,7 @@ style = custom
 mkdir -p "$PKG/etc" "$PKG/root"
 install -m 0644 "$FILES/passwd" "$FILES/group" "$FILES/shells" "$FILES/fstab" "$FILES/inittab" "$PKG/etc/"
 install -m 0600 "$FILES/shadow" "$PKG/etc/shadow"
+install -D -m 0644 "$FILES/70-xbox-pads.rules" "$PKG/usr/lib/udev/rules.d/70-xbox-pads.rules"
 chmod 0700 "$PKG/root"
 ln -sf bin/busybox "$PKG/init"
 mkdir -p "$PKG/var"

@@ -1,0 +1,9 @@
+ACTION!="add", GOTO="xbox_pads_end"
+SUBSYSTEM!="usb", GOTO="xbox_pads_end"
+ENV{DEVTYPE}!="usb_interface", GOTO="xbox_pads_end"
+
+ATTR{bInterfaceClass}=="ff", ATTR{bInterfaceSubClass}=="5d", ATTR{bInterfaceProtocol}=="01", ENV{XBOX_PAD}="1"
+ATTR{bInterfaceClass}=="ff", ATTR{bInterfaceSubClass}=="47", ATTR{bInterfaceProtocol}=="d0", ENV{XBOX_PAD}="1"
+ENV{XBOX_PAD}=="1", DRIVER=="", ATTRS{idVendor}=="?*", RUN+="/bin/sh -c 'modprobe -q xpad; echo $attr{idVendor} $attr{idProduct} >/sys/bus/usb/drivers/xpad/new_id'"
+
+LABEL="xbox_pads_end"

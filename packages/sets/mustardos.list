@@ -22,7 +22,6 @@ frontend
 -libretro-morpheuscast_xtreme
 -libretro-mupen64plus
 -libretro-mupen64plus_next
--libretro-parallel_n64
 -libretro-ppsspp
 -libretro-swanstation
 -libretro-uae4arm
@@ -30,8 +29,6 @@ frontend
 -libretro-yabasanshiro
 -libretro-yabause
 -flycast
--gliden64
--mupen64plus
 -pngquant
 -ppsspp
 -zulu
