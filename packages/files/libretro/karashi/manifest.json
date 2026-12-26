@@ -100,6 +100,15 @@
           }
         }
       },
+      "Sega Mega CD - Sega CD": {
+        "libretro": {
+          "karashi": {
+            "name": "Karashi",
+            "core": "karashi_libretro.so",
+            "config": "Karashi"
+          }
+        }
+      },
       "Sega Mega Drive - Genesis": {
         "catalogue": "Sega Mega Drive - Genesis",
         "lookup": 0,

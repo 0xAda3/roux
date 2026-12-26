@@ -14,6 +14,6 @@ outputs = arq_gen_libretro.so
 [configure]
 set +u
 cd "$SRC"
-cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$ROUX_CMAKE_CROSS" -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$ROUX_CMAKE_CROSS" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_STANDARD_LIBRARIES=-latomic -DCMAKE_CXX_STANDARD_LIBRARIES=-latomic
 cmake_build build --target arq_gen_libretro
 cp build/arq_gen_libretro.so .

@@ -35,6 +35,7 @@ unset PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_LIBDIR
 PATH="$ROUX_HOST/bin:$PATH"
 ACLOCAL_PATH="$ROUX_HOST/share/aclocal${ACLOCAL_PATH:+:$ACLOCAL_PATH}"
 export PATH ACLOCAL_PATH
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
 cd "$SRC"
 sed -i "s/test_program gettext/:/" libretro/deps/flac/autogen.sh
 libretro_phase <<'LIBRETRO'
