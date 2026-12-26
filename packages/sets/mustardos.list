@@ -14,6 +14,7 @@ frontend
 -libretro-arqn64
 -libretro-arqsat
 -libretro-arqsnes
+-libretro-feather
 -libretro-flycast
 -libretro-freej2me
 -libretro-gametank

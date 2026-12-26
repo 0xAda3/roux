@@ -1,0 +1,24 @@
+version = 0.2.1
+url = https://github.com/MustardOS/feather/releases/download/v{version}/feather-{version}.tar.xz
+file = feather-{version}.tar.xz
+sha256 = 78de6f6abefbb0df73b7c1ba48f001ec7ac20e7cb8861b3edcdbd3c617710bfb
+style = libretro
+host_depends = host-rust
+depends = toolchain
+sysroot = no
+makefile = none
+outputs = feather_libretro.so
+
+[configure]
+set +u
+cd "$SRC"
+ROUX_RUST_TARGET=$(roux_rust_target)
+[ -d "$ROUX_HOST/lib/rust/lib/rustlib/$ROUX_RUST_TARGET/lib" ] || ROUX_DIE "Roux's host Rust toolchain needs rust-std for $ROUX_RUST_TARGET"
+cat >>.cargo/config.toml <<CONFIG
+
+[target.$ROUX_RUST_TARGET]
+rustflags = ["-C", "linker=${ROUX_CROSS}gcc", "-C", "link-arg=--sysroot=$ROUX_SYSROOT", "-C", "target-cpu=${ROUX_CPU_FLAGS##*-mtune=}", "-C", "link-arg=-Wl,-z,pack-relative-relocs"]
+CONFIG
+export "CC_$(printf '%s' "$ROUX_RUST_TARGET" | tr - _)=${ROUX_CROSS}gcc" "AR_$(printf '%s' "$ROUX_RUST_TARGET" | tr - _)=${ROUX_CROSS}ar"
+PATH="$ROUX_HOST/lib/rust/bin:$PATH" CARGO_HOME="$BLD/cargo-home" cargo build --release --offline --locked --features handheld --target "$ROUX_RUST_TARGET" --jobs "$ROUX_JOBS"
+cp "target/$ROUX_RUST_TARGET/release/libfeather_libretro.so" feather_libretro.so

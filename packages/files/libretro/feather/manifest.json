@@ -1,0 +1,30 @@
+{
+  "source": "https://github.com/MustardOS/feather",
+  "commit": "ac191f00364662e7e652f3defc8affdb6428699e",
+  "outputs": [
+    "feather_libretro.so"
+  ],
+  "systems": {
+    "Game Engine": {
+      "Adobe Flash": {
+        "catalogue": "Adobe Flash",
+        "lookup": 0,
+        "default": "feather",
+        "friendly": [
+          "adobeflash",
+          "flash",
+          "swf"
+        ],
+        "bios": [],
+        "runtime": "libretro",
+        "libretro": {
+          "feather": {
+            "name": "Feather",
+            "core": "feather_libretro.so",
+            "config": "Feather"
+          }
+        }
+      }
+    }
+  }
+}
