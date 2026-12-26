@@ -1,8 +1,8 @@
-version = 2.6
-commit = 395867041fe95d32e5b86ca7e47a7c365a730e85
+version = 2.6.1
+commit = 06ce1ec11cfb9dccd05b7ca287f622b181f3310a
 url = https://codeload.github.com/Arqulation/arqGBA/tar.gz/{commit}
 file = arqGBA-{version}.tar.gz
-sha256 = 88826fbf7ab4c078c028bcd59e6ca1b46cde9f506675ad6e76364896aff5c88a
+sha256 = d797cc04ebf56dd084d2c677c024e5088ccf115d99b768a391a1e6699c5e4241
 style = libretro
 host_depends = host-cmake host-ninja
 depends = toolchain zlib

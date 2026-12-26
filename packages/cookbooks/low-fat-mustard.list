@@ -85,7 +85,6 @@ frontend
 -sdl-net
 -sdl-sound
 -sdl-ttf
--fluidsynth
 -libusb
 -pixman
 -libplacebo

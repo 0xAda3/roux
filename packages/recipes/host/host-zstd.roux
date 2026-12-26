@@ -6,6 +6,8 @@ kind = host
 
 [build]
 make -C "$SRC/lib" $ROUX_MAKE_J PREFIX="$ROUX_HOST" libzstd
+make -C "$SRC/programs" $ROUX_MAKE_J HAVE_ZLIB=0 HAVE_LZMA=0 HAVE_LZ4=0 zstd
 
 [install]
 make -C "$SRC/lib" PREFIX="$ROUX_HOST" LIBDIR="$ROUX_HOST/lib" install-pc install-includes install-shared
+install -m 0755 "$SRC/programs/zstd" "$ROUX_HOST/bin/zstd"

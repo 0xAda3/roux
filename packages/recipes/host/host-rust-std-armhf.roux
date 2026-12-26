@@ -1,5 +1,5 @@
-version = 1.100.1
-url = https://static.rust-lang.org/dist/2026-11-27/rust-std-{version}-armv7-unknown-linux-gnueabihf.tar.xz
-sha256 = 2b5b51b72e43eba1bcffd54e7dd1a2942309a9df41cdaa0966ed4ddafd45bdc9
+version = 1.101.0
+url = https://static.rust-lang.org/dist/rust-std-{version}-armv7-unknown-linux-gnueabihf.tar.xz
+sha256 = 03009de48e0348827985e646e6431ee2e6441c2504ea962ec557e2df2c770fcb
 kind = source
 upstream = none

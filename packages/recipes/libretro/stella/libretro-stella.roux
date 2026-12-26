@@ -1,7 +1,7 @@
-version = ba52c43b9eda950eb0c0eec69cda9b17dee8c39b
+version = 7008f4a5877b84b196fe638774f829da90f44887
 url = https://codeload.github.com/libretro/stella2023/tar.gz/{version}
-file = stella2023-ba52c43b9eda.tar.gz
-sha256 = 1f3425b0ddab23dad3c46d08780cc01cb919c47cc04b3b1318e798e0c22c03c5
+file = stella2023-7008f4a5877b.tar.gz
+sha256 = bcc3ccd7b917df9ae2973cdf12cea741ba98ddc1dd5902c649266192c2421d72
 style = libretro
 depends = toolchain
 sysroot = no

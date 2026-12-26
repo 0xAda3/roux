@@ -1,7 +1,7 @@
-version = 4de11755ce4f196ac1c8a7bb20bb4eccbc87a7d4
+version = 5c468ef2972ae74f20b14e9840f470f3e977b0ca
 url = https://codeload.github.com/libretro/fmsx-libretro/tar.gz/{version}
-file = fmsx-libretro-4de11755ce4f.tar.gz
-sha256 = 00d67d2bd41254d48fac9e9ae8c3b399aead46b3bcecca2e9f3cdf7f03feef44
+file = fmsx-libretro-5c468ef2972a.tar.gz
+sha256 = 8b8d7ab351a1146671fd2691b9f872d67ef6ba622327f3d399e73f8ccd37a581
 style = libretro
 depends = toolchain
 sysroot = no

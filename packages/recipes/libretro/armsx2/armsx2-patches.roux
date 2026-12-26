@@ -1,0 +1,5 @@
+version = 1b2f9080d45ea626df84b818bcedf23c6edd635b
+url = https://codeload.github.com/PCSX2/pcsx2_patches/tar.gz/{version}
+file = pcsx2_patches-1b2f9080d45e.tar.gz
+sha256 = cdbf1ed296b42ae6e1473a45eaf45480d391c66f699f2b599574ab610f53f47c
+kind = source

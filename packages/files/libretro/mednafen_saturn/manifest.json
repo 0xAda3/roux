@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/beetle-saturn-libretro",
-  "commit": "0094b49fc0c01acb6d6636506559ed6c7378ae1f",
+  "commit": "863e8760cc0a5017419b693821b18b1279f52272",
   "outputs": [
     "mednafen_saturn_libretro.so"
   ],

@@ -1,7 +1,7 @@
-version = 974fe085a9842be2069afc95beaf469a90e9ae44
+version = 9a775c7d5eba7f6a3d773bc341ef472220eca10f
 url = https://codeload.github.com/libretro/beetle-pce-libretro/tar.gz/{version}
-file = beetle-pce-libretro-974fe085a984.tar.gz
-sha256 = 69b2fb8874f0376ca7cc9eaa6f5a9a0422a767e35c4cac875305173a67a32e94
+file = beetle-pce-libretro-9a775c7d5eba.tar.gz
+sha256 = d8bee8c1e92f14b0c1b4db3ec902de88cbb4787edc8adedf8cc339ce8eb0b070
 style = libretro
 depends = toolchain
 sysroot = no

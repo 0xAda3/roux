@@ -1,7 +1,7 @@
-version = efddebe2e81db8b167c3e2872f0fd41e0fe2f7ee
+version = 83b02b4c639a47ccf5b84d148c3ba0af4442ab27
 url = https://codeload.github.com/libretro/libretro-prboom/tar.gz/{version}
-file = libretro-prboom-efddebe2e81d.tar.gz
-sha256 = 3514db417ec9fbe4e9ba3d2105cbe47ea43b3c4e1d9dcd2353dcd21253435835
+file = libretro-prboom-83b02b4c639a.tar.gz
+sha256 = ede70ed9bea7298ed84c1c0a85dc07ab789f3d9a267d05a45a838259789da85b
 style = libretro
 depends = toolchain
 sysroot = no

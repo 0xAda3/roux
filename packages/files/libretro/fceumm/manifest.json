@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/libretro-fceumm",
-  "commit": "fb919fb6fa881aaa6279b765d480220579e5c606",
+  "commit": "e32c0ff9f1da60984bb0daaba885e6959031f52a",
   "outputs": [
     "fceumm_libretro.so"
   ],

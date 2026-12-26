@@ -1,6 +1,6 @@
-version = 0.5.1
+version = 0.5.2
 url = https://github.com/Mindwerks/wildmidi/releases/download/wildmidi-{version}/wildmidi-{version}.tar.gz
-sha256 = 43d546315612a81669bae9875e3b7819b03c5ace9d42feb8da5c8e632a98ad8c
+sha256 = ef16a02f0701f91535df638a15962b8143826df8b8da29f16791e470ed6f3593
 style = cmake
 depends = toolchain
 host_depends = host-cmake host-ninja

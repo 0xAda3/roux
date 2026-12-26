@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/a5200",
-  "commit": "40c6f2f1ad4a3145b328d5baaf010fae6c7e752b",
+  "commit": "5ebcb901d46b49cee77bae03f047c72b9441c39b",
   "outputs": [
     "a5200_libretro.so"
   ],

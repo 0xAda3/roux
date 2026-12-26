@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/melonDS",
-  "commit": "4081e8358e66f1ea11879560be6b813dfeaab75a",
+  "commit": "e67278ed388452bce6d41b54180d26065fd65e21",
   "outputs": [
     "melonds_libretro.so"
   ],

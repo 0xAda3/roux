@@ -1,7 +1,7 @@
-version = 7ed573616f6d2048634d9408d73b201fe51c0cb7
+version = fa86a7d1c5ab65a35fc651263ff5b64712c1ece2
 url = https://codeload.github.com/libretro/snes9x2010/tar.gz/{version}
-file = snes9x2010-7ed573616f6d.tar.gz
-sha256 = fd0678dcb2de58881087fdeb2cc94cc132b8b0e276b265367f9115e987ff2ea7
+file = snes9x2010-fa86a7d1c5ab.tar.gz
+sha256 = bb0a507b7b4e0d3f18bf3ee50eeecb4ccfa98b8cb0e6047bf18935d15c1f6981
 style = libretro
 depends = toolchain
 sysroot = no

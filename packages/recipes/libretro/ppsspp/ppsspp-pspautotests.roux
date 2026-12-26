@@ -1,5 +1,5 @@
-version = 1846179d95ce0b8e48e047f1eff57c07fdb1ca42
+version = b7c6ea06f0924c8d357500319b7fe49aa277cab8
 url = https://codeload.github.com/hrydgard/pspautotests/tar.gz/{version}
-file = pspautotests-1846179d95ce.tar.gz
-sha256 = a104fd7d2de8ca1c765585558bd52de11534846154e13aa57009a75a81b27f69
+file = pspautotests-b7c6ea06f092.tar.gz
+sha256 = bb802f435005d2a60e9c6c98444c1300a22cde34815c72001c083c9c632f13a1
 kind = source

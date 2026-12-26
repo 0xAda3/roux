@@ -1,7 +1,7 @@
-version = 4b01295838ea89e3f1355bbe4cb5cf98aa6108cd
+version = 77d26500ac23f7d30ecfd4014a9ce2bdcbe67963
 url = https://codeload.github.com/libretro/beetle-wswan-libretro/tar.gz/{version}
-file = beetle-wswan-libretro-4b01295838ea.tar.gz
-sha256 = bce15c0e2505e15b7b55fa1d51b4a12219d07a67be62bbca5c26678d0d89c659
+file = beetle-wswan-libretro-77d26500ac23.tar.gz
+sha256 = 7f20c166817acabcec5ad682ced4a567fa9de536027f18c3da520a79c19a4149
 style = libretro
 depends = toolchain
 sysroot = no

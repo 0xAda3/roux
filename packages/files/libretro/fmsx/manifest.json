@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/fmsx-libretro",
-  "commit": "4de11755ce4f196ac1c8a7bb20bb4eccbc87a7d4",
+  "commit": "5c468ef2972ae74f20b14e9840f470f3e977b0ca",
   "outputs": [
     "fmsx_libretro.so"
   ],

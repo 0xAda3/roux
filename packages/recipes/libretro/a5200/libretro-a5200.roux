@@ -1,7 +1,7 @@
-version = 40c6f2f1ad4a3145b328d5baaf010fae6c7e752b
+version = 5ebcb901d46b49cee77bae03f047c72b9441c39b
 url = https://codeload.github.com/libretro/a5200/tar.gz/{version}
-file = a5200-40c6f2f1ad4a.tar.gz
-sha256 = 1b1c382028a188f58f3e1cb7e0f62c926c754824659612703647ce81b9fd4d9e
+file = a5200-5ebcb901d46b.tar.gz
+sha256 = 317c849bdf9b6a7423d5529c02b0896afc38e59fc88441e3c4f061e4392f63d5
 style = libretro
 depends = toolchain
 sysroot = no

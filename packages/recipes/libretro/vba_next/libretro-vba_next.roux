@@ -1,7 +1,7 @@
-version = 3368846492beb2632d8d6b013582abb3b720689e
+version = f0abd271bf41d4dee0ef75073091554eb7f8e02c
 url = https://codeload.github.com/libretro/vba-next/tar.gz/{version}
-file = vba-next-3368846492be.tar.gz
-sha256 = 036b3275cbe27af4f6f34972190dfa11729c4695155f38158cd6da6b29a121d6
+file = vba-next-f0abd271bf41.tar.gz
+sha256 = 92bc8ff5926032805cab5957d01e67c5ee196a61574cda1375ec26580e79bb8d
 style = libretro
 depends = toolchain
 sysroot = no

@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/tyrquake",
-  "commit": "cb8e54fc05570d707b7fb9d1cf7bc249e3051cbe",
+  "commit": "bd8f243c0514eccf30265a638b6f3258618acf60",
   "outputs": [
     "tyrquake_libretro.so"
   ],

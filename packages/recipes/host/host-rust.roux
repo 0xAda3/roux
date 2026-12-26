@@ -1,6 +1,6 @@
-version = 1.100.1
-url = https://static.rust-lang.org/dist/2026-11-27/rust-{version}-x86_64-unknown-linux-gnu.tar.xz
-sha256 = cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea
+version = 1.101.0
+url = https://static.rust-lang.org/dist/rust-{version}-x86_64-unknown-linux-gnu.tar.xz
+sha256 = 1ca5a637c974ee38f38baf6d2bc697d87dc9c221579982d00b44a179f67a8858
 kind = host
 style = custom
 extra = host-rust-std-aarch64@std host-rust-std-armhf@std-armhf

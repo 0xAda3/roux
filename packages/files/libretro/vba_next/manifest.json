@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/vba-next",
-  "commit": "3368846492beb2632d8d6b013582abb3b720689e",
+  "commit": "f0abd271bf41d4dee0ef75073091554eb7f8e02c",
   "outputs": [
     "vba_next_libretro.so"
   ],

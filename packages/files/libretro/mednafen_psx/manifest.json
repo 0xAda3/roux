@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/libretro/beetle-psx-libretro",
-  "commit": "eb6dfb69d1acd90aa91801bd7fbe68bdc3d2b720",
+  "commit": "ff186d0b994d0a4edfb6a15bc9337a7a9b1acbc4",
   "outputs": [
     "mednafen_psx_libretro.so"
   ],

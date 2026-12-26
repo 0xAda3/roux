@@ -1,7 +1,7 @@
-version = c0d68b5558324305da54bd5d1a31af66c4b0bf5a
+version = 5ab5012179b54dd2f8c142f324d3e714c98cecac
 url = https://codeload.github.com/libretro/gambatte-libretro/tar.gz/{version}
-file = gambatte-libretro-c0d68b555832.tar.gz
-sha256 = a3c035dc6179c7c34caefea361a6008debfea497be9ef90085777bb34cf56a6f
+file = gambatte-libretro-5ab5012179b5.tar.gz
+sha256 = a3191daedd1f7f27b5f6ccd5a298ef1829083a0599f340eeee968907836102c3
 style = libretro
 depends = toolchain
 sysroot = no

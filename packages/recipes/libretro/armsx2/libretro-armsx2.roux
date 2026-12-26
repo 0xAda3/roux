@@ -1,14 +1,14 @@
-version = fcd30105de39d9e96a096ff14357d729b3036726
+version = d4357bebb0a44de74fbc0840b8fa672c86e4b225
 url = https://codeload.github.com/ARMSX2/ARMSX2/tar.gz/{version}
-file = ARMSX2-fcd30105de39.tar.gz
-sha256 = fed728dd0898239bca6dc4f445d2bbbbeeb880e978f309548ffaf6493f6f425a
+file = ARMSX2-d4357bebb0a4.tar.gz
+sha256 = f0d12a8636a9ac3b572d8e0eea79bc40dc5c5ff5175a3cc34ebc18caba634a1d
 style = libretro
 host_depends = host-cmake host-ninja host-clang
 depends = toolchain zlib curl fontconfig dbus eudev libglvnd vulkan-headers vulkan-loader
 sysroot = no
 makefile = none
 outputs = armsx2_libretro.so
-extra = armsx2-freetype@deps/freetype armsx2-harfbuzz@deps/harfbuzz armsx2-libpng@deps/libpng armsx2-libpng-apng@deps/libpng-apng armsx2-libwebp@deps/libwebp armsx2-sdl3@deps/sdl3 armsx2-lz4@deps/lz4 armsx2-zstd@deps/zstd armsx2-plutovg@deps/plutovg armsx2-plutosvg@deps/plutosvg armsx2-libjpeg-turbo@deps/libjpeg-turbo armsx2-libpcap@deps/libpcap armsx2-shaderc@deps/shaderc armsx2-shaderc-glslang@deps/shaderc/third_party/glslang armsx2-shaderc-spirv-headers@deps/shaderc/third_party/spirv-headers armsx2-shaderc-spirv-tools@deps/shaderc/third_party/spirv-tools
+extra = armsx2-freetype@deps/freetype armsx2-harfbuzz@deps/harfbuzz armsx2-libpng@deps/libpng armsx2-libpng-apng@deps/libpng-apng armsx2-libwebp@deps/libwebp armsx2-sdl3@deps/sdl3 armsx2-lz4@deps/lz4 armsx2-zstd@deps/zstd armsx2-plutovg@deps/plutovg armsx2-plutosvg@deps/plutosvg armsx2-libjpeg-turbo@deps/libjpeg-turbo armsx2-libpcap@deps/libpcap armsx2-patches@deps/patches armsx2-shaderc@deps/shaderc armsx2-shaderc-glslang@deps/shaderc/third_party/glslang armsx2-shaderc-spirv-headers@deps/shaderc/third_party/spirv-headers armsx2-shaderc-spirv-tools@deps/shaderc/third_party/spirv-tools
 
 [configure]
 set +u
@@ -54,9 +54,11 @@ set(CMAKE_C_FLAGS_INIT "--gcc-toolchain=$ROUX_TOOLCHAIN -O2 $ROUX_CPU_FLAGS")
 set(CMAKE_CXX_FLAGS_INIT "--gcc-toolchain=$ROUX_TOOLCHAIN -O2 $ROUX_CPU_FLAGS -DMEMBARRIER_CMD_PRIVATE_EXPEDITED=8 -DMEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED=16")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "-fuse-ld=lld")
 CMAKE
+(cd deps/patches/patches && TZ=UTC cmake -E tar cf "$BLD/patches.zip" --format=zip -- *.pnach)
 cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$BLD/armsx2-clang.cmake" -DCMAKE_BUILD_TYPE=Release \
 	-DENABLE_QT_UI=OFF -DENABLE_SDL_FRONTEND=OFF -DENABLE_LIBRETRO=ON -DENABLE_GSRUNNER=OFF -DENABLE_TESTS=OFF \
 	-DENABLE_RECOMPILER_TEST_HOOKS=OFF -DENABLE_SETCAP=OFF -DUSE_BACKTRACE=OFF -DUSE_VULKAN=ON -DX11_API=OFF -DWAYLAND_API=OFF \
-	-DDISABLE_ADVANCE_SIMD=TRUE -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+	-DDISABLE_ADVANCE_SIMD=TRUE -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON \
+	-DARMSX2_PATCHES_ZIP="$BLD/patches.zip"
 cmake_build build --target pcsx2-libretro
 find build -name armsx2_libretro.so -exec cp {} . \;

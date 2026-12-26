@@ -1,7 +1,7 @@
-version = 6c97987589022eb883dcdc02c02ed69f1c44d247
+version = b515623c6a88a10b76417891119cbe5c02faee23
 url = https://codeload.github.com/flyinghead/flycast/tar.gz/{version}
-file = flycast-6c9798758902.tar.gz
-sha256 = 0b308b0b918138affc309e98f9bb4f77a094d9627bed2d2a5c31b6d9c7f2bf32
+file = flycast-b515623c6a88.tar.gz
+sha256 = b6b629c8ade9332f3978d4e0e0290e77f6e43c1231bc905a68b278ff6c70879b
 style = libretro
 host_depends = host-cmake
 depends = toolchain
