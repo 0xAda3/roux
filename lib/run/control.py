@@ -16,7 +16,7 @@ LEFTOVERS = {
     "output": ("*/.session.*", "*/platform/*/.lib32.*", "*/rootfs/*.stage.*", "*/platform/*/rootfs/*.stage.*",
                "*/platform/*/board/*/rootfs/*.stage.*", "*/packages/.stage.*", "*/platform/*/packages/.stage.*"),
     "workspace": (".images.*", "device/.image.*", "compress/.image.*", "compress/.digest.*", "compress/.hash.*",
-                  "compress/.checksums.*", "torrent/.torrent.*"),
+                  "compress/.checksums.*"),
     "sources": (".download.*", ".git.*"),
 }
 

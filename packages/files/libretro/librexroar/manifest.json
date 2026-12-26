@@ -9,7 +9,18 @@
         "lookup": 0,
         "default": "librexroar",
         "friendly": ["coco", "coco2", "coco3", "dragon", "dragon32", "dragon64", "mc10"],
-        "bios": [],
+        "bios": [
+          { "file": "bas13.rom", "hash": "c2fc43556eb6b7b25bdf5955bd9df825" },
+          { "file": "extbas11.rom", "hash": "21070aa0496142b886c562bf76d7c113" },
+          { "file": "coco3.rom", "hash": "7233c6c429f3ce1c7392f28a933e0b6f" },
+          { "file": "coco3p.rom", "hash": "4ae57e5a8e7494e5485446fefedb580b" },
+          { "file": "d32.rom", "hash": "3420b96031078a4ef408cad7bf21a33f" },
+          { "file": "d64_1.rom", "hash": "5f0bee59710e55f5880e74890912ed78" },
+          { "file": "d64_2.rom", "hash": "fd91edce7be5e7c2d88e46b76956a8aa" },
+          { "file": "mc10.rom", "hash": "f29e94ff36577ffb6a787959e45bfe85" },
+          { "file": "disk11.rom", "hash": "8cab28f4b7311b8df63c07bb3b59bfd5" },
+          { "file": "ddos10.rom", "hash": "1c965da49b6c5459b8353630aa1482e7" }
+        ],
         "runtime": "libretro",
         "libretro": {
           "librexroar": {

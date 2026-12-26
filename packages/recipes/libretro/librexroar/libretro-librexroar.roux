@@ -12,10 +12,11 @@ extra = librexroar-xroar@xroar
 
 [configure]
 set +u
+export with_sndfile=no
 cd "$SRC"
 cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$ROUX_CMAKE_CROSS" \
 	-DCMAKE_BUILD_TYPE=Release \
-	-DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -flto" \
+	-DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -flto -fPIC" \
 	-DXROAR_CONFIGURE_HOST="$ROUX_TARGET"
 cmake_build build --target xroar_libretro
 cp build/librexroar_libretro.so .

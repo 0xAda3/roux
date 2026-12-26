@@ -12,7 +12,7 @@ grep sed gawk util-linux mount sysvinit-utils procps hostname file less
 ncurses-bin ncurses-base libc-bin
 gcc g++ gcc-multilib libc6-dev make patch perl python3 python3-venv
 tar gzip xz-utils bzip2 curl ca-certificates git
-pv transmission-cli fuse2fs acl bsdextrautils shellcheck jq
+pv fuse2fs acl bsdextrautils shellcheck jq
 gpgv debian-archive-keyring
 qemu-system-x86 qemu-system-gui
 
@@ -93,7 +93,6 @@ libatomic1 14.2.0-19 9308 212b399aae2f7299203d261a57e49372e09565a9a5ea971905f94a
 libattr1 1:2.5.2-3 22876 606b5ee12ea2786be607a17f40c1fb5e65c76ceaff66665bdf8f8c6c1b71d1fb pool/main/a/attr/libattr1_2.5.2-3_amd64.deb
 libaudit-common 1:4.0.2-2+deb13u1 12812 b9d32e5ff04fd747aacb7d6b3ebbbbf734ddefb2f1695f0b1b2a4b5e51b1052e pool/main/a/audit/libaudit-common_4.0.2-2+deb13u1_all.deb
 libaudit1 1:4.0.2-2+deb13u1 57680 3d1dd3f031a56f01b747e2acc0e14575212580e6fa63d800c44cb0a31f1edfd7 pool/main/a/audit/libaudit1_4.0.2-2+deb13u1_amd64.deb
-libb64-0d 1.2-5+b3 9972 2eef02f6402a649d692181afe0eb26fce7b00b64092348284f7018420f8fbcde pool/main/libb/libb64/libb64-0d_1.2-5+b3_amd64.deb
 libbinutils 2.44-3 534440 4f4664c8a8f0ad0c8631c39fab02e3d8d86ccc6f4436a1d59f059dbcb0492679 pool/main/b/binutils/libbinutils_2.44-3_amd64.deb
 libblkid1 2.41.5-0+deb13u1 171612 81535f3c2c0efc732965907c8749103a0a26377c761622c9ce39b4c92dcde52f pool/main/u/util-linux/libblkid1_2.41.5-0+deb13u1_amd64.deb
 libbpf1 1:1.5.0-3 168832 04c96ead3024888d80d08c8d08cc8cf4589f4614627acc69519f87ffb5adc1c2 pool/main/libb/libbpf/libbpf1_1.5.0-3_amd64.deb
@@ -133,7 +132,6 @@ libdrm2 2.4.124-2 39032 fe2276901c7cd7b8079de63072d37fe1cbeb4eb001a3bc1f1d662ad8
 libelf1t64 0.192-4 189408 94497b7e17b6f574a0605b380d454e20d3f01a9c63b70c2a2263f679d30053e1 pool/main/e/elfutils/libelf1t64_0.192-4_amd64.deb
 libepoxy0 1.5.10-2 192728 4c4c8024f2175086de65bca9fdc3fbb967f2863ebf249d489c66d0c8103dd3a3 pool/main/libe/libepoxy/libepoxy0_1.5.10-2_amd64.deb
 liberror-perl 0.17030-1 26872 06110a972bdc52f6c6d6615dddbe97f836c61d0e36c685ef4107c2eaa81f871f pool/main/libe/liberror-perl/liberror-perl_0.17030-1_all.deb
-libevent-2.1-7t64 2.1.13-stable-1~deb13u1 182984 9a2a9a6c4ceaafe280f8f39ffa217bb50719c5e79feb75f412755c4036a76ca0 pool/main/libe/libevent/libevent-2.1-7t64_2.1.13-stable-1~deb13u1_amd64.deb
 libexecs1 1.4-2+b2 7820 05b578fead365a81141fe834c3b3b6df89d17a050784a237f736489fbd426105 pool/main/libe/libexecs/libexecs1_1.4-2+b2_amd64.deb
 libexpat1 2.9.0-1~deb13u1 125744 feff874772cae904ae4d24e917b35664952bec4b4ae9100a4edda5a7fa746832 pool/main/e/expat/libexpat1_2.9.0-1~deb13u1_amd64.deb
 libext2fs2t64 1.47.2-3+b12 212664 9f5783fa48239e42260d41846fbc6c8b19c233251063524456096195660eaa09 pool/main/e/e2fsprogs/libext2fs2t64_1.47.2-3+b12_amd64.deb
@@ -181,13 +179,11 @@ liblzma5 5.8.1-1+deb13u2 309696 b38acab30f295bf1066a6632e31cbd0a1980f2924b38040c
 libmagic-mgc 1:5.46-5 337800 1368da7c4c7dd10fb2f9ee3ed8a70801650c0c1d249a4076af15e2ddfbb14b46 pool/main/f/file/libmagic-mgc_5.46-5_amd64.deb
 libmagic1t64 1:5.46-5 109312 53f653873216b135570b42c423ea93825c008ac464780b4578e80ee424237a4e pool/main/f/file/libmagic1t64_5.46-5_amd64.deb
 libmd0 1.1.0-2+b1 36272 7244ec3839b61fac0c1884fe08aaa040f26e8f1f35f1f5d3482eacefd30d1b44 pool/main/libm/libmd/libmd0_1.1.0-2+b1_amd64.deb
-libminiupnpc18 2.2.8-2+b2 34604 40a88ddf25f4f0cab717c7cc56d32ba5a7c0f2ba0a465f3949284c6a3fab2450 pool/main/m/miniupnpc/libminiupnpc18_2.2.8-2+b2_amd64.deb
 libmount1 2.41.5-0+deb13u1 210408 6d00f45f2e80e078e906e3eedecd3ba6913e39fef49bff361ee583f17f00ec05 pool/main/u/util-linux/libmount1_2.41.5-0+deb13u1_amd64.deb
 libmp3lame0 3.100-6+b3 362660 3867319c9fbbc8cc25f2d1dc1d75d13548c84c37fa709c1ac9ca02ac051b63ab pool/main/l/lame/libmp3lame0_3.100-6+b3_amd64.deb
 libmpc3 1.3.1-1+b3 52244 2af0a5c128e03694a41c0b011bd8a958b7297436cdb3a15ddad7866dae8c300b pool/main/m/mpclib3/libmpc3_1.3.1-1+b3_amd64.deb
 libmpfr6 4.2.2-1 729320 75dddce11dabc7fc543712c33dc27b7f2ee66a111763eb5eac654d010b42cd92 pool/main/m/mpfr4/libmpfr6_4.2.2-1_amd64.deb
 libmpg123-0t64 1.32.10-1+deb13u1 149184 31fa6ef638f1fdbe198faee0b6fe50d9dd468077f8247cc3dbf6b2250abb6101 pool/main/m/mpg123/libmpg123-0t64_1.32.10-1+deb13u1_amd64.deb
-libnatpmp1t64 20230423-1.2+b3 8856 bacf23fa77fc9c1d7481dbc74b065c002bef310f266b5f955994d0a2a91d86f7 pool/main/libn/libnatpmp/libnatpmp1t64_20230423-1.2+b3_amd64.deb
 libncursesw6 6.5+20250216-2 135484 47baa2e11579583654583a066b69bd5a5d2f22423081f707ed6c0c3ba6d538b7 pool/main/n/ncurses/libncursesw6_6.5+20250216-2_amd64.deb
 libndctl6 81-1 62312 fe60a05d42e61cb9f49a90b872aa5ca569363b13459ee0d405243c37a7de7c93 pool/main/n/ndctl/libndctl6_81-1_amd64.deb
 libnettle8t64 3.10.1-1 305436 1b03d4a9cd9c8143ba50fe6396f36937e901a317d492d179f4596862c1731cfe pool/main/n/nettle/libnettle8t64_3.10.1-1_amd64.deb
@@ -330,8 +326,6 @@ shared-mime-info 2.4-5+b2 759952 d7d061df29326b0ca6b273ac9332168659ff1562659f0a3
 shellcheck 0.10.0-1 4907584 8b207f7d4421a46cec9e377c74d450e1717092b58ae3e7151cd5f85f639065cd pool/main/s/shellcheck/shellcheck_0.10.0-1_amd64.deb
 sysvinit-utils 3.14-4 34060 c7e957360dff89675b491e501b00047cf750695178cabab167c92fc260d358ec pool/main/s/sysvinit/sysvinit-utils_3.14-4_amd64.deb
 tar 1.35+dfsg-3.1 814968 214c02e1aa291076a3147b8a4c4cae02fadf4c67df629186e3e313726faef1de pool/main/t/tar/tar_1.35+dfsg-3.1_amd64.deb
-transmission-cli 4.1.0~beta2+dfsg-3+deb13u2 1531272 3e67d5b4e50c88a07e01f7e6bdde4fd6210ae14823f129c747f9d969cc34a45a pool/main/t/transmission/transmission-cli_4.1.0~beta2+dfsg-3+deb13u2_amd64.deb
-transmission-common 4.1.0~beta2+dfsg-3+deb13u2 247604 fbefc571b0ebebc76b48d2f6b8420ab3af3b5007f4963ed072adf66cd1a54164 pool/main/t/transmission/transmission-common_4.1.0~beta2+dfsg-3+deb13u2_amd64.deb
 tzdata 2026f-0+deb13u1 267528 2c1c561091402883430d0d47c57a3c0aa00b44afc8a6239265065a87211a5c11 pool/main/t/tzdata/tzdata_2026f-0+deb13u1_all.deb
 util-linux 2.41.5-0+deb13u1 1242392 7d5b1176cc3d8cc6b290b3ec17af458f362d9200845f30da22057a8198744430 pool/main/u/util-linux/util-linux_2.41.5-0+deb13u1_amd64.deb
 x11-common 1:7.7+24+deb13u1 216864 57a981938506b26dc552f19cafeaa8c04e9b59dc7508509151f8507a9d4e5f24 pool/main/x/xorg/x11-common_7.7+24+deb13u1_all.deb

@@ -5,7 +5,6 @@
 | `local.conf`       | Your own settings, for this computer only   |
 | `settings.conf`    | Every setting, what it does and its default |
 | `repos.list`       | The MustardOS repositories Roux fetches     |
-| `trackers.list`    | Trackers added to release torrents          |
 | `backgrounds.list` | Backgrounds shrunk to fit each screen       |
 | `userdata.list`    | Card folders filled from a system folder    |
 | `arch/`            | Compiler settings for each processor type   |

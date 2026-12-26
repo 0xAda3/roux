@@ -313,7 +313,7 @@ ROUX_RELEASE_IMAGES() {
 	if [ -n "$ROUX_RI_GOOD" ]; then
 		# shellcheck disable=SC2086
 		ROUX_SHRINK --cookbook "$ROUX_RI_COOKBOOK" $ROUX_RI_GOOD
-		ROUX_OK "Release files for$ROUX_RI_GOOD are in $ROUX_WORKSPACE/compress and $ROUX_WORKSPACE/torrent"
+		ROUX_OK "Release files for$ROUX_RI_GOOD are in $ROUX_WORKSPACE/compress"
 	fi
 	[ -z "$ROUX_IM_FAILED" ] || ROUX_DIE "These releases did not finish:$ROUX_IM_FAILED. Finished work is kept, so try again with ./roux release --cookbook $ROUX_RI_COOKBOOK --kernel $ROUX_RI_KERNEL$ROUX_IM_FAILED"
 }
@@ -348,11 +348,10 @@ ROUX_SHRINK() {
 			[ -f "$ROUX_CP_IMAGE" ] || ROUX_DIE "No $ROUX_IO_COOKBOOK image for $ROUX_CP_D, so run ./roux image --cookbook $ROUX_IO_COOKBOOK $ROUX_CP_D"
 			ROUX_CP_IMAGES="$ROUX_CP_IMAGES $ROUX_CP_IMAGE"
 		done
-		mkdir -p "$ROUX_WORKSPACE/compress" "$ROUX_WORKSPACE/torrent"
+		mkdir -p "$ROUX_WORKSPACE/compress"
 		# shellcheck disable=SC2086
 		MUOS_VERSION=$MUOS_VERSION MUOS_CODENAME=$MUOS_CODENAME COMPRESS_LEVEL=${COMPRESS_LEVEL:-6} COMPRESS_JOBS=$ROUX_JOBS \
-			RELEASE_ASSET_LIMIT=${RELEASE_ASSET_LIMIT:-2147483648} TORRENT_DIR=$ROUX_WORKSPACE/torrent \
-			TRACKER_FILE=$ROUX_ROOT/config/trackers.list \
+			RELEASE_ASSET_LIMIT=${RELEASE_ASSET_LIMIT:-2147483648} \
 			ROUX_SYSTEM_PYTHON sh "$ROUX_ROOT/lib/release/compress.sh" "$ROUX_WORKSPACE/compress" "$ROUX_WORKSPACE/var/build.id" $ROUX_CP_IMAGES
 	) || ROUX_DIE "Compression failed"
 }

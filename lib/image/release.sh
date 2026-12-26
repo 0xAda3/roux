@@ -1,7 +1,7 @@
 #!/bin/sh
 
 ROUX_RELEASE_DATA="rootfs"
-ROUX_RELEASE_OUTPUT="device compress torrent log"
+ROUX_RELEASE_OUTPUT="device compress log"
 
 ROUX_PREPARE_WORKSPACE() {
 	for ROUX_WS_DIR in $ROUX_RELEASE_DATA $ROUX_RELEASE_OUTPUT var; do

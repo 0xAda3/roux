@@ -221,7 +221,6 @@ opt/muos/share/emulator/ports
 opt/muos/share/emulator/ppsspp
 opt/muos/share/emulator/pyxel
 opt/muos/share/emulator/scummvm
-opt/muos/share/emulator/xroar
 
 # RetroArch; Pickles keeps reading core information from its info folder, and the folders storage binds onto stay
 opt/muos/share/emulator/retroarch/assets
@@ -246,7 +245,6 @@ opt/muos/script/launch/ext-ppsspp.sh
 opt/muos/script/launch/ext-pyxel.sh
 opt/muos/script/launch/ext-scummvm.sh
 opt/muos/script/launch/ext-terminal.sh
-opt/muos/script/launch/ext-xroar.sh
 opt/muos/script/launch/mu-easyrpg.sh
 opt/muos/script/launch/mu-ecwolf.sh
 opt/muos/script/launch/mu-nxengine.sh

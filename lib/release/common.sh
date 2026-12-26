@@ -117,7 +117,7 @@ VALIDATE_SETTINGS() {
 
 CHECK_PREREQUISITES() {
 	PREREQUISITE_MISSING=
-	for PREREQUISITE in awk basename cat chmod chgrp chown cp curl cut date dd depmod dirname e2fsck env fallocate find git grep head id jq ln make md5sum mkdir mktemp mount mv openssl pkgconf pv python3 readlink rm rmdir rsync sed seq sh sha256sum sleep sort stat strings tail tee touch tr transmission-create umount unzip xz zip; do
+	for PREREQUISITE in awk basename cat chmod chgrp chown cp curl cut date dd depmod dirname e2fsck env fallocate find git grep head id jq ln make md5sum mkdir mktemp mount mv openssl pkgconf pv python3 readlink rm rmdir rsync sed seq sh sha256sum sleep sort stat strings tail tee touch tr umount unzip xz zip; do
 		command -v "$PREREQUISITE" >/dev/null 2>&1 || PREREQUISITE_MISSING="${PREREQUISITE_MISSING}${PREREQUISITE_MISSING:+
 }$PREREQUISITE"
 	done
