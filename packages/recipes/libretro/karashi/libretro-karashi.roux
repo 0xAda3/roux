@@ -1,7 +1,7 @@
-version = 76bb8f76a8e98f976a8f2fe2070e0308533a7f47
+version = 7c640ac39186f0f9c63bb2e29773576c5e3775db
 url = https://codeload.github.com/MustardOS/karashi/tar.gz/{version}
-file = karashi-76bb8f76a8e9.tar.gz
-sha256 = 67def69382654c589318d1aee2b728d9f0e04cf5514fdd829537c85d8e5c5623
+file = karashi-7c640ac39186.tar.gz
+sha256 = 9f7ac3f49f7b8a87e07f0f3fc4bd8e211ff4b7289db7f8d11b7887cf74109828
 style = libretro
 optimise = speed
 depends = toolchain
