@@ -69,5 +69,12 @@ done
 
 TASK_DETAIL "The device will reboot in a few seconds"
 cd / || exit 1
-setsid sh -c 'while kill -0 "$1" 2>/dev/null; do sleep 1; done; exec /opt/muos/script/mux/quit.sh reboot frontend 3' \
-	sh "$PPID" </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- &
+setsid sh -c '
+	while kill -0 "$1" 2>/dev/null; do sleep 1; done
+	for EXE in /proc/[0-9]*/exe; do
+		case "$(readlink "$EXE")" in
+			/opt/muos/frontend/daemon/*" (deleted)") PID="${EXE%/exe}" && kill "${PID#/proc/}" ;;
+		esac
+	done
+	exec /opt/muos/script/mux/quit.sh reboot frontend 3
+' sh "$PPID" </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- &
