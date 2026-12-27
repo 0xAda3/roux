@@ -45,6 +45,26 @@
   one of those instead.
 - Flash an image to a card, in the menu, picks the device, image and card.
 
+## Updates for people who already flashed
+
+```sh
+# one package, for the devices of one platform
+./roux -p h700 update --name 1 frontend
+
+# only the files that changed, for every device
+./roux -p jz4770 update --all --name 1 --only 'opt/muos/frontend/lib/*' frontend
+./roux -p h700 update --all --name 1 --only 'opt/muos/frontend/lib/*' \
+  --add workspace/update/MustardOS-update-mipsel-1.muxupd frontend
+```
+
+- The archive goes to `workspace/update`. People copy it to the `ARCHIVE` folder
+  on their card and install it from Applications > Archive Manager.
+- It installs on the release it was made for, then reboots the device. Any other
+  version shows a notice and stays as it was.
+- The build ID becomes the current commit of `internal`, so commit there first.
+- `--only` skips files the device lacks, so one archive suits the Full Release
+  and Low Fat Mustard.
+
 ## What changed between images
 
 ```sh
