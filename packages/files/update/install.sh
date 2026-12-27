@@ -31,6 +31,7 @@ PLACE() {
 }
 
 INSTALL_PART() {
+	[ ! -f "$1/files.tar.xz" ] || xz -dc "$1/files.tar.xz" | tar -xf - -C "$1/root" || return 1
 	cd "$1/root" && find . -type f >"$HOLD/files" || return 1
 
 	while IFS= read -r FILE; do

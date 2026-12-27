@@ -58,6 +58,12 @@ ROUX_UPDATE_LINKS() {
 	done
 }
 
+ROUX_UPDATE_PACK() {
+	tar --sort=name --owner=0 --group=0 --numeric-owner -C "$1" -cf - . | xz -T0 >"$2" || ROUX_DIE "Could not write $2"
+	find "$1" -type f ! -path "$1/opt/muos/config/system/build" -delete
+	find "$1" -depth -type d -empty -delete
+}
+
 ROUX_UPDATE_ADD() {
 	unzip -q -o "$1" 'opt/muos/update/hold/*' -d "$2" || ROUX_DIE "$1 is not an update made by this version of Roux"
 	for ROUX_UA_BUILD in "$2"/opt/muos/update/hold/*/root/opt/muos/config/system/build; do
@@ -161,6 +167,7 @@ ROUX_UPDATE() {
 	printf '%s' "$ROUX_UP_BUILD" >"$ROUX_UP_ROOT/opt/muos/config/system/build"
 	if [ -n "$ROUX_PLATFORM" ] && [ "$ROUX_UP_ALL" = 0 ]; then
 		(cd "$ROUX_ROOT/device" && grep -lix "DEVICE_PLATFORM=$ROUX_PLATFORM" ./*/device.conf | cut -d / -f 2) >"$ROUX_UP_PART/devices"
+		ROUX_UPDATE_PACK "$ROUX_UP_ROOT" "$ROUX_UP_PART/files.tar.xz"
 	fi
 	[ -z "$ROUX_UP_SCRIPT" ] || install -m 0755 "$ROUX_UP_SCRIPT" "$ROUX_UP_PART/script.sh"
 	[ -z "$ROUX_UP_ADD" ] || ROUX_UPDATE_ADD "$ROUX_UP_ADD" "$ROUX_UP_STAGE" "$ROUX_UP_BUILD"
