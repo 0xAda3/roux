@@ -11,9 +11,11 @@ rootfs = no
 
 [configure]
 legacy_make() {
-	kernel_make CROSS_COMPILE="$ROUX_HOST/lib/gcc-legacy/bin/arm-linux-gnueabi-" KCFLAGS= HOSTCFLAGS=-fcommon "$@"
+	kernel_make CROSS_COMPILE="$ROUX_HOST/lib/gcc-legacy/bin/arm-linux-gnueabi-" KCFLAGS= HOSTCFLAGS=-fcommon \
+		-C "$OBJ" -f "$KERNEL_SRC/Makefile" -I "$KERNEL_SRC" KBUILD_SRC="$KERNEL_SRC" "$@"
 }
 mkdir -p "$OBJ"
+KERNEL_SRC=$(realpath --relative-to="$OBJ" "$SRC")
 legacy_make rg35xx_atm7039_defconfig
 (cd "$SRC" && ARCH="$ROUX_KERNEL_ARCH" sh scripts/kconfig/merge_config.sh -m -O "$OBJ" "$OBJ/.config" "$FILES/fragment.config")
 legacy_make olddefconfig

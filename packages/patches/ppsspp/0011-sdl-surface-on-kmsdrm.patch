@@ -1,0 +1,14 @@
+--- a/SDL/SDLGLGraphicsContext.cpp
++++ b/SDL/SDLGLGraphicsContext.cpp
+@@ -435,7 +435,10 @@
+ #ifdef USING_EGL
+ 	// EGL is optional here - if it fails, we just keep using the regular SDL/GLX swap set up above.
+ 	std::string eglError;
+-	if (EGL_Open(window, &eglError) != 0) {
++	const char *videoDriver = SDL_GetCurrentVideoDriver();
++	if (videoDriver && equals(videoDriver, "kmsdrm")) {
++		INFO_LOG(Log::G3D, "Leaving the EGL surface to SDL's %s driver", videoDriver);
++	} else if (EGL_Open(window, &eglError) != 0) {
+ 		WARN_LOG(Log::G3D, "EGL_Open() failed: %s", eglError.c_str());
+ 	} else if (EGL_Init(window, &eglError) != 0) {
+ 		WARN_LOG(Log::G3D, "EGL_Init() failed: %s", eglError.c_str());
