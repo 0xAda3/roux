@@ -44,7 +44,9 @@ ROUX_LIB32() {
 	# SDL reads the controller map beside its library; the 64-bit copy is the one sdl_map.sh keeps current.
 	ln -sfn /usr/lib/gamecontrollerdb.txt "$ROUX_L32_STAGE/pack/gamecontrollerdb.txt"
 	rm -rf "$ROUX_L32_STAGE/pack/pkgconfig" "$ROUX_L32_STAGE/pack/cmake" "$ROUX_L32_STAGE/pack/systemd" "$ROUX_L32_STAGE/pack/udev"
-	[ -e "$ROUX_L32_STAGE/pack/ld-linux-armhf.so.3" ] || ROUX_DIE "The 32-bit pack has no ld-linux-armhf.so.3"
+	for ROUX_L32_NEED in ld-linux-armhf.so.3 libEGL.so libGLESv2.so; do
+		[ -e "$ROUX_L32_STAGE/pack/$ROUX_L32_NEED" ] || ROUX_DIE "The 32-bit pack has no $ROUX_L32_NEED"
+	done
 
 	ROUX_L32_FILE=$ROUX_PLATFORM_OUT/lib32.sqfs
 	rm -f "$ROUX_L32_FILE.new"

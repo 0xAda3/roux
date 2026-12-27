@@ -11,7 +11,7 @@ for PACKAGE in "$DEVICE_ROOT"/*/files/package; do
 
 	(
 		cd "$PACKAGE"
-		find . -type f ! -name 'SHA256SUMS*' -print |
+		find -L . -type f ! -name 'SHA256SUMS*' -print |
 			sed 's#^\./##' |
 			LC_ALL=C sort |
 			while IFS= read -r FILE; do

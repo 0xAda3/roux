@@ -33,6 +33,9 @@ Each device's kernel and bootloader parts are in `device/<device>/boot/`.
 - `boot.ini` or `extlinux.conf`, logos, and vendor modules in `boot/modules/`.
 - Out comes `boot/` (Image, device tree, boot files), `bootloader/`
   and `lib/modules/<version>/`.
+- The V10's U-Boot draws its version over the boot logo.
+  `python3 lib/release/uboot.py loader.img` stops that, run on the `loader.img`
+  from `./roux base unpack`.
 
 ## Actions (ATM7039S)
 

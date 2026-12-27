@@ -28,6 +28,17 @@ How to add a device, and the parts that every image starts from.
 - A new chip also needs `device/platform/<platform>/platform.conf` and its
   vendor GPU files in `packages/files/vendor/<platform>`.
 
+## A new screen size
+
+- Add the size to the end of the table in
+  `frontend/common/config/resolution.c`, to `tooling/profile_generate.py` and
+  to the `theme_resolution` range in `common/config/config.c`.
+- Add its layout and `bootlogo.png` to
+  `internal/share/theme/MustardOS/<size>`, and its boot logo to
+  `internal/share/bootlogo/<size>`.
+- Low Fat Mustard has its own theme, so add the size to
+  `packages/cookbooks/low-fat-mustard/opt/muos/share/theme/MustardOS` as well.
+
 ## Base images
 
 ```sh

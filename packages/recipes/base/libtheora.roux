@@ -13,3 +13,8 @@ depends = toolchain libogg libvorbis
 
 [options@armhf]
 --disable-asm
+
+[post_install]
+ln -s libtheoradec.so.2 "$PKG$ROUX_LIBDIR/libtheoradec.so.1"
+ln -s libtheoraenc.so.2 "$PKG$ROUX_LIBDIR/libtheoraenc.so.1"
+ln -s libtheora.so.1 "$PKG$ROUX_LIBDIR/libtheora.so.0"

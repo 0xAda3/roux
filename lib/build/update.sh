@@ -31,30 +31,30 @@ ROUX_UPDATE_KEEP() {
 	)
 }
 
-ROUX_UPDATE_LINKS() {
-	find "$1" -type l | while IFS= read -r ROUX_UK_LINK; do
-		ROUX_UK_TARGET=$(readlink "$ROUX_UK_LINK")
-		case "$ROUX_UK_TARGET" in
-			/*) ROUX_UK_RESOLVED=$1$ROUX_UK_TARGET ;;
-			*) ROUX_UK_RESOLVED=$(dirname "$ROUX_UK_LINK")/$ROUX_UK_TARGET ;;
-		esac
-		rm -f "$ROUX_UK_LINK"
-		if [ -f "$ROUX_UK_RESOLVED" ]; then
-			cp -p "$ROUX_UK_RESOLVED" "$ROUX_UK_LINK"
-		else
-			printf 'Left out %s, a link to %s that the device already has\n' "${ROUX_UK_LINK#"$1"}" "$ROUX_UK_TARGET"
-		fi
-	done
+ROUX_UPDATE_MATCH() {
+	while IFS= read -r ROUX_UT_PATTERN; do
+		# shellcheck disable=SC2254
+		case "$1" in $ROUX_UT_PATTERN) return 0 ;; esac
+	done <"$2"
+	return 1
 }
 
 ROUX_UPDATE_ONLY() {
-	find "$1" -type f | while IFS= read -r ROUX_UO_FILE; do
-		ROUX_UO_KEEP=0
-		while IFS= read -r ROUX_UO_PATTERN; do
-			# shellcheck disable=SC2254
-			case "${ROUX_UO_FILE#"$1/"}" in $ROUX_UO_PATTERN) ROUX_UO_KEEP=1 ;; esac
-		done <"$2"
-		[ "$ROUX_UO_KEEP" = 1 ] || rm -f "$ROUX_UO_FILE"
+	find "$1" -type f -o -type l | while IFS= read -r ROUX_UO_FILE; do
+		ROUX_UPDATE_MATCH "${ROUX_UO_FILE#"$1/"}" "$2" || rm -f "$ROUX_UO_FILE"
+	done
+}
+
+ROUX_UPDATE_NEW() {
+	(cd "$1" && find . -type f) | sed 's|^\./||' | while IFS= read -r ROUX_UN_FILE; do
+		! ROUX_UPDATE_MATCH "$ROUX_UN_FILE" "$2" || printf '%s\n' "$ROUX_UN_FILE"
+	done
+}
+
+ROUX_UPDATE_LINKS() {
+	(cd "$1" && find . -type l) | sed 's|^\./||' | while IFS= read -r ROUX_UK_LINK; do
+		printf '%s\t%s\n' "$(readlink "$1/$ROUX_UK_LINK")" "$ROUX_UK_LINK"
+		rm -f "$1/$ROUX_UK_LINK"
 	done
 }
 
@@ -72,6 +72,8 @@ ROUX_UPDATE() {
 	ROUX_UP_ADD=
 	ROUX_UP_ALL=0
 	ROUX_UP_ONLY=
+	ROUX_UP_NEW=
+	ROUX_UP_LIB32=0
 	set -- "$@" --end
 	while [ "$1" != --end ]; do
 		case "$1" in
@@ -82,6 +84,9 @@ ROUX_UPDATE() {
 			--all) ROUX_UP_ALL=1; shift ;;
 			--only) ROUX_UP_ONLY="$ROUX_UP_ONLY$2
 "; shift 2 ;;
+			--new) ROUX_UP_NEW="$ROUX_UP_NEW$2
+"; shift 2 ;;
+			--lib32) ROUX_UP_LIB32=1; shift ;;
 			-*) ROUX_DIE "Unknown update option $1" ;;
 			*) set -- "$@" "$1"; shift ;;
 		esac
@@ -93,7 +98,8 @@ ROUX_UPDATE() {
 		[ -n "$ROUX_UP_SINCE" ] || ROUX_DIE "No update has been made for $(ROUX_UPDATE_TARGET) yet, so give --since a date"
 	fi
 	[ -z "$ROUX_UP_SINCE" ] || set -- "$@" $(ROUX_UPDATE_SINCE "$ROUX_UP_SINCE")
-	[ "$#" -gt 0 ] || ROUX_DIE "Nothing to put in the update: name packages, or use --since DATE (or --since last)"
+	[ "$#" -gt 0 ] || [ "$ROUX_UP_LIB32" = 1 ] || ROUX_DIE "Nothing to put in the update: name packages, or use --since DATE (or --since last)"
+	[ "$ROUX_UP_LIB32" = 0 ] || ROUX_LIB32_OPTIONS "$ROUX_PLATFORM" >/dev/null || ROUX_DIE "--lib32 needs -p with a platform that has the 32-bit pack"
 	[ -z "$ROUX_UP_SCRIPT" ] || [ -r "$ROUX_UP_SCRIPT" ] || ROUX_DIE "No update script at $ROUX_UP_SCRIPT"
 	[ -z "$ROUX_UP_ADD" ] || [ -r "$ROUX_UP_ADD" ] || ROUX_DIE "No update at $ROUX_UP_ADD"
 
@@ -110,18 +116,21 @@ ROUX_UPDATE() {
 			ROUX_LOG "Leaving out $ROUX_UP_P, which installs nothing on the device"
 		fi
 	done
-	[ -n "$ROUX_UP_PACKAGES" ] || ROUX_DIE "None of those packages install anything on the device"
-	ROUX_LOG "Update for $(ROUX_UPDATE_TARGET):$ROUX_UP_PACKAGES"
+	[ -n "$ROUX_UP_PACKAGES" ] || [ "$ROUX_UP_LIB32" = 1 ] || ROUX_DIE "None of those packages install anything on the device"
+	ROUX_LOG "Update for $(ROUX_UPDATE_TARGET):$ROUX_UP_PACKAGES$([ "$ROUX_UP_LIB32" = 0 ] || printf ' 32-bit pack')"
 
-	ROUX_BUILD_MANY $ROUX_UP_PACKAGES
+	[ -z "$ROUX_UP_PACKAGES" ] || ROUX_BUILD_MANY $ROUX_UP_PACKAGES
+	[ "$ROUX_UP_LIB32" = 0 ] || "$ROUX_ROOT/roux" -a armhf -p "$ROUX_PLATFORM" lib32 || ROUX_DIE "The 32-bit pack for $ROUX_PLATFORM did not build"
 
 	ROUX_UP_DIR=$(ROUX_UPDATE_DIR)
 	ROUX_UP_STAGE=$ROUX_UP_DIR/.stage-$(ROUX_UPDATE_TARGET)
 	ROUX_UP_PART=$ROUX_UP_STAGE/opt/muos/update/hold/$ROUX_MESON_CPU_FAMILY
+	[ -z "$ROUX_PLATFORM" ] || [ "$ROUX_UP_ALL" = 1 ] || ROUX_UP_PART=$ROUX_UP_PART-$ROUX_PLATFORM
 	ROUX_UP_ROOT=$ROUX_UP_PART/root
 	rm -rf "$ROUX_UP_STAGE"
 	mkdir -p "$ROUX_UP_ROOT"
-	ROUX_COPY_PACKAGES "$ROUX_UP_ROOT" $ROUX_UP_PACKAGES
+	[ -z "$ROUX_UP_PACKAGES" ] || ROUX_COPY_PACKAGES "$ROUX_UP_ROOT" $ROUX_UP_PACKAGES
+	[ "$ROUX_UP_LIB32" = 0 ] || install -D -m 0644 "$ROUX_OUT_ROOT/armhf/platform/$ROUX_PLATFORM/lib32.sqfs" "$ROUX_UP_ROOT/opt/muos/share/lib32.sqfs"
 
 	case "$ROUX_UP_PACKAGES " in
 		*" libretro-"*)
@@ -135,13 +144,19 @@ ROUX_UPDATE() {
 			;;
 	esac
 
-	ROUX_UPDATE_LINKS "$ROUX_UP_ROOT"
-	if [ -n "$ROUX_UP_ONLY" ]; then
-		printf '%s' "$ROUX_UP_ONLY" >"$ROUX_UP_PART/partial"
+	if [ -n "$ROUX_UP_ONLY$ROUX_UP_NEW" ]; then
+		printf '%s' "$ROUX_UP_ONLY$ROUX_UP_NEW" >"$ROUX_UP_PART/partial"
 		ROUX_UPDATE_ONLY "$ROUX_UP_ROOT" "$ROUX_UP_PART/partial"
 	fi
+	if [ -n "$ROUX_UP_NEW" ]; then
+		printf '%s' "$ROUX_UP_NEW" >"$ROUX_UP_STAGE/new"
+		ROUX_UPDATE_NEW "$ROUX_UP_ROOT" "$ROUX_UP_STAGE/new" >"$ROUX_UP_PART/new"
+		rm -f "$ROUX_UP_STAGE/new"
+	fi
+	ROUX_UPDATE_LINKS "$ROUX_UP_ROOT" >"$ROUX_UP_PART/links"
+	[ -s "$ROUX_UP_PART/links" ] || rm -f "$ROUX_UP_PART/links"
 	find "$ROUX_UP_ROOT" -depth -type d -empty -delete
-	[ -d "$ROUX_UP_ROOT" ] || ROUX_DIE "The packages left nothing to install"
+	[ -d "$ROUX_UP_ROOT" ] || [ -f "$ROUX_UP_PART/links" ] || ROUX_DIE "The packages left nothing to install"
 	mkdir -p "$ROUX_UP_ROOT/opt/muos/config/system"
 	printf '%s' "$ROUX_UP_BUILD" >"$ROUX_UP_ROOT/opt/muos/config/system/build"
 	if [ -n "$ROUX_PLATFORM" ] && [ "$ROUX_UP_ALL" = 0 ]; then

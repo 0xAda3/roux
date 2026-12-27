@@ -66,7 +66,12 @@
   version shows a notice and stays as it was.
 - The build ID becomes the current commit of `internal`, so commit there first.
 - `--only` skips files the device lacks, so one archive suits the Full Release
-  and Low Fat Mustard.
+  and Low Fat Mustard. `--new` adds the files that match even when they are
+  missing.
+- `--lib32` puts the platform's 32-bit pack in the archive. Without `--all`
+  only that platform's devices install it.
+- The whole archive unpacks on the system partition first, and Low Fat Mustard
+  has about 320 MB free there.
 
 ## What changed between images
 
