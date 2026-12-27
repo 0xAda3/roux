@@ -1,0 +1,29 @@
+--- a/src/port/libretro/video.c
++++ b/src/port/libretro/video.c
+@@ -20,6 +20,9 @@
+ 
+ #include <stdlib.h>
+ #include <string.h>
++#if defined(__AARCH64EL__)
++#include <arm_neon.h>
++#endif
+ 
+ u8 pDeltaBuffer[480 * 2592];
+ int opengl; /* always 0; some engine code tests it */
+@@ -109,7 +112,15 @@
+         const unsigned *s = (const unsigned *)src->data;
+         unsigned *d = fb;
+         int n = w * h, i = 0;
+-#if (defined(__x86_64__) || defined(__aarch64__)) && defined(__GNUC__) && !defined(__clang__)
++#if defined(__AARCH64EL__)
++        /* Each out-of-range table index clears the unused X byte. */
++        const uint8x16_t order = {2, 1, 0, 255, 6, 5, 4, 255,
++                                 10, 9, 8, 255, 14, 13, 12, 255};
++        for (; i + 3 < n; i += 4) {
++            uint8x16_t pixels = vld1q_u8((const uint8_t *)(s + i));
++            vst1q_u8((uint8_t *)(d + i), vqtbl1q_u8(pixels, order));
++        }
++#elif (defined(__x86_64__) || defined(__aarch64__)) && defined(__GNUC__) && !defined(__clang__)
+         /* Four pixels per step: GCC does not vectorize the loop below. */
+         for (; i + 3 < n; i += 4) {
+             typedef unsigned v4 __attribute__((vector_size(16)));

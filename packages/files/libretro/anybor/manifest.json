@@ -1,0 +1,30 @@
+{
+  "source": "https://github.com/retrodiv/AnyBOR-libretro",
+  "commit": "844e0386c2b352de04713e472bcdb45265e13579",
+  "outputs": [
+    "anybor_libretro.so"
+  ],
+  "systems": {
+    "Game Engine": {
+      "OpenBOR": {
+        "catalogue": "OpenBOR",
+        "lookup": 0,
+        "default": "anybor",
+        "friendly": [
+          "openbeatsofrage",
+          "openbor"
+        ],
+        "bios": [],
+        "runtime": "libretro",
+        "libretro": {
+          "anybor": {
+            "name": "AnyBOR",
+            "core": "anybor_libretro.so",
+            "config": "AnyBOR",
+            "bios_required": 0
+          }
+        }
+      }
+    }
+  }
+}

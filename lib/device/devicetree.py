@@ -85,7 +85,7 @@ def settings(root, device):
 
 def copy_tree(source, target):
     if os.path.isdir(source):
-        shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True,
+        shutil.copytree(source, target, dirs_exist_ok=True,
                         ignore=lambda folder, names: SKIP.intersection(names))
 
 

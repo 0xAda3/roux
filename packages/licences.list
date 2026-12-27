@@ -32,7 +32,6 @@ libretro-yabause | yabause/COPYING
 lua | src/lua.h
 mmc-utils | mmc.h recipe:procps-ng/COPYING
 mupen64plus | source/mupen64plus-core/LICENSES
-openbor-4432 | engine/LICENSE
 sqlite | tea/license.terms
 tool-utils | roux
 vulkan-rotate | roux

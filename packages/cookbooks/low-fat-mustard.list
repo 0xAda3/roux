@@ -220,7 +220,6 @@ opt/muos/share/emulator/crisp
 opt/muos/share/emulator/drastic-legacy
 opt/muos/share/emulator/drastic-trngaje
 opt/muos/share/emulator/flycast
-opt/muos/share/emulator/openbor
 opt/muos/share/emulator/pico8
 opt/muos/share/emulator/ports
 opt/muos/share/emulator/ppsspp
@@ -244,7 +243,6 @@ opt/muos/script/launch/ext-flycast.sh
 opt/muos/script/launch/ext-frotz.sh
 opt/muos/script/launch/ext-general.sh
 opt/muos/script/launch/ext-mpv.sh
-opt/muos/script/launch/ext-openbor.sh
 opt/muos/script/launch/ext-pico8.sh
 opt/muos/script/launch/ext-ppsspp.sh
 opt/muos/script/launch/ext-pyxel.sh
@@ -275,7 +273,6 @@ opt/muos/share/task/Diagnostics/Network Report.sh
 opt/muos/share/task/Restore Tasks/Restore DraStic Configuration.sh
 opt/muos/share/task/Restore Tasks/Restore Emulator Binaries.sh
 opt/muos/share/task/Restore Tasks/Restore Network Configuration.sh
-opt/muos/share/task/Restore Tasks/Restore OpenBOR Configuration.sh
 opt/muos/share/task/Restore Tasks/Restore PortMaster.sh
 opt/muos/share/task/Restore Tasks/Restore PPSSPP Configuration.sh
 opt/muos/share/task/Restore Tasks/Restore RetroArch Configuration.sh

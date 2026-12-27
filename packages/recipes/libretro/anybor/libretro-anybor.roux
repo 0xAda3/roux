@@ -1,0 +1,24 @@
+version = 844e0386c2b352de04713e472bcdb45265e13579
+url = https://codeload.github.com/retrodiv/AnyBOR-libretro/tar.gz/{version}
+file = anybor-844e0386c2b3.tar.gz
+sha256 = 2a66230b8e7aff07d0fbce901d2ec0c6fc8369e671cee98f2cfd78d1241800ae
+style = libretro
+depends = toolchain
+sysroot = no
+optimise = speed
+makefile = none
+outputs = anybor_libretro.so
+
+[configure]
+set +u
+cd "$SRC"
+libretro_phase <<'LIBRETRO'
+# AnyBOR derives binutils from the compiler name and passes flags separately.
+export CC="${ROUX_CROSS}gcc" CXX="${ROUX_CROSS}g++"
+export CFLAGS="$LIBRETRO_LEVEL $ROUX_CPU_FLAGS" CXXFLAGS="$LIBRETRO_LEVEL $ROUX_CPU_FLAGS"
+make TARGET="linux-$ROUX_ARCH" CONFIGURE_BUILD="$(gcc -dumpmachine)" JOBS="$ROUX_JOBS"
+LIBRETRO
+
+[install]
+libretro_install
+install -Dm 644 anybor_libretro.info "$PKG/opt/muos/share/emulator/retroarch/info/anybor_libretro.info"

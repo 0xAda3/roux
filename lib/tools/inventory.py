@@ -128,7 +128,7 @@ COMMAND_RULES = [
     (r"^(fbset)$", "fbset"), (r"^fbterm$", "fbterm"), (r"^di-edid-decode$", "libdisplay-info"),
     (r"^(init|halt|poweroff|reboot|shutdown|killall5|busybox)$", "busybox"),
     (r"^pvrsrvctl$", "vendor-powervr"), (r"^(trimui_inputd_brick|trimui_inputd_smart_pro)$", "vendor-trimui"),
-    (r"^(retroarch|retroarch-cg2glsl)$", "retroarch"), (r"^OpenBOR7530$", "openbor"),
+    (r"^(retroarch|retroarch-cg2glsl)$", "retroarch"),
     (r"^(batteryplus|gpu-boost|idlewatcher|setalpha|fb-flush|uinput_joystick|hp-detect\.sh|external-ip\.sh)$", "mustardos-tools"),
     (r"^(abxtest|qpaeq)$", "pulseaudio"), (r"^(fftw-wisdom-to-conf)$", "fftw"),
 ]
@@ -164,7 +164,7 @@ PATH_RULES = [
 
 CATEGORIES = {
     "vendor": {"vendor-powervr", "vendor-mali", "vendor-rockchip", "vendor-realtek-bt", "vendor-trimui", "gpu-gl", "firmware", "kernel-modules"},
-    "mustardos": {"mustardos-tools", "retroarch", "openbor", "zulu-jdk"},
+    "mustardos": {"mustardos-tools", "retroarch", "zulu-jdk"},
     "developer": {"binutils", "elfutils", "expect", "tcl", "wayland-scanner"},
     "remove": {"systemd", "apparmor", "pulseaudio", "samba", "mustardos-legacy", "batocera-leftover", "docs"},
 }

@@ -10,6 +10,7 @@ frontend
 
 # These need a 64-bit processor, a toolchain that has no MIPS support, or more speed than the JZ4770 has.
 [packages@jz4770]
+-libretro-anybor
 -libretro-armsx2
 -libretro-arqn64
 -libretro-arqsat
@@ -35,6 +36,7 @@ frontend
 -zulu
 
 [packages@atm7039]
+-libretro-anybor
 -libretro-armsx2
 -libretro-arqn64
 -libretro-arqsat
