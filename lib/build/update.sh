@@ -13,6 +13,11 @@ ROUX_UPDATE_LAST() {
 	[ ! -r "$ROUX_UL_FILE" ] || cat "$ROUX_UL_FILE"
 }
 
+ROUX_UPDATE_RELEASE() {
+	printf '%s-%s\n' "$ROUX_RELEASE_VERSION" "$ROUX_RELEASE_CODENAME" |
+		awk -F - -v OFS=- '{ for (i = 2; i <= NF; i++) $i = substr($i, 1, 1) tolower(substr($i, 2)); print }'
+}
+
 ROUX_UPDATE_SINCE() {
 	awk -F '\t' -v since="$1" -v arch="$ROUX_ARCH" -v platform="${ROUX_PLATFORM:-}" '
 		$1 >= since && $2 == "built" && $5 == "target" && $6 == arch && ($7 == "" || $7 == platform) && !seen[$3]++ { print $3 }
@@ -156,7 +161,7 @@ ROUX_UPDATE() {
 	ROUX_UP_FOR=$(ROUX_UPDATE_TARGET)-
 	[ "$ROUX_UP_ALL" = 0 ] || ROUX_UP_FOR=$ROUX_ARCH-
 	[ -z "$ROUX_UP_ADD" ] || ROUX_UP_FOR=
-	ROUX_UP_FILE=$ROUX_UP_DIR/MustardOS-update-$ROUX_UP_FOR${ROUX_UP_NAME:-$(date '+%Y%m%d-%H%M')}.muxupd
+	ROUX_UP_FILE=$ROUX_UP_DIR/MustardOS-Patch-$ROUX_UP_FOR${ROUX_UP_NAME:-$(ROUX_UPDATE_RELEASE)}-$ROUX_UP_BUILD.muxupd
 	rm -f "$ROUX_UP_FILE"
 	(cd "$ROUX_UP_STAGE" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | zip -q -X -9 "$ROUX_UP_FILE" -@) ||
 		ROUX_DIE "Could not write $ROUX_UP_FILE"

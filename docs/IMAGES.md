@@ -49,16 +49,19 @@
 
 ```sh
 # one package, for the devices of one platform
-./roux -p h700 update --name 1 frontend
+./roux -p h700 update frontend
 
 # only the files that changed, for every device
-./roux -p jz4770 update --all --name 1 --only 'opt/muos/frontend/lib/*' frontend
-./roux -p h700 update --all --name 1 --only 'opt/muos/frontend/lib/*' \
-  --add workspace/update/MustardOS-update-mipsel-1.muxupd frontend
+./roux -p jz4770 update --all --only 'opt/muos/frontend/lib/*' frontend
+./roux -p h700 update --all --only 'opt/muos/frontend/lib/*' \
+  --add workspace/update/MustardOS-Patch-mipsel-2612-Supernova-BUILD.muxupd \
+  frontend
 ```
 
-- The archive goes to `workspace/update`. People copy it to the `ARCHIVE` folder
-  on their card and install it from Applications > Archive Manager.
+- The archive goes to `workspace/update`, named after the release and the build
+  ID. Add `--name NAME` to use another name in place of the release.
+- People copy it to the `ARCHIVE` folder on their card and install it from
+  Applications > Archive Manager.
 - It installs on the release it was made for, then reboots the device. Any other
   version shows a notice and stays as it was.
 - The build ID becomes the current commit of `internal`, so commit there first.
