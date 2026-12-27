@@ -1,0 +1,16 @@
+s500 cpufreq: leave out 1.488 GHz
+
+MiaUI's testing locked the ATM7039S up at 1.488 GHz within seconds with the graphics chip busy, in four
+runs out of four. The kernel starts on the interactive governor, which would reach that speed before any
+limit from user space applies, so the entry goes from the table.
+
+--- a/drivers/cpufreq/s500-cpufreq.c
++++ b/drivers/cpufreq/s500-cpufreq.c
+@@ -55,7 +55,6 @@
+  */
+ static struct cpu0_opp_table cpu0_table[] = {
+ 	/*khz		uV*/
+-	{1488000, 1375000},
+ 	{1392000, 1325000},
+ 	{1296000, 1275000},
+ 	{1200000, 1200000},

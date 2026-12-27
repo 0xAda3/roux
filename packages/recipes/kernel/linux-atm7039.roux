@@ -1,0 +1,33 @@
+version = 81cc77b59250341b9abe90ed4188cde7b7aa1eeb
+url = https://codeload.github.com/rg35xx-cfw/s500_kernel/tar.gz/{version}
+file = linux-atm7039-81cc77b59250.tar.gz
+sha256 = ac898d23b5d8a42d4abe80f342776329dcc8bebf3aa067fdf324196d3c2395b4
+upstream = https://github.com/rg35xx-cfw/s500_kernel branch:master
+style = custom
+host_depends = host-gcc-legacy host-perl host-bc host-dtc
+depends = toolchain rootcheck
+sysroot = no
+rootfs = no
+
+[configure]
+legacy_make() {
+	kernel_make CROSS_COMPILE="$ROUX_HOST/lib/gcc-legacy/bin/arm-linux-gnueabi-" KCFLAGS= HOSTCFLAGS=-fcommon "$@"
+}
+mkdir -p "$OBJ"
+legacy_make rg35xx_atm7039_defconfig
+(cd "$SRC" && ARCH="$ROUX_KERNEL_ARCH" sh scripts/kconfig/merge_config.sh -m -O "$OBJ" "$OBJ/.config" "$FILES/fragment.config")
+legacy_make olddefconfig
+grep -vxFf "$OBJ/.config" "$FILES/fragment.config" | sed 's/^/Not applied: /'
+
+[build]
+legacy_make zImage modules
+
+[install]
+mkdir -p "$PKG/boot/dtbs" "$OBJ/ramdisk"
+cp "$OBJ/arch/arm/boot/zImage" "$PKG/boot/zImage"
+for DTS in "$FILES"/dts/*.dts; do
+	dtc -I dts -O dtb -o "$PKG/boot/dtbs/$(basename "$DTS" .dts).dtb" "$DTS"
+done
+"$OBJ/usr/gen_init_cpio" "$ROUX_OUT/pkg/rootcheck/rootcheck/initramfs.list" | gzip -9n >"$PKG/boot/ramdisk.gz"
+legacy_make INSTALL_MOD_PATH="$PKG" INSTALL_MOD_STRIP=1 modules_install
+rm -f "$PKG"/lib/modules/*/build "$PKG"/lib/modules/*/source

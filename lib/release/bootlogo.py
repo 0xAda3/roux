@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import gzip
 import json
 import os
 import re
@@ -171,8 +172,9 @@ def write_bmp(path, canvas):
     header = struct.pack("<2sIHHI", b"BM", 54 + len(body), 0, 0, 54)
     info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, len(body), 2835, 2835, 0, 0)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    data = header + info + body
     with open(path + ".part", "wb") as handle:
-        handle.write(header + info + body)
+        handle.write(gzip.compress(data, 9, mtime=0) if path.endswith(".gz") else data)
     os.replace(path + ".part", path)
 
 

@@ -1,0 +1,99 @@
+The core wrote zeroes over 48 MB of memory before a game started, so all of it
+took up space, even the parts a game never uses. Give that memory back to the
+system instead, which hands out zeroed pages when they are needed.
+
+--- /dev/null
++++ b/mupen64plus-core/src/osal/clear.h
+@@ -0,0 +1,28 @@
++#pragma once
++
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++
++#if defined(__linux__)
++#include <sys/mman.h>
++#include <unistd.h>
++#endif
++
++static inline void clear_static_block(void *block, size_t size)
++{
++#if defined(__linux__)
++    const uintptr_t page = (uintptr_t)sysconf(_SC_PAGESIZE);
++    const uintptr_t start = (uintptr_t)block;
++    const uintptr_t end = start + size;
++    const uintptr_t first = (start + page - 1) & ~(page - 1);
++    const uintptr_t last = end & ~(page - 1);
++
++    if (first < last && madvise((void*)first, last - first, MADV_DONTNEED) == 0) {
++        memset(block, 0, first - start);
++        memset((void*)last, 0, end - last);
++        return;
++    }
++#endif
++    memset(block, 0, size);
++}
+diff -ru -x '*.o' -x '*.d' /home/adixal/muOS-TempWork/rg35xx-og/n64/pre/mupen64plus-core/src/api/frontend.c /home/adixal/muOS-TempWork/rg35xx-og/n64/src/mupen64plus-core/src/api/frontend.c
+--- a/mupen64plus-core/src/api/frontend.c
++++ b/mupen64plus-core/src/api/frontend.c
+@@ -46,6 +46,7 @@
+ #include "main/netplay.h"
+ #include "plugin/plugin.h"
+ #include "vidext.h"
++#include "osal/clear.h"
+ 
+ /* some local state variables */
+ static int l_CoreInit = 0;
+@@ -77,7 +78,7 @@
+     }
+ 
+     /* Initialize the main device structure to all zeros */
+-    memset(&g_dev, 0, sizeof(struct device));
++    clear_static_block(&g_dev, sizeof(struct device));
+ 
+     /* allocate base memory */
+     g_mem_base = init_mem_base();
+diff -ru -x '*.o' -x '*.d' /home/adixal/muOS-TempWork/rg35xx-og/n64/pre/mupen64plus-core/src/device/r4300/tlb.c /home/adixal/muOS-TempWork/rg35xx-og/n64/src/mupen64plus-core/src/device/r4300/tlb.c
+--- a/mupen64plus-core/src/device/r4300/tlb.c
++++ b/mupen64plus-core/src/device/r4300/tlb.c
+@@ -25,6 +25,7 @@
+ #include "api/m64p_types.h"
+ #include "device/r4300/r4300_core.h"
+ #include "device/rdram/rdram.h"
++#include "osal/clear.h"
+ 
+ #include <assert.h>
+ #include <string.h>
+@@ -33,8 +34,8 @@
+ {
+     /* clear TLB entries */
+     memset(tlb->entries, 0, 32 * sizeof(tlb->entries[0]));
+-    memset(tlb->LUT_r, 0, 0x100000 * sizeof(tlb->LUT_r[0]));
+-    memset(tlb->LUT_w, 0, 0x100000 * sizeof(tlb->LUT_w[0]));
++    clear_static_block(tlb->LUT_r, 0x100000 * sizeof(tlb->LUT_r[0]));
++    clear_static_block(tlb->LUT_w, 0x100000 * sizeof(tlb->LUT_w[0]));
+ }
+ 
+ void tlb_unmap(struct tlb* tlb, size_t entry)
+diff -ru -x '*.o' -x '*.d' /home/adixal/muOS-TempWork/rg35xx-og/n64/pre/mupen64plus-core/src/main/savestates.c /home/adixal/muOS-TempWork/rg35xx-og/n64/src/mupen64plus-core/src/main/savestates.c
+--- a/mupen64plus-core/src/main/savestates.c
++++ b/mupen64plus-core/src/main/savestates.c
+@@ -52,6 +52,7 @@
+ #include "savestates.h"
+ #include "util.h"
+ #include "workqueue.h"
++#include "osal/clear.h"
+ 
+ #include <unzip.h>
+ #include <zip.h>
+@@ -1278,8 +1279,8 @@
+     dev->si.regs[SI_STATUS_REG]         = GETDATA(curr, uint32_t);
+ 
+     // tlb
+-    memset(dev->r4300.cp0.tlb.LUT_r, 0, 0x400000);
+-    memset(dev->r4300.cp0.tlb.LUT_w, 0, 0x400000);
++    clear_static_block(dev->r4300.cp0.tlb.LUT_r, 0x400000);
++    clear_static_block(dev->r4300.cp0.tlb.LUT_w, 0x400000);
+     for (i=0; i < 32; i++)
+     {
+         unsigned int MyPageMask, MyEntryHi, MyEntryLo0, MyEntryLo1;

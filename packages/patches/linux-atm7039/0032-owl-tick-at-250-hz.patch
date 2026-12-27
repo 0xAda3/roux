@@ -1,0 +1,14 @@
+ARM: owl: tick at 250 Hz
+
+Drivers and the scheduler could only wait in steps of 10 ms. Reading the buttons every 4 ms needs this.
+
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -1754,6 +1754,7 @@
+ 		ARCH_S5PV210 || ARCH_EXYNOS4
+ 	default AT91_TIMER_HZ if ARCH_AT91
+ 	default SHMOBILE_TIMER_HZ if ARCH_SHMOBILE
++	default 250 if ARCH_OWL
+ 	default 100
+ 
+ config SCHED_HRTICK

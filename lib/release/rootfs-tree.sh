@@ -79,6 +79,8 @@ INSTALL_DEVICE_TREE() {
 	[ ! -d "$DEVICE_ROOT/pack" ] || mv "$DEVICE_ROOT/pack" "$DEVICE_KEPT_PACK"
 	python3 -I "$DEVICE_CONF_ROOT/lib/device/devicetree.py" install "$DEVICE_CONF_ROOT" "$MUOS_REPO_ROOT/internal" "$DEVICE_PACKAGE" "$DEVICE_ROOT" || return 1
 	[ ! -d "$DEVICE_KEPT_PACK" ] || mv "$DEVICE_KEPT_PACK" "$DEVICE_ROOT/pack"
+	ZRAM_SIZE=$(cat "$DEVICE_ROOT/config/swap/zram_size" 2>/dev/null) || ZRAM_SIZE=
+	[ -z "$ZRAM_SIZE" ] || printf '%s' "$ZRAM_SIZE" >"$MOUNT_POINT/opt/muos/config/settings/advanced/zramfile"
 	PRUNE_EMULATORS "$MOUNT_POINT/opt/muos/share" "$DEVICE_ROOT/config/board/name"
 }
 

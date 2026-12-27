@@ -86,7 +86,10 @@ ROUX_LOAD_CONFIG() {
 	fi
 	ROUX_ARCH_CONF=$ROUX_ROOT/config/arch/$ROUX_ARCH.conf
 	[ -r "$ROUX_ARCH_CONF" ] || ROUX_DIE "No architecture named $ROUX_ARCH in config/arch"
+	ARCH_FAMILY=
 	. "$ROUX_ARCH_CONF"
+	ARCH_FAMILY=${ARCH_FAMILY:-$ROUX_ARCH}
+	export ARCH_FAMILY
 	# Where target libraries install: /usr/lib, or /usr/lib32 for the 32-bit side kept beside a 64-bit system.
 	ROUX_LIBDIR=${ROUX_LIBDIR:-/usr/lib}
 

@@ -16,7 +16,7 @@ src/burner/libretro
 platform=rpi3_64
 
 [options@armhf]
-platform=unix
+platform=armv7-neon
 
 [options@x86_64]
 platform=unix

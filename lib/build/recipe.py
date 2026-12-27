@@ -210,7 +210,7 @@ def parse(path):
     if file and len(sha256) != 64:
         fail(path, f"no sha256 for {file}")
 
-    arch = os.environ.get("ROUX_ARCH", "")
+    arch = os.environ.get("ARCH_FAMILY", "")
     extra = words(path, recipe.get("extra"), "extra") + words(path, recipe.get(f"extra@{arch}"), f"extra@{arch}")
     platform = os.environ.get("ROUX_PLATFORM", "")
     board = os.environ.get("ROUX_BOARD", "")

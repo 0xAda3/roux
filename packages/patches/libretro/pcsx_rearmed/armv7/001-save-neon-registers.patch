@@ -1,0 +1,106 @@
+diff -ru -x '*.o' a/include/arm_features.h b/include/arm_features.h
+--- a/include/arm_features.h	2026-12-27 14:02:58.674365048 +1000
++++ b/include/arm_features.h	2026-12-27 14:02:58.781366025 +1000
+@@ -103,4 +103,13 @@
+ #define TEXRELS_FORBIDDEN
+ #endif
+ 
++#ifndef __ASSEMBLER__
++#if defined(__arm__) && defined(__ARM_NEON__)
++#define SAVE_NEON_REGS() \
++  __asm__ volatile("" : : : "d8", "d9", "d10", "d11", "d12", "d13", "d14", "d15")
++#else
++#define SAVE_NEON_REGS()
++#endif
++#endif
++
+ #endif /* __ARM_FEATURES_H__ */
+diff -ru -x '*.o' a/libpcsxcore/new_dynarec/emu_if.c b/libpcsxcore/new_dynarec/emu_if.c
+--- a/libpcsxcore/new_dynarec/emu_if.c	2026-12-27 14:02:58.677365075 +1000
++++ b/libpcsxcore/new_dynarec/emu_if.c	2026-12-27 14:02:58.795366153 +1000
+@@ -214,6 +214,7 @@
+ {
+ 	void *drc_local = (char *)regs - LO_psxRegs;
+ 
++	SAVE_NEON_REGS();
+ 	assert(drc_local == dynarec_local);
+ 	evprintf("+exec %08x, %u->%u (%d)\n", regs->pc, regs->cycle,
+ 		regs->next_interupt, regs->next_interupt - regs->cycle);
+@@ -412,6 +413,7 @@
+ 		*(void **)((char *)drc_local + LO_hash_table_ptr);
+ 	void *target;
+ 
++	SAVE_NEON_REGS();
+ 	if (likely(ndrc_g.thread.busy_addr == ~0u)) {
+ 		target = ndrc_get_addr_ht_param(hash_table, regs->pc,
+ 				ndrc_cm_no_compile);
+diff -ru -x '*.o' a/plugins/dfsound/spu.c b/plugins/dfsound/spu.c
+--- a/plugins/dfsound/spu.c	2026-12-27 14:02:58.679365093 +1000
++++ b/plugins/dfsound/spu.c	2026-12-27 14:02:58.814366327 +1000
+@@ -897,6 +897,7 @@
+  int spos, sbpos;
+  int d, ch, ns_to;
+ 
++  SAVE_NEON_REGS();
+  ns_to = work->ns_to;
+ 
+  if (work->rvb_addr)
+@@ -1003,6 +1004,7 @@
+  int cycle_diff;
+  int ns_to;
+ 
++  SAVE_NEON_REGS();
+  cycle_diff = cycles_to - spu.cycles_played;
+  if (cycle_diff < -2*1048576 || cycle_diff > 2*1048576)
+   {
+diff -ru -x '*.o' a/plugins/gpu_neon/psx_gpu_if.c b/plugins/gpu_neon/psx_gpu_if.c
+--- a/plugins/gpu_neon/psx_gpu_if.c	2026-12-27 14:02:58.681365112 +1000
++++ b/plugins/gpu_neon/psx_gpu_if.c	2026-12-27 14:02:58.791366116 +1000
+@@ -23,6 +23,8 @@
+ extern const unsigned char cmd_lengths[256];
+ #define command_lengths cmd_lengths
+ 
++#include "../../include/arm_features.h"
++
+ static int initialized;
+ 
+ #define PCSX
+@@ -40,6 +42,7 @@
+ {
+   int ret;
+ 
++  SAVE_NEON_REGS();
+   if (gpu.state.enhancement_active)
+     ret = gpu_parse_enhanced(&egpu, list, count * 4, ex_regs,
+             cycles_sum, cycles_last, (u32 *)last_cmd);
+@@ -88,6 +91,7 @@
+ 
+ int renderer_init(void)
+ {
++  SAVE_NEON_REGS();
+   if (gpu.vram != NULL) {
+     initialize_psx_gpu(&egpu, gpu.vram);
+     initialized = 1;
+@@ -169,11 +173,14 @@
+ {
+   s32 dummy0 = 0;
+   u32 dummy1 = 0;
++
++  SAVE_NEON_REGS();
+   gpu_parse(&egpu, ecmds + 1, 6 * 4, ecmds, &dummy0, &dummy0, &dummy1);
+ }
+ 
+ void renderer_update_caches(int x, int y, int w, int h, int state_changed)
+ {
++  SAVE_NEON_REGS();
+   update_texture_cache_region(&egpu, x, y, x + w - 1, y + h - 1);
+ 
+   if (gpu.state.enhancement_active) {
+@@ -193,6 +200,7 @@
+ 
+ void renderer_flush_queues(void)
+ {
++  SAVE_NEON_REGS();
+   flush_render_block_buffer(&egpu);
+ }
+ 

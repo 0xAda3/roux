@@ -132,7 +132,7 @@ APPEND_REGIONS() {
 	done
 }
 
-if ! APPEND_COMPONENTS kernel kernel.bin Image; then
+if ! APPEND_COMPONENTS kernel kernel.bin Image uImage; then
 	if [ -n "$DEVICE_STAMP_KERNEL" ]; then
 		APPEND_REGIONS kernel $DEVICE_STAMP_KERNEL
 	else

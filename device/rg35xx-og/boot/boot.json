@@ -1,0 +1,11 @@
+{
+ "device": "rg35xx-og",
+ "chip": "atm7039s",
+ "kind": "actions",
+ "kernel": "linux-atm7039",
+ "kernel_file": "uImage",
+ "dtb": "rg35xx-og.dtb",
+ "load": "0x8000",
+ "bootargs": "root=/dev/mmcblk0p2 rootfstype=ext4 rootwait rw init=/sbin/init earlyprintk clk_ignore_unused quiet loglevel=3 fbcon=map:2 vt.global_cursor_default=0",
+ "from": "Actions S500 3.10 vendor kernel; the vendor U-Boot from the muOS 2311 card image stays in the base kit"
+}

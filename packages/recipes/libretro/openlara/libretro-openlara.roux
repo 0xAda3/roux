@@ -12,7 +12,7 @@ outputs = openlara_libretro.so
 platform=pi
 
 [options@armhf]
-platform=unix
+platform=pi
 
 [options@mipsel]
 platform=pi

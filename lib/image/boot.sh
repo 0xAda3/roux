@@ -142,6 +142,28 @@ ROUX_BOOT_INGENIC() {
 	ROUX_BOOT_MODULES "$1" "$2" "$ROUX_BI_PKG" "$ROUX_BI_MODULES"
 }
 
+ROUX_BOOT_ACTIONS() {
+	ROUX_BC_KERNEL=$(ROUX_BOOT_FIELD "$1" kernel)
+	ROUX_BC_FILE=$(ROUX_BOOT_FIELD "$1" kernel_file)
+	ROUX_BC_DTB=$(ROUX_BOOT_FIELD "$1" dtb)
+	ROUX_BC_LOAD=$(ROUX_BOOT_FIELD "$1" load)
+	ROUX_BC_ARGS=$(ROUX_BOOT_FIELD "$1" bootargs)
+	ROUX_BC_MODULES=$(ROUX_BOOT_LIST_FIELD "$1" module_recipes)
+	ROUX_LOG "Building the $ROUX_BC_KERNEL kernel${ROUX_BC_MODULES:+ and $ROUX_BC_MODULES}"
+	"$ROUX_ROOT/roux" -b "$1" build "$ROUX_BC_KERNEL" $ROUX_BC_MODULES || ROUX_DIE "The $ROUX_BC_KERNEL kernel did not build"
+	ROUX_BC_PKG=$(ROUX_BOOT_PKG "$1" "" "$ROUX_BC_KERNEL")
+	[ -f "$ROUX_BC_PKG/boot/dtbs/$ROUX_BC_DTB" ] || ROUX_DIE "The $ROUX_BC_KERNEL kernel has no $ROUX_BC_DTB"
+	mkdir -p "$2/boot"
+	ROUX_LOG "Wrapping the kernel and ramdisk for U-Boot"
+	python3 -I "$ROUX_ROOT/lib/image/uimage.py" kernel "$ROUX_BC_PKG/boot/zImage" "$2/boot/$ROUX_BC_FILE" --name "$ROUX_BC_KERNEL" --load "$ROUX_BC_LOAD" ||
+		ROUX_DIE "Could not wrap the kernel"
+	python3 -I "$ROUX_ROOT/lib/image/uimage.py" ramdisk "$ROUX_BC_PKG/boot/ramdisk.gz" "$2/boot/ramdisk.img" --name rootcheck ||
+		ROUX_DIE "Could not wrap the ramdisk"
+	cp "$ROUX_BC_PKG/boot/dtbs/$ROUX_BC_DTB" "$2/boot/kernel.dtb"
+	printf 'uenvcmd=setenv os_type linux;\nbootargs=%s\n' "$ROUX_BC_ARGS" >"$2/boot/uEnv.txt"
+	ROUX_BOOT_MODULES "$1" "$2" "$ROUX_BC_PKG" "$ROUX_BC_MODULES"
+}
+
 ROUX_BOOT_BUILD() {
 	[ "$#" -gt 0 ] || ROUX_DIE "Name the devices, or all (see ./roux boot list)"
 	[ "$#" -eq 1 ] && [ "$1" = all ] && set -- $(ROUX_BOOT_DEVICES)
@@ -157,6 +179,7 @@ ROUX_BOOT_BUILD() {
 			allwinner) ROUX_BOOT_ALLWINNER "$ROUX_BB" "$ROUX_BB_OUT" ;;
 			rockchip) ROUX_BOOT_ROCKCHIP "$ROUX_BB" "$ROUX_BB_OUT" ;;
 			ingenic) ROUX_BOOT_INGENIC "$ROUX_BB" "$ROUX_BB_OUT" ;;
+			actions) ROUX_BOOT_ACTIONS "$ROUX_BB" "$ROUX_BB_OUT" ;;
 			*) ROUX_DIE "device/$ROUX_BB/boot/boot.json names no known kind" ;;
 		esac
 		rm -rf "$ROUX_BB_OUT/work"

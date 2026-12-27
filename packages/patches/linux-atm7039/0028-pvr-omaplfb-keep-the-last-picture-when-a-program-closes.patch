@@ -1,0 +1,42 @@
+pvr omaplfb: keep the last picture when a program closes its window
+
+The buffers of a program start at page 0 of fb0. When it closes its window the driver goes back to page
+0, which holds one of its older frames. The picture on the screen is now copied there first, so a black
+exit stays black and the reboot picture stays up until the next program draws.
+
+--- a/drivers/gpu/pvr/eurasia_km_linux/services4/3rdparty/dc_omapfb3_linux/omaplfb_linux.c
++++ b/drivers/gpu/pvr/eurasia_km_linux/services4/3rdparty/dc_omapfb3_linux/omaplfb_linux.c
+@@ -258,6 +258,21 @@
+ 	destroy_workqueue(psSwapChain->psWorkQueue);
+ }
+ 
++static void OMAPLFBKeepPicture(OMAPLFB_DEVINFO *psDevInfo, unsigned long ulYOffset)
++{
++	const OMAPLFB_FBINFO *psFBInfo = &psDevInfo->sFBInfo;
++	const unsigned long ulShown = ulYOffset * psFBInfo->ulByteStride;
++
++	if (ulShown < psFBInfo->ulBufferSize || psFBInfo->sCPUVAddr == NULL
++		|| ulShown + psFBInfo->ulBufferSize > psFBInfo->ulFBSize)
++	{
++		return;
++	}
++
++	memcpy((void *)psFBInfo->sCPUVAddr, (const void *)(psFBInfo->sCPUVAddr + ulShown), psFBInfo->ulBufferSize);
++	wmb();
++}
++
+ /* Flip display to given buffer */
+ void OMAPLFBFlip(OMAPLFB_DEVINFO *psDevInfo, OMAPLFB_BUFFER *psBuffer)
+ {
+@@ -274,6 +289,11 @@
+ 
+ 	sFBVar = psDevInfo->psLINFBInfo->var;
+ 
++	if (psBuffer == &psDevInfo->sSystemBuffer && psBuffer->sSysAddr.uiAddr != 0)
++	{
++		OMAPLFBKeepPicture(psDevInfo, sFBVar.yoffset);
++	}
++
+ 	sFBVar.xoffset = 0;
+ 	sFBVar.yoffset = psBuffer->ulYOffset;
+ 

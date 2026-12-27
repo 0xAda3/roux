@@ -1,0 +1,15 @@
+--- a/configure	2025-03-29 16:07:39.000000000 +1000
++++ b/configure	2026-12-27 14:35:24.688107713 +1000
+@@ -14794,9 +14794,9 @@
+ 
+         case $host in
+         *)
+-                DEBUG="-g -Wall -Werror=uninitialized -Winit-self -Wno-parentheses -DDEBUG -D__NO_MATH_INLINES"
+-                CFLAGS="-Wall -Werror=uninitialized -Winit-self -Wno-parentheses -O3 -fomit-frame-pointer -finline-functions -funroll-loops"
+-                PROFILE="-Wall -Werror=uninitialized -Winit-self -Wno-parentheses -pg -g -O3 -fno-inline-functions -DDEBUG";;
++                DEBUG="-g -Wall -Wuninitialized -Winit-self -Wno-parentheses -DDEBUG -D__NO_MATH_INLINES"
++                CFLAGS="-Wall -Wuninitialized -Winit-self -Wno-parentheses -O3 -fomit-frame-pointer -finline-functions -funroll-loops"
++                PROFILE="-Wall -Wuninitialized -Winit-self -Wno-parentheses -pg -g -O3 -fno-inline-functions -DDEBUG";;
+         esac
+ fi
+ CFLAGS="$CFLAGS $cflags_save"

@@ -1,0 +1,143 @@
+diff -ru a/src/video/mali-fbdev/SDL_maliopengles.c b/src/video/mali-fbdev/SDL_maliopengles.c
+--- a/src/video/mali-fbdev/SDL_maliopengles.c	2024-06-15 02:08:52.000000000 +1000
++++ b/src/video/mali-fbdev/SDL_maliopengles.c	2026-12-27 13:19:06.861255922 +1000
+@@ -22,6 +22,8 @@
+ 
+ #if SDL_VIDEO_DRIVER_MALI && SDL_VIDEO_OPENGL_EGL
+ 
++#include <errno.h>
++
+ #include "SDL_malivideo.h"
+ #include "SDL_maliopengles.h"
+ #include "SDL_maliblitter.h"
+@@ -52,8 +54,18 @@
+    SDL_DisplayData *displaydata = SDL_GetDisplayDriverData(0);
+    MALI_Blitter *blitter = displaydata->blitter;
+ 
+-   if (blitter == NULL)
+-      return SDL_EGL_SwapBuffers(_this, ((SDL_WindowData *)window->driverdata)->egl_surface);
++   if (blitter == NULL) {
++      windowdata = (SDL_WindowData *)window->driverdata;
++      if (_this->egl_data->egl_swapinterval > 0) {
++         long long timestamp = 0;
++         if (windowdata->glFinish) {
++            windowdata->glFinish();
++         }
++         while (ioctl(displaydata->fb_fd, OWLFB_WAITFORVSYNC, &timestamp) < 0 && errno == EINTR) {
++         }
++      }
++      return SDL_EGL_SwapBuffers(_this, windowdata->egl_surface);
++   }
+ 
+    windowdata = (SDL_WindowData*)_this->windows->driverdata;
+    windowdata->glFlush();
+diff -ru a/src/video/mali-fbdev/SDL_malivideo.c b/src/video/mali-fbdev/SDL_malivideo.c
+--- a/src/video/mali-fbdev/SDL_malivideo.c	2024-06-15 02:08:52.000000000 +1000
++++ b/src/video/mali-fbdev/SDL_malivideo.c	2026-12-27 13:19:06.832255656 +1000
+@@ -120,11 +120,11 @@
+ int
+ MALI_VideoInit(_THIS)
+ {
+-    const char *blitter_status = NULL, *rotation = NULL;
+     SDL_VideoDisplay display;
+     SDL_DisplayMode current_mode;
+     SDL_DisplayData *data;
+     struct fb_var_screeninfo vinfo;
++    struct owlfb_sync_info sync = { 1, 0, 0 };
+     int fd;
+ 
+     data = (SDL_DisplayData *) SDL_calloc(1, sizeof(SDL_DisplayData));
+@@ -132,15 +132,12 @@
+         return SDL_OutOfMemory();
+     }
+ 
+-    fd = open("/dev/fb0", O_RDWR, 0);
++    fd = open("/dev/fb0", O_RDWR | O_CLOEXEC, 0);
+     if (fd < 0) {
+         return SDL_SetError("mali-fbdev: Could not open framebuffer device");
+     }
+ 
+-    data->ion_fd = open("/dev/ion", O_RDWR, 0);
+-    if (data->ion_fd < 0) {
+-        return SDL_SetError("mali-fbdev: Could not open ion device");
+-    }
++    data->ion_fd = -1;
+ 
+     if (ioctl(fd, FBIOGET_VSCREENINFO, &vinfo) < 0) {
+         MALI_VideoQuit(_this);
+@@ -153,28 +150,16 @@
+         printf("mali-fbdev: Error setting VSCREENINFO\n");
+     }
+     */
+-    close(fd);
+-    //    system("setterm -cursor off");
++    data->fb_fd = fd;
++    if (ioctl(fd, OWLFB_VSYNC_EVENT_EN, &sync) < 0) {
++        SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "mali-fbdev: Could not turn on refresh events");
++    }
+ 
+     data->native_display.width = vinfo.xres;
+     data->native_display.height = vinfo.yres;
+ 
+-    /* If the device seems to be portrait mode, set default as rotated. */
+-    data->rotation = (vinfo.xres < vinfo.yres) ? 1 : 0;
+-
+-    rotation = SDL_GetHint("SDL_ROTATION");
+-    blitter_status = SDL_GetHint("SDL_BLITTER_DISABLED");
+-    if (rotation != NULL)
+-        data->rotation = SDL_atoi(rotation);
+-
+-    if (!blitter_status || blitter_status[0] != '1') {
+-        data->blitter = SDL_calloc(1, sizeof(MALI_Blitter));
+-        data->blitter->_this = _this;
+-        MALI_BlitterInit(_this, data->blitter);
+-    } else {
+-        data->blitter = NULL;
+-        data->rotation = 0; // no rotation when the blitter is off!
+-    }
++    data->blitter = NULL;
++    data->rotation = 0;
+ 
+     SDL_zero(current_mode);
+     /* Flip the reported dimensions when rotated. */
+@@ -461,7 +446,8 @@
+ 
+         windowdata->egl_surface = MALI_EGL_InitPixmapSurfaces(_this, window);    
+     } else {
+-        windowdata->egl_surface = SDL_EGL_CreateSurface(_this, (NativeWindowType) &displaydata->native_display);
++        windowdata->egl_surface = SDL_EGL_CreateSurface(_this, (NativeWindowType)0);
++        windowdata->glFinish = SDL_EGL_GetProcAddress(_this, "glFinish");
+     }
+ 
+     if (windowdata->egl_surface == EGL_NO_SURFACE) {
+diff -ru a/src/video/mali-fbdev/SDL_malivideo.h b/src/video/mali-fbdev/SDL_malivideo.h
+--- a/src/video/mali-fbdev/SDL_malivideo.h	2024-06-15 02:08:52.000000000 +1000
++++ b/src/video/mali-fbdev/SDL_malivideo.h	2026-12-27 13:19:06.817255519 +1000
+@@ -42,8 +42,19 @@
+ #include "mali.h"
+ #include "ion.h"
+ 
++struct owlfb_sync_info
++{
++    __u8 enabled;
++    __u8 disp_id;
++    __u16 reserved;
++};
++
++#define OWLFB_WAITFORVSYNC   _IOW('O', 57, long long)
++#define OWLFB_VSYNC_EVENT_EN _IOW('O', 67, struct owlfb_sync_info)
++
+ typedef struct SDL_DisplayData
+ {
++    int fb_fd;
+     int ion_fd;
+     struct MALI_Blitter *blitter;
+     fbdev_window_s native_display;
+@@ -77,6 +88,7 @@
+ 
+     MALI_EGL_Surface surface[3];
+     void (*glFlush)(void);
++    void (*glFinish)(void);
+ } SDL_WindowData;
+ 
+ /****************************************************************************/

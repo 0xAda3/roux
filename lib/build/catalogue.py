@@ -1,6 +1,8 @@
 import glob
 import json
 import os
+import shutil
+import struct
 import sys
 
 ROOT = sys.argv[1]
@@ -9,6 +11,7 @@ CORES = os.path.join(SHARE, "core")
 MANIFEST = os.path.join(SHARE, "info/manifest")
 SYSTEMS = os.path.join(MANIFEST, "core")
 CORE_PARTS = os.path.join(MANIFEST, "libretro")
+EMULATORS = os.path.join(SHARE, "emulator")
 LAUNCHERS = os.path.join(ROOT, "opt/muos/script/launch")
 ORDER = ("catalogue", "lookup", "default", "friendly", "bios", "libretro", "external", "runtime")
 
@@ -39,10 +42,35 @@ def say(message):
     print(f"catalogue: {message}", file=sys.stderr)
 
 
+def processor(path):
+    if os.path.islink(path) or not os.path.isfile(path):
+        return None
+    with open(path, "rb") as handle:
+        header = handle.read(20)
+    return struct.unpack_from("<H", header, 18)[0] if len(header) == 20 and header[:4] == b"\x7fELF" else None
+
+
+def programs(folder):
+    found = {processor(os.path.join(top, name)) for top, _, names in os.walk(folder) for name in names}
+    return found - {None}
+
+
+ARM = 40
+runs = programs(os.path.join(ROOT, "bin")) | programs(os.path.join(ROOT, "usr/bin"))
+if os.path.isdir(os.path.join(ROOT, "usr/lib32")):
+    runs.add(ARM)
+spare = []
+for folder in sorted(glob.glob(os.path.join(EMULATORS, "*"))) if runs else []:
+    if programs(folder) - runs:
+        owner = os.path.basename(folder)
+        say(f"left out {owner}, as its programs are for another processor")
+        spare += [(owner, load(path)) for path in sorted(glob.glob(os.path.join(folder, "manifest*.json")))]
+        shutil.rmtree(folder)
+
 parts = []
 for path in sorted(glob.glob(os.path.join(CORE_PARTS, "*.json"))):
     parts.append((os.path.basename(path)[:-5], path))
-for path in sorted(glob.glob(os.path.join(SHARE, "emulator/*/manifest*.json"))):
+for path in sorted(glob.glob(os.path.join(EMULATORS, "*/manifest*.json"))):
     parts.append((f"emulator/{os.path.basename(os.path.dirname(path))}/{os.path.basename(path)[:-5]}", path))
 if not parts:
     sys.exit(0)
@@ -75,11 +103,12 @@ for owner, path in parts:
 
 if len(sys.argv) > 2:
     for path in sorted(glob.glob(os.path.join(sys.argv[2], "libretro/*/manifest.json")) + glob.glob(os.path.join(sys.argv[2], "*/manifest*.json"))):
-        for system, block in flatten(load(path).get("systems", {})).items():
-            if "catalogue" in block and system not in definitions and system in entries:
-                owner = os.path.relpath(os.path.dirname(path), sys.argv[2])
-                definitions[system] = (owner, {key: value for key, value in block.items() if key not in ("libretro", "external")})
-                say(f"{system} is defined by {owner}, which is not installed, so its definition comes from Roux's files")
+        spare.append((os.path.relpath(os.path.dirname(path), sys.argv[2]), load(path)))
+for owner, data in spare:
+    for system, block in flatten(data.get("systems", {})).items():
+        if "catalogue" in block and system not in definitions and system in entries:
+            definitions[system] = (owner, {key: value for key, value in block.items() if key not in ("libretro", "external")})
+            say(f"{system} is defined by {owner}, which is not installed, so its definition comes from its files")
 
 written = 0
 for system in sorted(set(definitions) | set(entries)):

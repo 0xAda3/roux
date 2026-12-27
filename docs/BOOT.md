@@ -34,6 +34,27 @@ Each device's kernel and bootloader parts are in `device/<device>/boot/`.
 - Out comes `boot/` (Image, device tree, boot files), `bootloader/`
   and `lib/modules/<version>/`.
 
+## Actions (ATM7039S)
+
+- `boot.json` names the kernel recipe, the device tree, the load address and the
+  kernel command line.
+- The kernel is Linux 3.10, built with GCC 4.9 from `host-gcc-legacy`. Its
+  settings and device trees are in `packages/files/linux-atm7039`.
+- Out come `uImage`, `ramdisk.img`, `kernel.dtb` and `uEnv.txt` for the FAT
+  partition. U-Boot needs all four.
+- `ramdisk.img` holds `rootcheck`, which repairs the root partition before
+  startup.
+- `fbcon=map:2` names a screen the device doesn't have, which keeps text off the
+  logo. Never use `map:1`: that is HDMI, which has no memory at startup, so the
+  kernel crashes.
+- To watch it start, edit `uEnv.txt` on the card. Take out `quiet`, `loglevel=3`
+  and `fbcon=map:2`, then add `console=tty0`. U-Boot always adds
+  `console=ttyS3`, so without `console=tty0` the kernel only prints to the
+  serial port.
+- U-Boot shows `boot_logo.bmp.gz` at power-on and `charger_logo.bmp.gz` while
+  charging.
+- The vendor U-Boot stays in the base kit, taken from the muOS 2311 card image.
+
 ## Devices still to come
 
 - `mgx-zero40`, `pwk-v20`, `pwk-v90s` and `xu20-v32` have boot sources but no

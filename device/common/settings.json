@@ -90,6 +90,7 @@
     "swap_mode": "",
     "touch_modules": "",
     "udc": "",
+    "usb": 1,
     "vol_keys": ""
   },
   "cpu": {
@@ -233,6 +234,7 @@
   "swap": {
     "zram_alg": "",
     "zram_force": "",
-    "zram_modules": ""
+    "zram_modules": "",
+    "zram_size": ""
   }
 }

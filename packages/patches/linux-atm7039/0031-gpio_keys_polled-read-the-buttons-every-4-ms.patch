@@ -1,0 +1,74 @@
+gpio_keys_polled: read the buttons every 4 ms
+
+They were read every 20 ms, longer than a frame at 60 Hz, so a press was up to 20 ms late and a very
+short one could be missed. A change now counts at once and that button is then left alone for 8 ms, so a
+bouncing contact gives one press. After 30 seconds without a change the reads go back to every 20 ms.
+
+--- a/drivers/input/keyboard/gpio_keys_polled.c
++++ b/drivers/input/keyboard/gpio_keys_polled.c
+@@ -47,6 +47,11 @@
+ /** Highest value accepted by the "volume" class (allen_adjust_volume takes 0..63). */
+ #define RG35XX_VOLUME_MAX	40
+ 
++#define RG35XX_POLL_MS 4
++#define RG35XX_IDLE_POLL_MS 20
++#define RG35XX_IDLE_POLLS (30000 / RG35XX_POLL_MS)
++#define RG35XX_HOLD_POLLS 2
++
+ /**
+  * @brief Driver state: the polled device, its parent, the key map and the pressed bit mask of the last poll
+  *        (bit i = pdata->buttons[i] pressed).
+@@ -56,6 +61,8 @@
+ 	struct device *dev;
+ 	const struct gpio_keys_platform_data *pdata;
+ 	u32 state;
++	u8 hold[32];
++	unsigned int quiet;
+ };
+ 
+ /** @brief One key map entry: GPIO, input code, active low. */
+@@ -140,8 +147,26 @@
+ 		if (!gpio_get_value(pdata->buttons[i].gpio))
+ 			state |= 1 << i;
+ 	state &= ~bad_button_mask;
++
++	for (i = 0; i < pdata->nbuttons; i++) {
++		if (bdev->hold[i]) {
++			bdev->hold[i]--;
++			state = (state & ~(1 << i)) | (bdev->state & (1 << i));
++		} else if ((bdev->state ^ state) & (1 << i)) {
++			bdev->hold[i] = RG35XX_HOLD_POLLS;
++		}
++	}
+ 	changed = bdev->state ^ state;
+ 
++	if (changed) {
++		bdev->quiet = 0;
++		dev->poll_interval = pdata->poll_interval;
++	} else if (bdev->quiet < RG35XX_IDLE_POLLS) {
++		bdev->quiet++;
++	} else {
++		dev->poll_interval = RG35XX_IDLE_POLL_MS;
++	}
++
+ 	for (i = 0; i < pdata->nbuttons; i++) {
+ 		if ((changed & (1 << i)) && pdata->buttons[i].code) {
+ 			input_event(input, EV_KEY, pdata->buttons[i].code, !!(state & (1 << i)));
+@@ -198,7 +223,7 @@
+ }
+ 
+ /**
+- * @brief Platform data from keypad_scancodes (the RG35XX has no gamepad node in its device tree): 20 ms
++ * @brief Platform data from keypad_scancodes (the RG35XX has no gamepad node in its device tree): 4 ms
+  *        poll, no auto repeat, EV_KEY buttons without wakeup.
+  * @param dev The device (unused).
+  * @return The allocated platform data, or ERR_PTR(-ENOMEM).
+@@ -215,7 +240,7 @@
+ 
+ 	pdata->buttons = (struct gpio_keys_button *)(pdata + 1);
+ 	pdata->nbuttons = RG35XX_NBUTTONS;
+-	pdata->poll_interval = 20;
++	pdata->poll_interval = RG35XX_POLL_MS;
+ 	pdata->rep = 0;
+ 
+ 	for (i = 0; i < RG35XX_NBUTTONS; i++) {

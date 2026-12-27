@@ -12,3 +12,4 @@ One `<arch>.conf` per CPU architecture. Only a new architecture needs a file.
 | `ARCH_FRONTEND_CPU`   | CPU flag the frontend builds with                   |
 | `ARCH_DYNAMIC_LOADER` | Program loader every image must contain             |
 | `ARCH_BESIDE`         | 64-bit architecture this one is built beside        |
+| `ARCH_FAMILY`         | Architecture whose recipe options this one uses     |

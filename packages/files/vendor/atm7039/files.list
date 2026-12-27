@@ -1,0 +1,17 @@
+etc/powervr.ini
+usr/bin/pvrsrvctl
+usr/lib/libEGL.so
+usr/lib/libEGL.so.1
+usr/lib/libGLES_CM.so
+usr/lib/libGLES_CM.so.1
+usr/lib/libGLESv1_CM.so
+usr/lib/libGLESv1_CM.so.1
+usr/lib/libGLESv2.so
+usr/lib/libGLESv2.so.2
+usr/lib/libIMGegl.so
+usr/lib/libglslcompiler.so
+usr/lib/libpvr2d.so
+usr/lib/libpvrPVR2D_FLIPWSEGL.so
+usr/lib/libsrv_init.so
+usr/lib/libsrv_um.so
+usr/lib/libusc.so

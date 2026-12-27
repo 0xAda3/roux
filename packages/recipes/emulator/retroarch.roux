@@ -39,6 +39,9 @@ depends = toolchain sdl2 sdl2-video alsa-lib pipewire eudev libusb ffmpeg libass
 [options@a133]
 --disable-kms
 
+[options@atm7039]
+--disable-kms
+
 [options@vita]
 --enable-vulkan
 --enable-builtinglslang

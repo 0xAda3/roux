@@ -154,6 +154,12 @@ libretro-jaxe
 libretro-gpsp
 libretro-snes9x2005
 
+[packages@atm7039]
+-libretro-arqgba
+-libretro-snes9x
+libretro-gpsp
+libretro-snes9x2005
+
 [image]
 # No 32-bit library pack: nothing in Low Fat Mustard runs 32-bit programs
 lib32 = no

@@ -22,6 +22,8 @@ How to add a device, and the parts that every image starts from.
   into `device/<device>/settings.json`, ready for you to correct.
 - `./roux device settings DEVICE` prints every setting it ends up with.
 - Emulator button maps go in `internal/device/<device>/control`.
+- Add the device to `internal/share/hotkey/volume.json`, or its volume keys do
+  nothing.
 - `device/README.md` explains the files.
 - A new chip also needs `device/platform/<platform>/platform.conf` and its
   vendor GPU files in `packages/files/vendor/<platform>`.
@@ -99,6 +101,8 @@ How to add a device, and the parts that every image starts from.
   and the vendor bootloader.
 - Ingenic devices get the kernel with the device tree attached, and its
   `rootcheck` repairs the root partition before startup.
+- Actions devices get the kernel, device tree and `rootcheck` ramdisk wrapped
+  for their own U-Boot.
 - [SCRATCH.md](SCRATCH.md) walks through a build from nothing, kernel and
   userland included.
 

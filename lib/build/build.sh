@@ -189,7 +189,7 @@ ROUX_BUILD() {
 	ROUX_LOG_FILE=$LOG
 	ROUX_STARTED=$(date +%s)
 
-	(exec 7>&-; set -e; ROUX_RUN_PHASES) 3>&1 >"$ROUX_LOG_FILE" 2>&1 &
+	(exec 7>&-; set -e; ROUX_ARCH=$ARCH_FAMILY; ROUX_RUN_PHASES) 3>&1 >"$ROUX_LOG_FILE" 2>&1 &
 	ROUX_RC=0
 	wait "$!" || ROUX_RC=$?
 	if [ "$ROUX_RC" -ne 0 ]; then

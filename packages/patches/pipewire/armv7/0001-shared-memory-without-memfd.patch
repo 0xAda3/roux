@@ -1,0 +1,27 @@
+diff -ru a/src/pipewire/mem.c b/src/pipewire/mem.c
+--- a/src/pipewire/mem.c	2026-11-26 20:06:48.000000000 +1000
++++ b/src/pipewire/mem.c	2026-12-27 14:07:33.963878530 +1000
+@@ -80,6 +80,14 @@
+ 	if (res == -1 && errno == EINVAL && flags & MFD_NOEXEC_SEAL)
+ 		res = memfd_create(name, flags & ~MFD_NOEXEC_SEAL);
+ 
++	if (res == -1 && errno == ENOSYS) {
++		char path[] = "/dev/shm/pipewire-XXXXXX";
++
++		res = mkostemp(path, O_CLOEXEC);
++		if (res != -1)
++			unlink(path);
++	}
++
+ 	return res;
+ }
+ #endif
+@@ -592,7 +600,7 @@
+ #ifdef HAVE_MEMFD_CREATE
+ 	if (flags & PW_MEMBLOCK_FLAG_SEAL) {
+ 		unsigned int seals = F_SEAL_GROW | F_SEAL_SHRINK | F_SEAL_SEAL;
+-		if (fcntl(b->this.fd, F_ADD_SEALS, seals) == -1) {
++		if (fcntl(b->this.fd, F_ADD_SEALS, seals) == -1 && errno != EINVAL) {
+ 			pw_log_warn("%p: Failed to add seals: %m", pool);
+ 		}
+ 	}

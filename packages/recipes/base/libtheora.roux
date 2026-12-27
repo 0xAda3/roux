@@ -10,3 +10,6 @@ depends = toolchain libogg libvorbis
 --disable-vorbistest
 --disable-sdltest
 --disable-spec
+
+[options@armhf]
+--disable-asm

@@ -92,6 +92,13 @@ if [ -n "${ROUX_IMAGE_KERNEL_DIR:-}" ]; then
 	mkdir -p "$DEVICE_PACKAGE_DIR"
 	[ ! -d "$ROUX_ROOT/device/$DEVICE_PACKAGE/files/package" ] || cp -a "$ROUX_ROOT/device/$DEVICE_PACKAGE/files/package/." "$DEVICE_PACKAGE_DIR/"
 	cp -f "$ROUX_IMAGE_KERNEL_DIR/boot/$ROUX_IMAGE_KERNEL_FILE" "$DEVICE_PACKAGE_DIR/$ROUX_IMAGE_KERNEL_FILE"
+	DEVICE_LOAD "$DEVICE_PACKAGE"
+	(
+		cd "$ROUX_IMAGE_KERNEL_DIR/boot"
+		for BOOT_FILE in $(printf '%s\n' "$DEVICE_BOOT_FILES" | tr ' ' '\n' | cut -d: -f1); do
+			[ ! -f "$BOOT_FILE" ] || [ -f "$DEVICE_PACKAGE_DIR/$BOOT_FILE" ] || cp "$BOOT_FILE" "$DEVICE_PACKAGE_DIR/"
+		done
+	)
 	rm -f "$DEVICE_PACKAGE_DIR/SHA256SUMS.sig"
 	(cd "$DEVICE_PACKAGE_DIR" && find . -maxdepth 1 -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | xargs sha256sum >SHA256SUMS)
 	export DEVICE_PACKAGE_DIR
@@ -127,7 +134,8 @@ else
 	sh "$SCRIPT_ROOT/stamp.sh" "$DEVICE_IMAGE" "$MOUNT_POINT" "$DEVICE_PACKAGE"
 	ROOTFS_FS=$(python3 -I -c 'import json, sys; fs = json.load(open(sys.argv[1])).get("rootfs_filesystem", {}); print(fs.get("uuid", ""), fs.get("label", "ROOTFS"))' "$ROUX_ROOT/device/$DEVICE_PACKAGE/base/layout.json")
 fi
-sh "$ROUX_ROOT/lib/image/rootfs-ext4.sh" "$MOUNT_POINT" "$EXT4" "$SIZE" "${ROOTFS_FS%% *}" "${ROOTFS_FS#* }"
+ROOTFS_FEATURES=$(cat "$OPT/device/config/storage/ext4" 2>/dev/null) || ROOTFS_FEATURES=
+sh "$ROUX_ROOT/lib/image/rootfs-ext4.sh" "$MOUNT_POINT" "$EXT4" "$SIZE" "${ROOTFS_FS%% *}" "${ROOTFS_FS#* }" "$ROOTFS_FEATURES"
 CHECK_ROOTFS_FREE "$EXT4" "$MIN_FREE"
 if [ -n "$EMULATED" ]; then
 	mv -f "$EXT4" "$STAGE/$IMAGE_NAME"

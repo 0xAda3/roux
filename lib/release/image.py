@@ -244,18 +244,19 @@ def fat_free(data):
     fats = data[16]
     root_entries = struct.unpack_from("<H", data, 17)[0]
     total = struct.unpack_from("<H", data, 19)[0] or struct.unpack_from("<I", data, 32)[0]
-    fat_size = struct.unpack_from("<H", data, 22)[0] or struct.unpack_from("<I", data, 36)[0]
+    short_size = struct.unpack_from("<H", data, 22)[0]
+    fat_size = short_size or struct.unpack_from("<I", data, 36)[0]
     if bytes_per_sector not in (512, 1024, 2048, 4096) or not per_cluster or not fats or not fat_size:
         return None
     data_start = reserved + fats * fat_size + (root_entries * 32 + bytes_per_sector - 1) // bytes_per_sector
     clusters = (total - data_start) // per_cluster
     table = data[reserved * bytes_per_sector:(reserved + fat_size) * bytes_per_sector]
-    if clusters < 4085:
-        entry = lambda n: (struct.unpack_from("<H", table, n + n // 2)[0] >> (4 if n & 1 else 0)) & 0xFFF
-    elif clusters < 65525:
-        entry = lambda n: struct.unpack_from("<H", table, n * 2)[0]
-    else:
+    if not short_size:
         entry = lambda n: struct.unpack_from("<I", table, n * 4)[0] & 0x0FFFFFFF
+    elif clusters < 4085:
+        entry = lambda n: (struct.unpack_from("<H", table, n + n // 2)[0] >> (4 if n & 1 else 0)) & 0xFFF
+    else:
+        entry = lambda n: struct.unpack_from("<H", table, n * 2)[0]
     size = per_cluster * bytes_per_sector
     ranges = []
     for number in range(2, clusters + 2):

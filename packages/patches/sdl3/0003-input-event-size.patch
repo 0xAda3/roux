@@ -1,0 +1,25 @@
+Read input events at the size the kernel sends them on 32-bit devices.
+
+SDL turns on 64-bit time for 32-bit glibc. Kernel headers before Linux 4.16 then describe an input
+event as 24 bytes, while the kernel sends 16, so SDL lost almost every button press. 64-bit time is
+now left off when the headers would change the size of the event.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -509,7 +509,15 @@
+   # Enable large file support on 32-bit glibc, so that we can access files with large inode numbers
+   sdl_compile_definitions(PRIVATE "_FILE_OFFSET_BITS=64")
+   # Enable 64-bit time_t on 32-bit glibc, so that time stamps remain correct beyond January 2038
+-  sdl_compile_definitions(PRIVATE "_TIME_BITS=64")
++  check_c_source_compiles("
++      #define _FILE_OFFSET_BITS 64
++      #define _TIME_BITS 64
++      #include <linux/input.h>
++      static int same_size[sizeof(struct input_event) == 16 ? 1 : -1];
++      int main(void) { return same_size[0]; }" INPUT_EVENT_KEEPS_SIZE_WITH_TIME64)
++  if(INPUT_EVENT_KEEPS_SIZE_WITH_TIME64)
++    sdl_compile_definitions(PRIVATE "_TIME_BITS=64")
++  endif()
+ endif()
+ 
+ check_linker_supports_version_file(HAVE_WL_VERSION_SCRIPT)

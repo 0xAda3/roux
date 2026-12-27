@@ -1,0 +1,34 @@
+version = 4.9.4
+url = https://cdn.kernel.org/pub/tools/crosstool/files/bin/x86_64/{version}/x86_64-gcc-{version}-nolibc-arm-linux-gnueabi.tar.xz
+sha256 = df4bbafb808f6d55dbcb983904193a54a90825153a355e74717fff9a30161630
+pinned = the Linux 3.10 kernel of the RG35XX OG is built with GCC 4.9, and newer versions need changes to it
+kind = host
+style = custom
+extra = gmp host-mpfr-legacy@mpfr host-mpc-legacy@mpc
+upstream = none
+
+[build]
+LIBS=$OBJ/libs
+for LIB in gmp mpfr mpc; do
+	mkdir -p "$OBJ/$LIB"
+	WITH_GMP=
+	WITH_MPFR=
+	[ "$LIB" = gmp ] || WITH_GMP=--with-gmp=$LIBS
+	[ "$LIB" != mpc ] || WITH_MPFR=--with-mpfr=$LIBS
+	(cd "$OBJ/$LIB" && LD_LIBRARY_PATH="$LIBS/lib" "$SRC/$LIB/configure" --prefix="$LIBS" --enable-shared --disable-static $WITH_GMP $WITH_MPFR)
+	make -C "$OBJ/$LIB" $ROUX_MAKE_J
+	make -C "$OBJ/$LIB" install
+done
+
+[install]
+DEST=$ROUX_HOST/lib/gcc-legacy
+rm -rf "$DEST"
+mkdir -p "$DEST/hostlib"
+cp -a "$SRC/arm-linux-gnueabi/." "$DEST/"
+cp -a "$OBJ"/libs/lib/*.so.* "$DEST/hostlib/"
+for TOOL in gcc cpp; do
+	mv "$DEST/bin/arm-linux-gnueabi-$TOOL" "$DEST/bin/arm-linux-gnueabi-$TOOL-real"
+	printf '#!/bin/sh\nLD_LIBRARY_PATH="%s" exec "%s-real" "$@"\n' "$DEST/hostlib" "$DEST/bin/arm-linux-gnueabi-$TOOL" >"$DEST/bin/arm-linux-gnueabi-$TOOL"
+	chmod 755 "$DEST/bin/arm-linux-gnueabi-$TOOL"
+done
+"$DEST/bin/arm-linux-gnueabi-gcc" -dumpversion

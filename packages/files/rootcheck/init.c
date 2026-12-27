@@ -8,7 +8,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <linux/fb.h>
+#include <sys/ioctl.h>
 #include <sys/mount.h>
+#include <sys/reboot.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -16,6 +19,7 @@
 #define ROOT_DIR "/root"
 #define E2FSCK   "/sbin/e2fsck"
 #define SCREEN   "/dev/tty0"
+#define DISPLAY  "/dev/fb0"
 
 #define FSCK_FIXED   (1 | 2)
 #define FSCK_UNFIXED 4
@@ -45,7 +49,23 @@ static void note(const char *path, const char *fmt, ...) {
 }
 
 #define LOG(...)  note("/dev/kmsg", "<5>rootcheck: " __VA_ARGS__)
-#define SHOW(...) note(SCREEN, __VA_ARGS__)
+
+static void attach_screen(void) {
+    static int attached;
+    const struct fb_con2fbmap map = {.console = 1, .framebuffer = 0};
+    struct fb_var_screeninfo view;
+    if (attached) return;
+
+    const int fd = open(DISPLAY, O_RDWR | O_CLOEXEC);
+    if (fd < 0) return;
+
+    attached = 1;
+    if (ioctl(fd, FBIOPUT_CON2FBMAP, &map) < 0) LOG("%s has no text console: %s\n", DISPLAY, strerror(errno));
+    if (ioctl(fd, FBIOGET_VSCREENINFO, &view) == 0) ioctl(fd, FBIOPAN_DISPLAY, &view);
+    close(fd);
+}
+
+#define SHOW(...) (attach_screen(), note(SCREEN, __VA_ARGS__))
 
 static int relevant(const char *line) {
     static const char *const words[] = {"mmc", "EXT4", "JBD2", "I/O error", "rootcheck", "blk_update", "Buffer I/O"};
@@ -86,9 +106,9 @@ static void give_up(const char *fmt, const char *device) {
     SHOW("\n  Restarting in %d seconds\n", HOLD_SECONDS);
     sync();
     sleep(HOLD_SECONDS);
+    reboot(RB_AUTOBOOT);
     _exit(1);
 }
-
 
 static int option(const char *name, char *value, const size_t size) {
     const size_t len = strlen(name);
@@ -264,11 +284,8 @@ int main(int argc, char **argv) {
     option("init=", init, sizeof(init));
     const unsigned long access_mode = option("rw", unused, sizeof(unused)) ? 0 : MS_RDONLY;
 
-    if (strncmp(spec, "/dev/", 5) != 0 && strncmp(spec, "PARTLABEL=", 10) != 0 && strncmp(spec, "UUID=", 5) != 0) {
-        SHOW("\n  rootcheck: root=%s is not a device path, PARTLABEL= or UUID=\n", spec);
-        LOG("root=%s is not a device path, PARTLABEL= or UUID=\n", spec);
-        return 1;
-    }
+    if (strncmp(spec, "/dev/", 5) != 0 && strncmp(spec, "PARTLABEL=", 10) != 0 && strncmp(spec, "UUID=", 5) != 0)
+        give_up("root=%s is not a device path, PARTLABEL= or UUID=", spec);
 
     struct stat info;
     for (int step = 1; resolve_root(spec, device, sizeof(device)) != 0 || stat(device, &info) != 0
