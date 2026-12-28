@@ -16,7 +16,8 @@
     "voltage": "/sys/class/power_supply/cw221X-bat/voltage_now"
   },
   "bluetooth": {
-    "builtin": 1
+    "attach": "rtk_hciattach -n -s 115200 /dev/ttyS6 rtk_h5",
+    "module": "hci_uart"
   },
   "board": {
     "bluetooth": 1,
@@ -52,6 +53,7 @@
     "vol_name": "muOS-Keys"
   },
   "cpu": {
+    "content_floor": 460,
     "cores": 8,
     "max_freq": "/sys/devices/system/cpu/cpufreq/policy4/scaling_max_freq",
     "max_freq_default": 2208000,
@@ -114,6 +116,8 @@
     "path_drm": "/dev/dri/card0",
     "refresh": "60.004",
     "rotate": 0,
+    "scanout_mmu": "0x27d07e00 0x27d07f00",
+    "scanout_reset": "0x27200af4 0x02000200 0x02000000",
     "splash_rotate": 270,
     "width": 1920
   },

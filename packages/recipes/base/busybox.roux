@@ -1,6 +1,8 @@
-version = 1.38.0
-url = https://www.busybox.net/downloads/busybox-{version}.tar.bz2
-sha256 = 34f9ea6ff8636f2c9241153b9114eefa9e65674a45318ae1ef95bb5f31c53bb2
+version = 1.39.0-20261227
+commit = 63aa3486a6089a93cc69465d5d9cac7e40bee0e9
+url = https://codeload.github.com/vda-linux/busybox_mirror/tar.gz/{commit}
+file = busybox-{version}.tar.gz
+sha256 = 6c9f619a0cebf1aa4b92d9ec1f1a43c277d8f891ac76fb80ff3fe737a0d4cd5e
 depends = toolchain
 
 [configure]
