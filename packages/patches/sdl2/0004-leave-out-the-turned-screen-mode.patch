@@ -1,0 +1,27 @@
+Leave the turned copy of the screen mode out of the KMSDRM mode list.
+
+SDL gives a windowed game, or a fullscreen one that asks for a size, the smallest mode the game
+fits in. The TrimUI Smart Pro S runs its portrait panel as a landscape 1280x720 screen. Games that
+fit in 720x1280 were reported on their side there, and games that use the current mode were not. A
+mode with exactly the current width and height swapped is now left out, which changes nothing on
+screens without one.
+
+--- a/src/video/kmsdrm/SDL_kmsdrmvideo.c
++++ b/src/video/kmsdrm/SDL_kmsdrmvideo.c
+@@ -1357,7 +1357,15 @@
+     int i;
+ 
+     for (i = 0; i < conn->count_modes; i++) {
+-        SDL_DisplayModeData *modedata = SDL_calloc(1, sizeof(SDL_DisplayModeData));
++        SDL_DisplayModeData *modedata;
++
++        if (conn->modes[i].hdisplay != conn->modes[i].vdisplay &&
++            conn->modes[i].hdisplay == dispdata->original_mode.vdisplay &&
++            conn->modes[i].vdisplay == dispdata->original_mode.hdisplay) {
++            continue;
++        }
++
++        modedata = SDL_calloc(1, sizeof(SDL_DisplayModeData));
+ 
+         if (modedata) {
+             modedata->mode_index = i;
