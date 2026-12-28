@@ -12,7 +12,7 @@ framebuffer's texture, draws it turned onto the real EGL surface.
 diff -ruN a/sdl2/src/video/mali-fbdev/SDL_maliopengles.c b/sdl2/src/video/mali-fbdev/SDL_maliopengles.c
 --- a/sdl2/src/video/mali-fbdev/SDL_maliopengles.c	2026-12-10 10:05:28.640235304 +1000
 +++ b/sdl2/src/video/mali-fbdev/SDL_maliopengles.c	2026-12-10 12:50:09.312329472 +1000
-@@ -22,22 +22,444 @@
+@@ -22,22 +22,449 @@
  
  #if SDL_VIDEO_DRIVER_MALI && SDL_VIDEO_OPENGL_EGL
  
@@ -361,7 +361,12 @@ diff -ruN a/sdl2/src/video/mali-fbdev/SDL_maliopengles.c b/sdl2/src/video/mali-f
 +    static void (APIENTRY *next_bind)(GLenum, GLuint) = NULL;
 +
 +    if (!next_bind) {
++        SDL_VideoDevice *device = SDL_GetVideoDevice();
++
 +        next_bind = (void (APIENTRY *)(GLenum, GLuint)) dlsym(RTLD_NEXT, "glBindFramebuffer");
++        if (!next_bind && device) {
++            next_bind = (void (APIENTRY *)(GLenum, GLuint)) SDL_EGL_GetProcAddress(device, "glBindFramebuffer");
++        }
 +        if (!next_bind) {
 +            return;
 +        }

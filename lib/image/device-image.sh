@@ -71,7 +71,7 @@ if [ "${ROUX_IMAGE_LIBPACK:-yes}" = no ]; then
 	rm -rf "$OPT/device/pack"
 elif [ -f "$LIBPACK_LIST" ]; then
 	printf '\t- Building compressed library pack\n'
-	python3 -I "$SCRIPT_ROOT/libpack.py" "$MOUNT_POINT" "$LIBPACK_LIST" "$LIBPACK_STORE" "$(LIBPACK_NAME)"
+	python3 -I "$SCRIPT_ROOT/libpack.py" "$MOUNT_POINT" "$LIBPACK_LIST" "$LIBPACK_STORE" "$(LIBPACK_NAME)" $(PLATFORM_PACK_OPTIONS "$DEVICE_CONF_ROOT" "$(LIBPACK_NAME)")
 	STAGE_PLATFORM_PACK "$OPT"
 fi
 if [ "$(PLATFORM_VALUE "$DEVICE_CONF_ROOT" "$ROOTFS_PLATFORM" PLATFORM_CEDAR)" = yes ]; then

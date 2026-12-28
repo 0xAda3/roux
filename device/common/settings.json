@@ -85,7 +85,9 @@
     "sleep_mode_default": "",
     "speed_limiter": "",
     "strength": 100,
+    "suspend_lid": "",
     "suspend_mem_state": "",
+    "suspend_serial": "",
     "swap": "",
     "swap_mode": "",
     "touch_modules": "",
@@ -123,7 +125,8 @@
     "max_path": "",
     "path_clock": "",
     "powersave_boost": "",
-    "reset_backend": ""
+    "reset_backend": "",
+    "slow_readback": ""
   },
   "led": {
     "backend": "",

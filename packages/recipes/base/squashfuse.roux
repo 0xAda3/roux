@@ -1,0 +1,12 @@
+version = 0.6.6
+url = https://github.com/vasi/squashfuse/releases/download/{version}/squashfuse-{version}.tar.gz
+sha256 = acd45750d7bb9ca988861fab0c8bbc14f010e868a0306a5f6083cbff9b53ce33
+depends = toolchain libfuse3 zlib xz lz4 zstd
+
+[options]
+--disable-demo
+--disable-high-level
+--without-lzo
+
+[post_install]
+install -D -m 0755 "$ROUX_ROOT/packages/files/squashfuse/mount.squashfs" "$PKG/sbin/mount.squashfs"

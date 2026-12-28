@@ -6,8 +6,8 @@ but nothing binds to it, so the power button produces no input events.
 
 This module is the unmodified mainline Linux 5.10.209
 `drivers/input/misc/rk805-pwrkey.c`, compiled separately against a
-reconstructed copy of the kernel's config. `script/device/module.sh` loads it
-(inside the `rk*` case) at boot, in `S01init.sh`, and again on resume.
+reconstructed copy of the kernel's config. `script/device/module_extra.sh`
+loads it at the start of boot, from `board/module_extra`.
 Never unload it on suspend: it is the wake source.
 
 The stock muhotkey has no power event for this board (`board.c`

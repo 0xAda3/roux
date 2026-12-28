@@ -1,27 +1,36 @@
-# uinput.ko: MagicX Zero28 virtual input (out-of-tree)
+# Extra kernel modules for the MagicX Zero 28
 
-The Zero28 runs its stock kernel (4.9.191,
-`#1 SMP PREEMPT Wed Jan 29 05:14:51 UTC 2025`), which was built without
-`CONFIG_INPUT_UINPUT`. Without `/dev/uinput`, muinput cannot create `muOS-Keys`,
-so only the D-pad works (as arrow keys).
+The Zero 28 runs its stock kernel (4.9.191,
+`#1 SMP PREEMPT Wed Jan 29 05:14:51 UTC 2025`), which was built without two
+things MustardOS needs:
 
-`script/device/module.sh` loads this module in the `mgx*` case before starting
-muinput. It only loads when `uname -v` matches the build above; a different
-kernel logs a warning and input falls back to the D-pad only.
+| Module      | Option               | Needed for                           |
+| ----------- | -------------------- | ------------------------------------ |
+| `loop.ko`   | `BLK_DEV_LOOP`       | Mounting ports and 32-bit libraries  |
+| `uinput.ko` | `INPUT_UINPUT`       | Every button other than the D-pad    |
 
-## How it was built
+`script/device/module_extra.sh` loads the modules in `board/module_extra` at the
+start of boot. It checks `uname -v` against `board/module_build` first and skips
+them with a warning on any other kernel.
 
-- Source: mainline Linux 4.9.191, `drivers/input/misc/uinput.c`, unmodified.
-- Config: the kernel's own config (from its embedded `IKCFG`), with
-  `CONFIG_INPUT_UINPUT=m`. `MODVERSIONS` is off in that kernel, so no symbol
-  CRCs are needed.
-- Compiler: aarch64 gcc 13.3, `HOSTCFLAGS=-fcommon` for the 4.9 host tools.
-- Stripped with `--strip-debug`.
+## How they were built
 
-Layout check: `input-polldev.ko` rebuilt the same way matches the one the kernel
-ships, with 389 instructions, the same structure offsets and a 0x280
-`struct module`.
+- `uinput.ko` is `drivers/input/misc/uinput.c` from mainline Linux 4.9.191,
+  unmodified.
+- `loop.ko` is `drivers/block/loop.c` from the Allwinner 4.9.191 kernel source,
+  unmodified. The matching headers need `atomic64_t i_sequence` after
+  `i_version` in `struct inode`, which the stock kernel has.
+- Both use the kernel's own config, read from its embedded `IKCFG`, with the
+  option above set to `m`. `MODVERSIONS` is off, so no symbol CRCs are needed.
+- Both were built with an aarch64 GCC and `HOSTCFLAGS=-fcommon`, then stripped
+  with `--strip-debug`.
 
-If the Zero28 kernel is rebuilt, either enable `CONFIG_INPUT_UINPUT=y` and
-delete this directory and the `mgx*` uinput block in `module.sh`, or rebuild
-this module against the new config and update `UINPUT_BUILD`.
+## Checks
+
+- `input-polldev.ko` rebuilt the same way matches the stock one, with the same
+  389 instructions and structure offsets.
+- `struct request` is 360 bytes in both kernels, and every kernel structure
+  offset `loop.ko` uses appears in the stock kernel's own code.
+
+If the kernel is replaced, build it with both options on and remove this folder
+and `board/module_extra`.

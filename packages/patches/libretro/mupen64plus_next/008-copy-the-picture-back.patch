@@ -1,0 +1,15 @@
+The core took any driver with EGL images for Android and left the texture it
+copies the game's picture into without memory, so every copy failed. Games that
+read the picture back from memory got nothing.
+
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
+@@ -229,7 +229,7 @@
+ 
+ 	eglImageFramebuffer = eglImage && !isGLES2;
+ 
+-#ifdef WEBOS
++#ifndef OS_ANDROID
+ 	eglImage = false;
+ 	eglImageFramebuffer = false;
+ #endif

@@ -10,7 +10,7 @@
     "bluetooth": 0,
     "controller_name": "Deeplay-keys",
     "module_build": "#1 SMP PREEMPT Wed Jan 29 05:14:51 UTC 2025",
-    "module_extra": "uinput:uinput.ko",
+    "module_extra": "loop:loop.ko uinput:uinput.ko",
     "modules_load": "fuse simplepad dc_sunxi",
     "modules_unload": "simplepad dc_sunxi",
     "name": "mgx-zero28",

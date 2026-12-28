@@ -1,0 +1,42 @@
+exfat: look up names on one card at a time
+
+Every exFAT card shared one buffer for the name being looked up, and each card only had its own lock.
+With two cards in use at once a folder could open as another folder, or not be found.
+
+--- a/fs/exfat/exfat.c
++++ b/fs/exfat/exfat.c
+@@ -29,6 +29,7 @@
+ #include "exfat.h"
+ 
+ #include <linux/blkdev.h>
++#include <linux/mutex.h>
+ 
+ /*----------------------------------------------------------------------*/
+ /*  Constant & Macro Definitions                                        */
+@@ -75,6 +76,7 @@
+ /*----------------------------------------------------------------------*/
+ 
+ static UINT8 name_buf[MAX_PATH_LENGTH *MAX_CHARSET_SIZE];
++static DEFINE_MUTEX(name_buf_lock);
+ 
+ static INT8 *reserved_names[] = {
+ 	"AUX     ", "CON     ", "NUL     ", "PRN     ",
+@@ -4519,8 +4521,10 @@
+ 	FILE_ID_T *fid = &(EXFAT_I(inode)->fid);
+ 
+ 	/* extract each names int the path */
++	mutex_lock(&name_buf_lock);
+ 	num_names = resolve_name(path, name_ptr);
+ 	if (num_names != 1) {
++		mutex_unlock(&name_buf_lock);
+ 		if (num_names < 0)
+ 			return ((-1) * num_names);
+ 		else
+@@ -4529,6 +4533,7 @@
+ 
+ 	/* the last name of the path */
+ 	nls_cstring_to_uniname(sb, p_uniname, name_ptr[num_names-1], &lossy);
++	mutex_unlock(&name_buf_lock);
+ 	if (lossy == NLS_LOSSY_TOOLONG)
+ 		return FFS_NAMETOOLONG;
+ 	else if (lossy)

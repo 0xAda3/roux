@@ -193,7 +193,7 @@ PREPARE_ROOTFS() {
 	LIBPACK_LIST=$INTERNAL_REPO/share/conf/libpack.list
 	if [ -f "$LIBPACK_LIST" ]; then
 		printf '\t- Building compressed library pack\n'
-		python3 -I "$SCRIPT_ROOT/libpack.py" "$MOUNT_POINT" "$LIBPACK_LIST" "$LIBPACK_STORE" "$(LIBPACK_NAME)" || {
+		python3 -I "$SCRIPT_ROOT/libpack.py" "$MOUNT_POINT" "$LIBPACK_LIST" "$LIBPACK_STORE" "$(LIBPACK_NAME)" $(PLATFORM_PACK_OPTIONS "$DEVICE_CONF_ROOT" "$(LIBPACK_NAME)") || {
 			printf "Error: unable to build the library pack for %s\n" "${ROOTFS_IMAGE##*/}" >&2
 			return 1
 		}

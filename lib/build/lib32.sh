@@ -50,7 +50,7 @@ ROUX_LIB32() {
 
 	ROUX_L32_FILE=$ROUX_PLATFORM_OUT/lib32.sqfs
 	rm -f "$ROUX_L32_FILE.new"
-	mksquashfs "$ROUX_L32_STAGE/pack" "$ROUX_L32_FILE.new" -comp lz4 -Xhc -b 131072 -noappend -no-xattrs -all-root \
+	mksquashfs "$ROUX_L32_STAGE/pack" "$ROUX_L32_FILE.new" $(PLATFORM_PACK_OPTIONS "$ROUX_ROOT" "$ROUX_PLATFORM") -b 131072 -noappend -no-xattrs -all-root \
 		-all-time 0 -mkfs-time 0 -reproducible -quiet -no-progress || ROUX_DIE "mksquashfs could not pack the 32-bit libraries"
 	mv -f "$ROUX_L32_FILE.new" "$ROUX_L32_FILE"
 	rm -rf "$ROUX_L32_STAGE"

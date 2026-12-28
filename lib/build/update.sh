@@ -65,6 +65,10 @@ ROUX_UPDATE_PACK() {
 }
 
 ROUX_UPDATE_ADD() {
+	for ROUX_UA_PART in $(unzip -Z1 "$1" 'opt/muos/update/hold/*' | cut -d / -f 5 | sort -u); do
+		[ ! -d "$2/opt/muos/update/hold/$ROUX_UA_PART" ] ||
+			ROUX_DIE "$1 already has files for $ROUX_UA_PART, so put everything for it in one update"
+	done
 	unzip -q -o "$1" 'opt/muos/update/hold/*' -d "$2" || ROUX_DIE "$1 is not an update made by this version of Roux"
 	for ROUX_UA_BUILD in "$2"/opt/muos/update/hold/*/root/opt/muos/config/system/build; do
 		[ "$(cat "$ROUX_UA_BUILD")" = "$3" ] || ROUX_DIE "$1 has build $(cat "$ROUX_UA_BUILD") and this update has $3, so make both again"
