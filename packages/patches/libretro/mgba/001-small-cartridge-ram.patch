@@ -1,0 +1,22 @@
+Cartridges with less than one bank of RAM, every MBC2 game among them, crashed on their first read of it
+
+--- a/src/gb/mbc.c
++++ b/src/gb/mbc.c
+@@ -273,7 +273,7 @@
+ 		}
+ 		bankStart &= toPow2(gb->sramSize) - 1;
+ 		if (bankStart + GB_SIZE_EXTERNAL_RAM > gb->sramSize) {
+-			return;
++			bankStart = 0;
+ 		}
+ 		bank = bankStart / GB_SIZE_EXTERNAL_RAM;
+ 	}
+@@ -291,7 +291,7 @@
+ 		}
+ 		bankStart &= toPow2(gb->sramSize) - 1;
+ 		if (bankStart + GB_SIZE_EXTERNAL_RAM_HALFBANK > gb->sramSize) {
+-			return;
++			bankStart = 0;
+ 		}
+ 		bank = bankStart / GB_SIZE_EXTERNAL_RAM_HALFBANK;
+ 	}

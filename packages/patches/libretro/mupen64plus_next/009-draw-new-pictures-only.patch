@@ -1,0 +1,302 @@
+A 30 fps game had every picture drawn and shown twice; a repeated one now only ends the frame
+
+--- a/custom/GLideN64/mupenplus/Config_mupenplus.cpp
++++ b/custom/GLideN64/mupenplus/Config_mupenplus.cpp
+@@ -171,7 +171,7 @@
+ 	config.frameBufferEmulation.copyFromRDRAM = EnableCopyColorFromRDRAM;
+ 
+ 	// TODO: Make this a Core options or maybe only default to bsOnVerticalInterrupt on Android with Thr Renderer
+-	config.frameBufferEmulation.bufferSwapMode = Config::bsOnVerticalInterrupt;
++	config.frameBufferEmulation.bufferSwapMode = Config::bsOnNewPicture;
+ 
+ #ifdef HAVE_OPENGLES2
+ 	config.generalEmulation.enableFragmentDepthWrite = 0;
+--- a/GLideN64/src/Config.h
++++ b/GLideN64/src/Config.h
+@@ -114,7 +114,8 @@
+ 	enum BufferSwapMode {
+ 		bsOnVerticalInterrupt = 0,
+ 		bsOnVIOriginChange,
+-		bsOnColorImageChange
++		bsOnColorImageChange,
++		bsOnNewPicture
+ 	};
+ 
+ 	enum CopyDepthMode {
+@@ -132,7 +133,7 @@
+ 	struct {
+ 		u32 enable;
+ 		u32 aspect; // 0: stretch ; 1: 4/3 ; 2: 16/9; 3: adjust
+-		u32 bufferSwapMode; // 0: on VI update call; 1: on VI origin change; 2: on main frame buffer update
++		u32 bufferSwapMode; // 0: on VI update call; 1: on VI origin change; 2: on main frame buffer update; 3: on new picture
+ 		u32 nativeResFactor;
+ 		u32 N64DepthCompare;
+ 		u32 forceDepthBufferClear;
+--- a/GLideN64/src/DisplayWindow.cpp
++++ b/GLideN64/src/DisplayWindow.cpp
+@@ -61,6 +61,17 @@
+ 	m_drawer.drawOSD();
+ 	m_drawer.clearStatistics();
+ 	_swapBuffers();
++	_finishFrame();
++}
++
++void DisplayWindow::repeatPicture()
++{
++	_repeatPicture();
++	_finishFrame();
++}
++
++void DisplayWindow::_finishFrame()
++{
+ 	if (!RSP.LLE) {
+ 		if ((config.generalEmulation.hacks & hack_doNotResetOtherModeL) == 0)
+ 			gDP.otherMode.l = 0;
+--- a/GLideN64/src/DisplayWindow.h
++++ b/GLideN64/src/DisplayWindow.h
+@@ -13,6 +13,7 @@
+ 	void destroyGfxContext();
+ 	void reinitGfxContext();
+ 	void swapBuffers();
++	void repeatPicture();
+ 	void saveScreenshot();
+ 	void saveBufferContent(FrameBuffer * _pBuffer);
+ 	void saveBufferContent(graphics::ObjectHandle _fbo, CachedTexture *_pTexture);
+@@ -79,7 +80,9 @@
+ 	virtual bool _start() = 0;
+ 	virtual void _stop() = 0;
+ 	virtual void _restart() = 0;
++	void _finishFrame();
+ 	virtual void _swapBuffers() = 0;
++	virtual void _repeatPicture() {}
+ 	virtual void _saveScreenshot() = 0;
+ 	virtual void _saveBufferContent(graphics::ObjectHandle _fbo, CachedTexture *_pTexture) = 0;
+ 	virtual void _changeWindow() = 0;
+--- a/GLideN64/src/FrameBuffer.cpp
++++ b/GLideN64/src/FrameBuffer.cpp
+@@ -671,6 +671,7 @@
+ 	 m_prevColorImageHeight = 0;
+ 	 m_overscan.init();
+ 	 m_rdpUpdate.init();
++	 m_shown.pTexture = nullptr;
+ }
+ 
+ void FrameBufferList::destroy() {
+@@ -1489,7 +1490,7 @@
+ 	drawer.copyTexturedRect(blitParams);
+ }
+ 
+-void FrameBufferList::renderBuffer()
++void FrameBufferList::renderBuffer(bool _skipRepeated)
+ {
+ 	if (g_debugger.isDebugMode()) {
+ 		g_debugger.draw();
+@@ -1503,6 +1504,7 @@
+ 
+ 	RdpUpdateResult rdpRes;
+ 	if (!m_rdpUpdate.update(rdpRes)) {
++		m_shown.pTexture = nullptr;
+ 		gfxContext.bindFramebuffer(bufferTarget::DRAW_FRAMEBUFFER, ObjectHandle::defaultFramebuffer);
+ 		gfxContext.clearColorBuffer(0.0f, 0.0f, 0.0f, 0.0f);
+ 		dwnd().swapBuffers();
+@@ -1610,6 +1612,14 @@
+ 						hOffset + dstX1,
+ 						vOffset + static_cast<s32>(dstY1*dstScaleY) };
+ 
++	const bool sameArea = m_shown.pTexture == pBufferTexture &&
++		memcmp(m_shown.srcCoord, srcCoord, sizeof(srcCoord)) == 0 && memcmp(m_shown.dstCoord, dstCoord, sizeof(dstCoord)) == 0;
++	if (_skipRepeated && sameArea && !pBuffer->m_changed && pNextBuffer == nullptr)
++		return;
++	m_shown.pTexture = pBufferTexture;
++	memcpy(m_shown.srcCoord, srcCoord, sizeof(srcCoord));
++	memcpy(m_shown.dstCoord, dstCoord, sizeof(dstCoord));
++
+ 	ObjectHandle readBuffer;
+ 
+ 	if (pFilteredBuffer->m_pTexture->frameBufferTexture == CachedTexture::fbMultiSample) {
+--- a/GLideN64/src/FrameBuffer.h
++++ b/GLideN64/src/FrameBuffer.h
+@@ -131,7 +131,7 @@
+ 	FrameBuffer * getCurrent() const {return m_pCurrent;}
+ 	void setCurrent(FrameBuffer * _pCurrent) { m_pCurrent = _pCurrent; }
+ 	void updateCurrentBufferEndAddress();
+-	void renderBuffer();
++	void renderBuffer(bool _skipRepeated = false);
+ 	void setBufferChanged(f32 _maxY);
+ 	void clearBuffersChanged();
+ 	void setCurrentDrawBuffer() const;
+@@ -226,6 +226,12 @@
+ 		bool oldlowerfield = false;
+ 		s32 emucontrolsvicurrent = -1;
+ 	} m_rdpUpdate;
++
++	struct {
++		CachedTexture * pTexture = nullptr;
++		s32 srcCoord[4];
++		s32 dstCoord[4];
++	} m_shown;
+ };
+ 
+ inline
+--- a/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp
+@@ -41,6 +41,8 @@
+ 	void _stop() override;
+ 	void _restart() override;
+ 	void _swapBuffers() override;
++	void _repeatPicture() override;
++	void _endFrame(bool newPicture);
+ 	void _saveScreenshot() override;
+ 	void _saveBufferContent(graphics::ObjectHandle _fbo, CachedTexture *_pTexture) override;
+ 	bool _resizeWindow() override;
+@@ -101,10 +103,20 @@
+ 
+ void DisplayWindowMupen64plus::_swapBuffers()
+ {
++	_endFrame(true);
++}
++
++void DisplayWindowMupen64plus::_repeatPicture()
++{
++	_endFrame(false);
++}
++
++void DisplayWindowMupen64plus::_endFrame(bool newPicture)
++{
+ 	//Don't let the command queue grow too big buy waiting on no more swap buffers being queued
+ 	if(!netplay_lag())
+ 		FunctionWrapper::WaitForSwapBuffersQueued();
+-	FunctionWrapper::CoreVideo_GL_SwapBuffers();
++	FunctionWrapper::CoreVideo_GL_SwapBuffers(newPicture);
+ }
+ 
+ void DisplayWindowMupen64plus::_saveScreenshot()
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_WrappedFunctions.h
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_WrappedFunctions.h
+@@ -5324,11 +5324,11 @@
+ 	{
+ 	}
+ 
+-	static std::shared_ptr<OpenGlCommand> get(std::function<void()> swapBuffersCallback)
++	static std::shared_ptr<OpenGlCommand> get(bool newPicture, std::function<void()> swapBuffersCallback)
+ 	{
+ 		static int poolId = OpenGlCommandPool::get().getNextAvailablePool();
+ 		auto ptr = getFromPool<CoreVideoGLSwapBuffersCommand>(poolId);
+-		ptr->set(swapBuffersCallback);
++		ptr->set(newPicture, swapBuffersCallback);
+ 		return ptr;
+ 	}
+ 
+@@ -5337,7 +5337,8 @@
+ #ifndef __LIBRETRO__
+ 		::CoreVideo_GL_SwapBuffers();
+ #else
+-		libretro_swap_buffer = true;
++		if(m_newPicture)
++			libretro_swap_buffer = true;
+ 		if(EnableThreadedRenderer)
+ 		{
+ 			co_switch(retro_thread);
+@@ -5347,11 +5348,13 @@
+ 	}
+ 
+ private:
+-	void set(std::function<void()> swapBuffersCallback)
++	void set(bool newPicture, std::function<void()> swapBuffersCallback)
+ 	{
++		m_newPicture = newPicture;
+ 		m_swapBuffersCallback = swapBuffersCallback;
+ 	}
+ 
++	bool m_newPicture;
+ 	std::function<void()> m_swapBuffersCallback;
+ };
+ #else
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.cpp
+@@ -1540,14 +1540,14 @@
+ 			CoreVideoGLGetAttributeCommand::get(attribute, value)->performCommandSingleThreaded();
+ 	}
+ 
+-	void FunctionWrapper::CoreVideo_GL_SwapBuffers()
++	void FunctionWrapper::CoreVideo_GL_SwapBuffers(bool newPicture)
+ 	{
+ 		++m_swapBuffersQueued;
+ 
+ 		if (m_threaded_wrapper)
+-			executeCommand(CoreVideoGLSwapBuffersCommand::get([]{ReduceSwapBuffersQueued();}));
++			executeCommand(CoreVideoGLSwapBuffersCommand::get(newPicture, []{ReduceSwapBuffersQueued();}));
+ 		else
+-			CoreVideoGLSwapBuffersCommand::get([]{ReduceSwapBuffersQueued();})->performCommandSingleThreaded();
++			CoreVideoGLSwapBuffersCommand::get(newPicture, []{ReduceSwapBuffersQueued();})->performCommandSingleThreaded();
+ 	}
+ #else
+ 	bool FunctionWrapper::windowsStart()
+--- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.h
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.h
+@@ -214,7 +214,7 @@
+ 		static m64p_error CoreVideo_SetVideoModeWithRate(int screenWidth, int screenHeight, int refreshRate, int bitsPerPixel, m64p_video_mode mode, m64p_video_flags flags);
+ 		static void CoreVideo_GL_SetAttribute(m64p_GLattr attribute, int value);
+ 		static void CoreVideo_GL_GetAttribute(m64p_GLattr attribute, int *value);
+-		static void CoreVideo_GL_SwapBuffers();
++		static void CoreVideo_GL_SwapBuffers(bool newPicture);
+ #else
+ 		//Windows GL context functions
+ 		static bool windowsStart();
+--- a/GLideN64/src/VI.cpp
++++ b/GLideN64/src/VI.cpp
+@@ -263,6 +263,7 @@
+ 
+ 	checkHotkeys();
+ 
++	const u32 swapCount = wnd.getBuffersSwapCount();
+ 	bool bVIUpdated = false;
+ 	if (*REG.VI_ORIGIN != VI.lastOrigin) {
+ 		VI_UpdateSize();
+@@ -288,6 +289,7 @@
+ 		bool bNeedSwap = false;
+ 		switch (config.frameBufferEmulation.bufferSwapMode) {
+ 		case Config::bsOnVerticalInterrupt:
++		case Config::bsOnNewPicture:
+ 			bNeedSwap = true;
+ 			break;
+ 		case Config::bsOnVIOriginChange:
+@@ -319,7 +321,8 @@
+ 				}
+ 				FrameBuffer_CopyFromRDRAM(*REG.VI_ORIGIN & 0xffffff, bCFB);
+ 			}
+-			frameBufferList().renderBuffer();
++			frameBufferList().renderBuffer(!bCFB && config.frameBufferEmulation.copyFromRDRAM == 0 &&
++				config.frameBufferEmulation.bufferSwapMode == Config::bsOnNewPicture);
+ 			frameBufferList().clearBuffersChanged();
+ 			VI.lastOrigin = *REG.VI_ORIGIN;
+ 		}
+@@ -327,6 +330,7 @@
+ 		bool bNeedRender = false;
+ 		switch (config.frameBufferEmulation.bufferSwapMode) {
+ 		case Config::bsOnVerticalInterrupt:
++		case Config::bsOnNewPicture:
+ 			bNeedRender = true;
+ 			break;
+ 		case Config::bsOnVIOriginChange:
+@@ -343,6 +347,9 @@
+ 		VI.lastOrigin = *REG.VI_ORIGIN;
+ 	}
+ 
++	if (wnd.getBuffersSwapCount() == swapCount)
++		wnd.repeatPicture();
++
+ 	if (VI.lastOrigin == -1) { // Workaround for Mupen64Plus issue with initialization
+ 		gfxContext.clearColorBuffer(0.0f, 0.0f, 0.0f, 0.0f);
+ 	}
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -2093,7 +2093,7 @@
+        }
+ #endif
+     }
+-    else if(EnableFrameDuping)
++    else if(EnableFrameDuping || current_rdp_type == RDP_PLUGIN_GLIDEN64)
+     {
+         // screen_pitch will be 0 for GLN
+         video_cb(NULL, retro_screen_width, retro_screen_height, screen_pitch);
