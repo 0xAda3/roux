@@ -1,6 +1,6 @@
 #!/bin/sh
 
-for CMD in git mv; do
+for CMD in git jq mv; do
 	if ! command -v "$CMD" >/dev/null 2>&1; then
 		printf "Error: the %s command is missing\n" "$CMD" >&2
 		exit 1
@@ -16,7 +16,15 @@ LANGUAGE_REPO=$MUOS_REPO_ROOT/language
 TR_RENAME() {
 	TR_DEST="$INTERNAL_REPO/share/language/$2"
 	printf '\t- Updating %s to %s\n' "$1" "$TR_DEST"
-	cp "$1" "$TR_DEST" || printf 'Error: could not copy %s\n' "$1" >&2
+	jq -S --indent 2 --slurpfile english en.json '
+		. as $text | $english[0]
+		| with_entries(.key as $section
+			| .value |= with_entries(.value = $text[$section][.key] | select((.value // "") != "" and .value != .key))
+			| select(.value | length > 0))
+	' "$1" >"$TR_DEST.new" && mv "$TR_DEST.new" "$TR_DEST" || {
+		rm -f "$TR_DEST.new"
+		printf 'Error: could not update from %s\n' "$1" >&2
+	}
 }
 
 printf '\033[1;33m>>>\033[0m Updating languages\n'
