@@ -11,8 +11,9 @@ depends = toolchain sdl3 sdl3-video sdl3-ttf fontconfig fribidi libglvnd zlib li
 -DUSING_EGL=ON
 -DUSING_GLES2=ON
 -DUSING_FBDEV=ON
--DVULKAN=OFF
--DARM_NO_VULKAN=ON
+-DVULKAN=$([ "$PLATFORM_VULKAN" = "yes" ] && printf ON || printf OFF)
+-DARM_NO_VULKAN=$([ "$PLATFORM_VULKAN" = "yes" ] && printf OFF || printf ON)
+-DUSE_VULKAN_DISPLAY_KHR=$([ "$PLATFORM_VULKAN" = "yes" ] && printf ON || printf OFF)
 -DUSING_X11_VULKAN=OFF
 -DUSE_WAYLAND_WSI=OFF
 -DUSING_X11=OFF
@@ -28,16 +29,6 @@ depends = toolchain sdl3 sdl3-video sdl3-ttf fontconfig fribidi libglvnd zlib li
 -DCMAKE_C_FLAGS_RELEASE=-O3 -mtune=$ROUX_EMU_TUNE
 -DCMAKE_CXX_FLAGS_RELEASE=-O3 -mtune=$ROUX_EMU_TUNE
 -Wno-dev
-
-[options@a133]
--DVULKAN=ON
--DARM_NO_VULKAN=OFF
--DUSE_VULKAN_DISPLAY_KHR=ON
-
-[options@vita]
--DVULKAN=ON
--DARM_NO_VULKAN=OFF
--DUSE_VULKAN_DISPLAY_KHR=ON
 
 [install]
 ROUX_EMU_DIR=$PKG/opt/muos/share/emulator/ppsspp

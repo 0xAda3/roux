@@ -405,3 +405,4 @@ usr/lib/libmali.so
 usr/lib/libmali.so.0
 usr/lib/libmali.so.0.32.0
 usr/lib/libmali.so.1
+usr/share/vulkan/icd.d/mali_icd.json
