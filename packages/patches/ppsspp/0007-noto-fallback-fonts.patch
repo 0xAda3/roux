@@ -1,5 +1,14 @@
 --- a/Common/Render/Text/draw_text_sdl.cpp
 +++ b/Common/Render/Text/draw_text_sdl.cpp
+@@ -171,7 +171,7 @@
+ 	};
+ 
+ #if defined(USE_SDL3_TTF_FONTCONFIG)
+-	FcObjectSet *os = FcObjectSetBuild (FC_FILE, FC_INDEX, (char *) 0);
++	FcObjectSet *os = FcObjectSetBuild (FC_FILE, FC_INDEX, FC_WEIGHT, (char *) 0);
+ 
+ 	// Standard color and symbol emoji font names across Linux/FreeBSD/OpenBSD/NetBSD.
+ 	const char *emojiNames[] = {
 @@ -240,6 +240,12 @@
  		"Droid Sans Fallback",
  		"Source Han Sans",
@@ -31,3 +40,11 @@
  	} else {
  		// Let's just pick one.
  		names.push_back("Noto Sans CJK JP");
+@@ -278,7 +288,6 @@
+ 
+ 	for (size_t i = 0; i < names.size(); i++) {
+ 		FcPattern *name = FcNameParse((const FcChar8 *)names[i]);
+-		FcPatternAddInteger(name, FC_WEIGHT, FC_WEIGHT_NORMAL);
+ 		FcPatternAddInteger(name, FC_SLANT, FC_SLANT_ROMAN);
+ 		FcFontSet *foundFonts = FcFontList(config, name, os);
+ 
