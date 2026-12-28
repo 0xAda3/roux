@@ -21,7 +21,8 @@ depends = toolchain sdl2 sdl2-video alsa-lib pipewire eudev libusb ffmpeg libass
 --disable-cdrom
 --disable-crtswitchres
 --enable-hid
---disable-vulkan
+--$([ "$PLATFORM_VULKAN" = "yes" ] && printf enable || printf disable)-vulkan
+--$([ "$PLATFORM_VULKAN" = "yes" ] && printf enable || printf disable)-builtinglslang
 --disable-qt
 --disable-pulse
 --disable-oss
@@ -42,12 +43,8 @@ depends = toolchain sdl2 sdl2-video alsa-lib pipewire eudev libusb ffmpeg libass
 [options@atm7039]
 --disable-kms
 
-[options@vita]
---enable-vulkan
---enable-builtinglslang
-
 [configure]
-[ "$ROUX_PLATFORM" = vita ] && OPTS=$(printf '%s\n' "$OPTS" | sed 's/--disable-glslang//g')
+[ "$PLATFORM_VULKAN" = "yes" ] && OPTS=$(printf '%s\n' "$OPTS" | sed 's/--disable-glslang//g')
 eval "set -- $OPTS"
 cd "$SRC" && CROSS_COMPILE="$ROUX_TARGET-" PKG_CONF_PATH=pkg-config CFLAGS="$CFLAGS -mtune=$ROUX_EMU_TUNE" CXXFLAGS="$CXXFLAGS -mtune=$ROUX_EMU_TUNE" \
 	./configure --host="$ROUX_TARGET" --prefix=/usr "$@"
