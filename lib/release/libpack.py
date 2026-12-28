@@ -42,8 +42,8 @@ def same_file(first, second):
 
 
 def main():
-    if len(sys.argv) != 5:
-        print("Usage: libpack.py IMAGE_ROOT PATTERN_LIST STORE_DIR PLATFORM", file=sys.stderr)
+    if len(sys.argv) < 6:
+        print("Usage: libpack.py IMAGE_ROOT PATTERN_LIST STORE_DIR PLATFORM MKSQUASHFS_OPTION...", file=sys.stderr)
         return 2
 
     root = os.path.abspath(sys.argv[1]).rstrip("/")
@@ -111,7 +111,7 @@ def main():
         temporary = os.path.join(stage, "pack.sqfs")
         subprocess.run(
             [
-                "mksquashfs", stage, temporary, "-comp", "lz4", "-Xhc", "-b", "131072", "-noappend",
+                "mksquashfs", stage, temporary, *sys.argv[5:], "-b", "131072", "-noappend",
                 "-no-xattrs", "-all-root", "-all-time", "0", "-mkfs-time", "0", "-reproducible", "-quiet",
                 "-no-progress", "-e", "pack.sqfs",
             ],

@@ -154,6 +154,7 @@ sdl-net
 sdl-sound
 sdl-ttf
 squashfs-tools
+squashfuse
 grep
 sed
 gzip

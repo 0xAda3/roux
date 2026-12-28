@@ -23,6 +23,14 @@ PLATFORM_VALUE() {
 	CONF_VALUE "$1/device/platform/$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')/platform.conf" "$3"
 }
 
+# mksquashfs options for a platform's packs, which its kernels must be able to read
+PLATFORM_PACK_OPTIONS() {
+	case "$(PLATFORM_VALUE "$1" "$2" PLATFORM_PACK)" in
+		zstd) printf '%s' '-comp zstd -Xcompression-level 19' ;;
+		*) printf '%s' '-comp lz4 -Xhc' ;;
+	esac
+}
+
 ARCH_VALUE() {
 	CONF_VALUE "$1/config/arch/$2.conf" "$3"
 }
