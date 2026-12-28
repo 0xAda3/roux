@@ -26,6 +26,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import recipe
+import unpack
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TREE_INDEX = os.path.join(ROOT, "packages", "sources.tree")
@@ -119,7 +120,7 @@ def tree_sha256(path):
                     digest = hashlib.sha256(archive.read(info)).hexdigest()
                     entries.append((info.filename.rstrip("/"), f"f {executable} {digest}"))
         else:
-            with tarfile.open(path, "r:*") as archive:
+            with unpack.open_tar(path) as archive:
                 for member in archive:
                     name = member.name.lstrip("./").rstrip("/")
                     if not name or member.isdir():

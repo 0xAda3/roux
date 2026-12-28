@@ -1,0 +1,98 @@
+--- a/Core/Config.cpp
++++ b/Core/Config.cpp
+@@ -2029,6 +2029,13 @@
+ 	INFO_LOG(Log::Config, "Config loaded: '%s' (%0.1f ms)", iniFilename_.c_str(), (time_now_d() - startTime) * 1000.0);
+ }
+ 
++bool Config::SaveSettingAgain(void *configSetting) {
++	auto first = std::remove(settingsNotToSave_.begin(), settingsNotToSave_.end(), configSetting);
++	const bool wasNotSaved = first != settingsNotToSave_.end();
++	settingsNotToSave_.erase(first, settingsNotToSave_.end());
++	return wasNotSaved;
++}
++
+ bool Config::ShouldSaveSetting(const void *ptr) const {
+ 	return std::find(settingsNotToSave_.begin(), settingsNotToSave_.end(), ptr) == settingsNotToSave_.end();
+ }
+@@ -2244,6 +2251,7 @@
+ 
+ 	if (!IsBackendEnabled((GPUBackend)iGPUBackend)) {
+ 		ERROR_LOG(Log::G3D, "Backend %d not enabled - switching to platform default", iGPUBackend);
++		DoNotSaveSetting(&iGPUBackend);
+ 		iGPUBackend = (int)DefaultGPUBackend();
+ 	}
+ 
+--- a/Core/Config.h
++++ b/Core/Config.h
+@@ -892,6 +892,7 @@
+ 	void DoNotSaveSetting(void *configSetting) {
+ 		settingsNotToSave_.push_back(configSetting);
+ 	}
++	bool SaveSettingAgain(void *configSetting);
+ 
+ 	// Sets every bool setting with this ini key (in any section) to value for the rest of the run, also
+ 	// over game-specific configs, and doesn't save it. False if there's no such setting.
+--- a/SDL/SDLMain.cpp
++++ b/SDL/SDLMain.cpp
+@@ -2329,6 +2329,7 @@
+ 		if (!vulkanMayBeAvailable) {
+ 			fprintf(stderr, "Vulkan is not available, switching to OpenGL.\n");
+ 			g_Config.iGPUBackend = (int)GPUBackend::OPENGL;
++			g_Config.DoNotSaveSetting(&g_Config.iGPUBackend);
+ 		} else {
+ 			fallbackGPUBackend = (int)GPUBackend::OPENGL;
+ 		}
+@@ -2465,6 +2466,7 @@
+ 			}
+ 			RestoreDisplayFromVulkan();
+ 			g_Config.iGPUBackend = fallbackGPUBackend;
++			g_Config.DoNotSaveSetting(&g_Config.iGPUBackend);
+ 			error_message.clear();
+ 			if (!initializeBackend((GPUBackend)g_Config.iGPUBackend, &graphicsContext, &error_message)) {
+ 				fprintf(stderr, "Fallback failed: %s\n", error_message.c_str());
+--- a/UI/DevScreens.cpp
++++ b/UI/DevScreens.cpp
+@@ -1044,6 +1044,7 @@
+ }
+ 
+ void TouchTestScreen::OnRenderingBackend(UI::EventParams &e) {
++	g_Config.SaveSettingAgain(&g_Config.iGPUBackend);
+ 	// Picking the one that's running comes here too.
+ 	if (g_Config.iGPUBackend == (int)GetGPUBackend()) {
+ 		return;
+--- a/UI/NativeApp.cpp
++++ b/UI/NativeApp.cpp
+@@ -627,6 +627,7 @@
+ 		// This is the expected path.
+ 		std::string param = GPUBackendToString((GPUBackend)lastBackend) + " -> " + GPUBackendToString((GPUBackend)g_Config.iGPUBackend);
+ 		System_GraphicsBackendFailedAlert(param);
++		g_Config.DoNotSaveSetting(&g_Config.iGPUBackend);
+ 		INFO_LOG(Log::Loader, "Failed graphics backend switched from %s (%d to %d)", param.c_str(), lastBackend, g_Config.iGPUBackend);
+ 	} else {
+ 		WARN_LOG(Log::Loader, "Did not switch failed backend! %d", g_Config.iGPUBackend);
+@@ -2145,6 +2146,7 @@
+ 
+ void NativeShutdown() {
+ 	INFO_LOG(Log::System, "NativeShutdown begin");
++	ClearFailedGPUBackends();
+ 	ClearAchievementsHostOverride();
+ 	g_nativeMainThreadReady = false;
+ 
+--- a/UI/Settings/GraphicsPage.cpp
++++ b/UI/Settings/GraphicsPage.cpp
+@@ -82,10 +82,14 @@
+ }
+ 
+ static void OnRenderingBackend(SettingsPageHost *host) {
++	const bool wasNotSaved = g_Config.SaveSettingAgain(&g_Config.iGPUBackend);
+ 	// It only makes sense to show the restart prompt if the backend was actually changed.
+ 	if (g_Config.iGPUBackend != (int)GetGPUBackend()) {
+-		host->RestartOrDo([]() {
++		host->RestartOrDo([wasNotSaved]() {
+ 			g_Config.iGPUBackend = (int)GetGPUBackend();
++			if (wasNotSaved) {
++				g_Config.DoNotSaveSetting(&g_Config.iGPUBackend);
++			}
+ 		});
+ 	}
+ }

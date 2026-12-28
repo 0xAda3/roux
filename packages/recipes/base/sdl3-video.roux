@@ -32,7 +32,7 @@ case "${ROUX_SDL_VIDEO:-kmsdrm}" in
 			--buildtype=release -Dlibdrm=false -Dlibrga_demo=false
 		ninja_build -C "$OBJ/rga"
 		DESTDIR="$OBJ/rga-install" ninja -C "$OBJ/rga" install
-		sdl3_video_configure -DSDL_KMSDRM=ON -DSDL_KMSDRM_SHARED=ON -DSDL_KMSDRM_RGA=ON -DSDL_OFFSCREEN=ON \
+		sdl3_video_configure -DSDL_KMSDRM=ON -DSDL_KMSDRM_SHARED=ON -DSDL_KMSDRM_RGA=ON -DSDL_OFFSCREEN=ON -DSDL_VULKAN=ON \
 			-DCMAKE_C_FLAGS="${CFLAGS:-} -I$OBJ/rga-install/usr/include" \
 			-DCMAKE_REQUIRED_INCLUDES="$OBJ/rga-install/usr/include" \
 			-DCMAKE_SHARED_LINKER_FLAGS="${LDFLAGS:-} -L$OBJ/rga-install/usr/lib -Wl,-rpath-link,$OBJ/rga-install/usr/lib"

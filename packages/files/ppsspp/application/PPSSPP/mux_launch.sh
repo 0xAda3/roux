@@ -20,7 +20,7 @@ RESET_GRAPHICS_BACKEND() {
 case "$(GET_VAR "device" "board/name")" in
 	rg-vita*)
 		export SDL_KMSDRM_ORIENTATION=3
-		export PPSSPP_DISPLAY_ROTATION=270
+		export MUOS_VULKAN_ROTATE_DISABLE=1
 		;;
 	mgx* | tui*)
 		# Prevent blackscreen due to "an issue with the ordering of the RGBA 8888 or something like that" (acmeplus 2025)
