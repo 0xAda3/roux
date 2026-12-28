@@ -7,7 +7,7 @@ HAVE="$(cat /opt/muos/config/system/version)"
 DEVICE="$(cat /opt/muos/device/config/board/name)"
 HOLD="/opt/muos/update/hold"
 KEEP="/opt/muxtmp"
-INIT="$(readlink -f /proc/1/exe)"
+IN_USE=" $(readlink -f /proc/1/exe) $(cat /sys/block/loop*/loop/backing_file 2>/dev/null | tr '\n' ' ')"
 MACHINE="$(uname -m)"
 case "$MACHINE" in armv*) MACHINE=arm ;; esac
 
@@ -26,7 +26,7 @@ REFUSE() {
 
 PLACE() {
 	mkdir -p "${2%/*}" && mv -f "$1" "$2.update" || return 1
-	[ "$2" != "$INIT" ] || { mkdir -p "$KEEP" && ln -f "$2" "$KEEP/init"; }
+	case "$IN_USE" in *" $2 "*) mkdir -p "$KEEP" && ln -f "$2" "$KEEP/${2##*/}" ;; esac
 	case "$2" in
 		/mnt/*) /opt/muos/script/system/replace.sh "$2.update" "$2" ;;
 		*) mv -f "$2.update" "$2" ;;

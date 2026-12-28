@@ -123,7 +123,8 @@
     "max_path": "",
     "path_clock": "",
     "powersave_boost": "",
-    "reset_backend": ""
+    "reset_backend": "",
+    "slow_readback": ""
   },
   "led": {
     "backend": "",

@@ -81,7 +81,7 @@ diff -ruN a/src/dynapi/SDL_dynapi.sym b/src/dynapi/SDL_dynapi.sym
 diff -ruN a/src/video/mali-fbdev/SDL_maliopengles.c b/src/video/mali-fbdev/SDL_maliopengles.c
 --- a/src/video/mali-fbdev/SDL_maliopengles.c	1970-01-01 10:00:00.000000000 +1000
 +++ b/src/video/mali-fbdev/SDL_maliopengles.c	2026-12-17 21:44:26.264478290 +1000
-@@ -0,0 +1,456 @@
+@@ -0,0 +1,461 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
@@ -450,7 +450,12 @@ diff -ruN a/src/video/mali-fbdev/SDL_maliopengles.c b/src/video/mali-fbdev/SDL_m
 +    static void (APIENTRY *next_bind)(GLenum, GLuint) = NULL;
 +
 +    if (!next_bind) {
++        SDL_VideoDevice *device = SDL_GetVideoDevice();
++
 +        *(void **)&next_bind = dlsym(RTLD_NEXT, "glBindFramebuffer");
++        if (!next_bind && device) {
++            next_bind = (void (APIENTRY *)(GLenum, GLuint))SDL_EGL_GetProcAddressInternal(device, "glBindFramebuffer");
++        }
 +        if (!next_bind) {
 +            return;
 +        }

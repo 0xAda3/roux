@@ -27,7 +27,8 @@
     "up_threshold": "/sys/devices/system/cpu/cpufreq/ondemand/up_threshold"
   },
   "gpu": {
-    "path_clock": "/sys/kernel/debug/clk/pll_gpu/clk_rate"
+    "path_clock": "/sys/kernel/debug/clk/pll_gpu/clk_rate",
+    "slow_readback": 1
   },
   "led": {
     "low": "/sys/class/power_supply/axp2202-battery/lowpwr_led",

@@ -1,0 +1,28 @@
+The core took any driver with EGL images for Android and left the texture it
+copies the game's picture into without memory, so every copy failed. Games that
+read the picture back from memory got nothing.
+
+Copying is slow on OpenGL ES 2, so it is now off unless somebody turns it on.
+
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
+@@ -232,7 +232,7 @@
+ 
+ 	eglImageFramebuffer = eglImage && !isGLES2;
+ 
+-#ifdef WEBOS
++#ifndef OS_ANDROID
+ 	eglImage = false;
+ 	eglImageFramebuffer = false;
+ #endif
+--- a/libretro/libretro_core_options.h
++++ b/libretro/libretro_core_options.h
+@@ -358,7 +358,7 @@
+ #ifndef HAVE_OPENGLES2
+         "Async"
+ #else
+-        "Sync"
++        "Off"
+ #endif // HAVE_OPENGLES2
+     },
+     {
