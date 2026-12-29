@@ -86,6 +86,7 @@ frontend
 -sdl-sound
 -sdl-ttf
 -libusb
+-cairo
 -pixman
 -libplacebo
 -json-c

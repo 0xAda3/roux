@@ -60,6 +60,7 @@ python3
 dejavu
 liberation
 fontconfig
+cairo
 util-linux
 kmod
 libnl

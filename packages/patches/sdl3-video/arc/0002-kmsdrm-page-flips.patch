@@ -1,0 +1,16 @@
+Show pictures with page flips by default.
+
+On the RK3566 the screen falls behind what a program has drawn, and atomic commits are the likely
+reason. SDL2 has always used page flips here. SDL_KMSDRM_ATOMIC=1 brings atomic commits back.
+
+--- a/src/video/kmsdrm/SDL_kmsdrmvideo.c
++++ b/src/video/kmsdrm/SDL_kmsdrmvideo.c
+@@ -1419,7 +1419,7 @@
+ 
+ static bool set_client_atomic_caps(int fd)
+ {
+-    if (!SDL_GetHintBoolean(SDL_HINT_KMSDRM_ATOMIC, true)) {
++    if (!SDL_GetHintBoolean(SDL_HINT_KMSDRM_ATOMIC, false)) {
+         return false;  // emergency escape hatch.
+     } else if (KMSDRM_drmSetClientCap(fd, DRM_CLIENT_CAP_ATOMIC, 1)) {
+         return false;  // no atomic modesetting support.

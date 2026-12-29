@@ -21,6 +21,6 @@ In `platform.conf`:
 | `PLATFORM_VULKAN`     | `yes` or `no`, by the vendor GPU driver         |
 | `PLATFORM_CEDAR`      | `yes` to ship the Allwinner Cedar video runtime |
 | `PLATFORM_LIB32`      | `yes` for 32-bit libraries, `mugl` for GLES too |
-| `PLATFORM_PACK`       | Pack compression, `lz4` when unset, or `zstd`   |
+| `PLATFORM_PACK`       | Pack compression: `lz4`, `zstd` or `gzip`       |
 | `PLATFORM_XTOOL`      | Name of the toolchain `./roux xtool` writes     |
 | `PLATFORM_XTOOL_TUNE` | CPU that toolchain is tuned for                 |

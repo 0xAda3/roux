@@ -11,7 +11,7 @@ ROUX_BASE_EDIT() {
 }
 
 ROUX_BASE_PRINT() {
-	ROUX_BP_SUM=$(find "$1" -maxdepth 1 -type f -print | LC_ALL=C sort | xargs sha256sum | sed "s#  $1/#  #" | sha256sum)
+	ROUX_BP_SUM=$(find "$1" "$ROUX_BASE_TOOL" -maxdepth 1 -type f -print | LC_ALL=C sort | xargs sha256sum | sed 's#  .*/#  #' | sha256sum)
 	printf '%s' "${ROUX_BP_SUM%% *}"
 }
 

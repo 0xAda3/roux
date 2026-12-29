@@ -1,0 +1,660 @@
+KMSDRM: rotate output with librga
+
+Port of the SDL2 RGA patches (0002 to 0005, 0008, 0011 and 0012) to SDL3.
+The connector orientation comes from SDL_KMSDRM_ORIENTATION, then
+fbcon=rotate in /proc/cmdline, then the panel orientation property.
+Rotated windows report the turned size, render into a GBM surface of that
+size and librga turns each frame into a scanout buffer. Rotated output
+uses the legacy page flip path and forced vsync. The cursor image and
+position follow the rotation, and touch input falls back to the keyboard
+focus window and reports as the system mouse.
+
+diff -ruN a/cmake/sdlchecks.cmake d/cmake/sdlchecks.cmake
+--- a/cmake/sdlchecks.cmake	2026-10-30 03:04:11.000000000 +1000
++++ d/cmake/sdlchecks.cmake	2026-12-17 21:55:19.380597875 +1000
+@@ -1420,6 +1420,15 @@
+         sdl_link_dependency(kmsdrm-libdrm LIBS PkgConfig::PC_LIBDRM PKG_CONFIG_PREFIX PC_LIBDRM PKG_CONFIG_SPECS ${PKG_CONFIG_LIBDRM_SPEC})
+         sdl_link_dependency(kmsdrm-gbm LIBS PkgConfig::PC_GBM PKG_CONFIG_PREFIX PC_GBM PKG_CONFIG_SPECS ${PKG_CONFIG_GBM_SPEC})
+       endif()
++      if(SDL_KMSDRM_RGA)
++        check_include_file("rga/RgaApi.h" HAVE_RGA_RGAAPI_H)
++        if(NOT HAVE_RGA_RGAAPI_H)
++          message(FATAL_ERROR "SDL_KMSDRM_RGA needs rga/RgaApi.h")
++        endif()
++        set(SDL_VIDEO_DRIVER_KMSDRM_RGA 1)
++        set(HAVE_KMSDRM_RGA TRUE)
++        sdl_link_dependency(kmsdrm-rga LIBS rga)
++      endif()
+     endif()
+   endif()
+ endmacro()
+diff -ruN a/CMakeLists.txt d/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-01 10:09:21.000000000 +1000
++++ d/CMakeLists.txt	2026-12-17 21:48:40.440859878 +1000
+@@ -361,6 +361,7 @@
+ dep_option(SDL_RENDER_D3D12        "Enable the Direct3D 12 render driver" ON "SDL_RENDER;SDL_DIRECTX" OFF)
+ dep_option(SDL_RENDER_METAL        "Enable the Metal render driver" ON "SDL_RENDER;APPLE" OFF)
+ dep_option(SDL_RENDER_GPU          "Enable the SDL_GPU render driver" ON "SDL_RENDER;SDL_GPU" OFF)
++dep_option(SDL_KMSDRM_RGA          "Rotate KMSDRM output with Rockchip librga" OFF "SDL_KMSDRM" OFF)
+ dep_option(SDL_VIVANTE             "Use Vivante EGL video driver" ON "${UNIX_SYS};SDL_CPU_ARM32" OFF)
+ dep_option(SDL_VULKAN              "Enable Vulkan support" ON "SDL_VIDEO;ANDROID OR APPLE OR LINUX OR FREEBSD OR OPENBSD OR WINDOWS" OFF)
+ dep_option(SDL_RENDER_VULKAN       "Enable the Vulkan render driver" ON "SDL_RENDER;SDL_VULKAN" OFF)
+diff -ruN a/include/build_config/SDL_build_config.h.cmake d/include/build_config/SDL_build_config.h.cmake
+--- a/include/build_config/SDL_build_config.h.cmake	2026-10-30 03:04:11.000000000 +1000
++++ d/include/build_config/SDL_build_config.h.cmake	2026-12-17 21:48:54.978996098 +1000
+@@ -416,6 +416,7 @@
+ #cmakedefine SDL_VIDEO_DRIVER_RPI 1
+ #cmakedefine SDL_VIDEO_DRIVER_UIKIT 1
+ #cmakedefine SDL_VIDEO_DRIVER_VITA 1
++#cmakedefine SDL_VIDEO_DRIVER_KMSDRM_RGA 1
+ #cmakedefine SDL_VIDEO_DRIVER_VIVANTE 1
+ #cmakedefine SDL_VIDEO_DRIVER_VIVANTE_VDK 1
+ #cmakedefine SDL_VIDEO_DRIVER_OPENVR 1
+diff -ruN a/src/events/SDL_touch.c d/src/events/SDL_touch.c
+--- a/src/events/SDL_touch.c	2026-01-02 03:48:19.000000000 +1000
++++ d/src/events/SDL_touch.c	2026-12-17 21:52:44.892150344 +1000
+@@ -354,6 +354,10 @@
+ 
+         SDL_Mouse *mouse = SDL_GetMouse();
+ 
++        if (!window) {
++            window = SDL_GetKeyboardFocus();
++        }
++
+         // SDL_HINT_TOUCH_MOUSE_EVENTS: controlling whether touch events should generate synthetic mouse events
+         // SDL_HINT_VITA_TOUCH_MOUSE_DEVICE: controlling which touchpad should generate synthetic mouse events, PSVita-only
+         {
+@@ -381,12 +385,12 @@
+                                 if (pos_y > (float)(window->h - 1)) {
+                                     pos_y = (float)(window->h - 1);
+                                 }
+-                                SDL_SendMouseMotion(timestamp, window, SDL_TOUCH_MOUSEID, false, pos_x, pos_y);
+-                                SDL_SendMouseButton(timestamp, window, SDL_TOUCH_MOUSEID, SDL_BUTTON_LEFT, true);
++                                SDL_SendMouseMotion(timestamp, window, SDL_GLOBAL_MOUSE_ID, false, pos_x, pos_y);
++                                SDL_SendMouseButton(timestamp, window, SDL_GLOBAL_MOUSE_ID, SDL_BUTTON_LEFT, true);
+                             }
+                         } else {
+                             if (finger_touching == true && track_touchid == id && track_fingerid == fingerid) {
+-                                SDL_SendMouseButton(timestamp, window, SDL_TOUCH_MOUSEID, SDL_BUTTON_LEFT, false);
++                                SDL_SendMouseButton(timestamp, window, SDL_GLOBAL_MOUSE_ID, SDL_BUTTON_LEFT, false);
+                             }
+                         }
+                     }
+@@ -487,6 +491,10 @@
+ 
+         SDL_Mouse *mouse = SDL_GetMouse();
+ 
++        if (!window) {
++            window = SDL_GetKeyboardFocus();
++        }
++
+         // SDL_HINT_TOUCH_MOUSE_EVENTS: controlling whether touch events should generate synthetic mouse events
+         {
+             if ((id != SDL_MOUSE_TOUCHID) && (id != SDL_PEN_TOUCHID)) {
+@@ -507,7 +515,7 @@
+                             if (pos_y > (float)(window->h - 1)) {
+                                 pos_y = (float)(window->h - 1);
+                             }
+-                            SDL_SendMouseMotion(timestamp, window, SDL_TOUCH_MOUSEID, false, pos_x, pos_y);
++                            SDL_SendMouseMotion(timestamp, window, SDL_GLOBAL_MOUSE_ID, false, pos_x, pos_y);
+                         }
+                     }
+                 }
+diff -ruN a/src/video/kmsdrm/SDL_kmsdrmmouse.c d/src/video/kmsdrm/SDL_kmsdrmmouse.c
+--- a/src/video/kmsdrm/SDL_kmsdrmmouse.c	2026-04-03 13:03:43.000000000 +1000
++++ d/src/video/kmsdrm/SDL_kmsdrmmouse.c	2026-12-17 21:52:07.554800501 +1000
+@@ -128,6 +128,12 @@
+                                                GBM_FORMAT_ARGB8888, GBM_BO_USE_CURSOR | GBM_BO_USE_WRITE | GBM_BO_USE_LINEAR);
+ 
+     if (!dispdata->cursor_bo) {
++        dispdata->cursor_bo = KMSDRM_gbm_bo_create(viddata->gbm_dev,
++                                                   dispdata->cursor_w, dispdata->cursor_h,
++                                                   GBM_FORMAT_ARGB8888, GBM_BO_USE_CURSOR | GBM_BO_USE_WRITE);
++    }
++
++    if (!dispdata->cursor_bo) {
+         return SDL_SetError("Could not create GBM cursor BO");
+     }
+ 
+@@ -199,9 +205,35 @@
+     }
+ 
+     // Copy from the cursor buffer to a buffer that we can dump to the GBM BO.
+-    for (i = 0; i < curdata->h; i++) {
+-        src_row = &((uint8_t *)curdata->buffer)[i * curdata->w * 4];
+-        SDL_memcpy(ready_buffer + (i * bo_stride), src_row, (size_t)4 * curdata->w);
++    if (dispdata->orientation == 0) {
++        for (i = 0; i < curdata->h; i++) {
++            src_row = &((uint8_t *)curdata->buffer)[i * curdata->w * 4];
++            SDL_memcpy(ready_buffer + (i * bo_stride), src_row, (size_t)4 * curdata->w);
++        }
++    } else {
++        const uint32_t *src = (const uint32_t *)curdata->buffer;
++        for (i = 0; i < curdata->h; i++) {
++            for (int j = 0; j < curdata->w; j++) {
++                int x, y;
++                switch (dispdata->orientation) {
++                case 1:
++                    x = curdata->h - i - 1;
++                    y = j;
++                    break;
++                case 2:
++                    x = curdata->w - j - 1;
++                    y = curdata->h - i - 1;
++                    break;
++                default:
++                    x = i;
++                    y = curdata->w - j - 1;
++                    break;
++                }
++                if (x < (int)dispdata->cursor_w && y < (int)dispdata->cursor_h) {
++                    *(uint32_t *)(ready_buffer + (y * bo_stride) + (x * 4)) = src[i * curdata->w + j];
++                }
++            }
++        }
+     }
+ 
+     // Dump the cursor buffer to our GBM BO.
+@@ -393,6 +425,29 @@
+     }
+ }
+ 
++static void KMSDRM_RotateCursorPosition(const SDL_DisplayData *dispdata, const SDL_CursorData *curdata, int *x, int *y)
++{
++    const int lx = *x;
++    const int ly = *y;
++
++    switch (dispdata->orientation) {
++    case 1:
++        *x = dispdata->mode.hdisplay - curdata->h - ly;
++        *y = lx;
++        break;
++    case 2:
++        *x = dispdata->mode.hdisplay - curdata->w - lx;
++        *y = dispdata->mode.vdisplay - curdata->h - ly;
++        break;
++    case 3:
++        *x = ly;
++        *y = dispdata->mode.vdisplay - curdata->w - lx;
++        break;
++    default:
++        break;
++    }
++}
++
+ static bool KMSDRM_WarpMouseGlobal(float x, float y)
+ {
+     SDL_Mouse *mouse = SDL_GetMouse();
+@@ -408,11 +463,14 @@
+         if (dispdata->cursor_bo) {
+             SDL_VideoDevice *dev = SDL_GetVideoDevice();
+             SDL_VideoData *viddata = dev->internal;
++            const SDL_CursorData *curdata = (const SDL_CursorData *) mouse->cur_cursor->internal;
++            int cx = (int)x;
++            int cy = (int)y;
++            KMSDRM_RotateCursorPosition(dispdata, curdata, &cx, &cy);
+             if (USE_ATOMIC_CURSOR && viddata->is_atomic) {
+-                const SDL_CursorData *curdata = (const SDL_CursorData *) mouse->cur_cursor->internal;
+-                drm_atomic_movecursor(dispdata, curdata, (uint16_t) (int) x, (uint16_t) (int) y);
++                drm_atomic_movecursor(dispdata, curdata, (uint16_t) cx, (uint16_t) cy);
+             } else {
+-                const int rc = KMSDRM_drmModeMoveCursor(dispdata->cursor_bo_drm_fd, dispdata->crtc.crtc->crtc_id, (int)x, (int)y);
++                const int rc = KMSDRM_drmModeMoveCursor(dispdata->cursor_bo_drm_fd, dispdata->crtc.crtc->crtc_id, cx, cy);
+                 if (rc < 0) {
+                     return SDL_SetError("drmModeMoveCursor() failed: %s", strerror(-rc));
+                 }
+@@ -475,6 +533,11 @@
+             return SDL_SetError("Cursor not initialized properly.");
+         }
+ 
++        const SDL_CursorData *curdata = (const SDL_CursorData *) mouse->cur_cursor->internal;
++        int cx = (int)mouse->x;
++        int cy = (int)mouse->y;
++        KMSDRM_RotateCursorPosition(dispdata, curdata, &cx, &cy);
++
+         if (USE_ATOMIC_CURSOR && viddata->is_atomic) {
+             /* !!! FIXME: Some programs expect cursor movement even while they don't do SwapWindow() calls,
+                and since we ride on the atomic_commit() in SwapWindow() for cursor movement,
+@@ -482,10 +545,9 @@
+                for each cursor movement request, but it cripples the movement to 30FPS,
+                so a future solution is needed. SDLPoP "QUIT?" menu is an example of this
+                situation. */
+-            const SDL_CursorData *curdata = (const SDL_CursorData *) mouse->cur_cursor->internal;
+-            drm_atomic_movecursor(dispdata, curdata, (uint16_t) (int) mouse->x, (uint16_t) (int) mouse->y);
++            drm_atomic_movecursor(dispdata, curdata, (uint16_t) cx, (uint16_t) cy);
+         } else {
+-            const int rc = KMSDRM_drmModeMoveCursor(dispdata->cursor_bo_drm_fd, dispdata->crtc.crtc->crtc_id, (int)mouse->x, (int)mouse->y);
++            const int rc = KMSDRM_drmModeMoveCursor(dispdata->cursor_bo_drm_fd, dispdata->crtc.crtc->crtc_id, cx, cy);
+             if (rc < 0) {
+                 return SDL_SetError("drmModeMoveCursor() failed: %s", strerror(-rc));
+             }
+diff -ruN a/src/video/kmsdrm/SDL_kmsdrmopengles.c d/src/video/kmsdrm/SDL_kmsdrmopengles.c
+--- a/src/video/kmsdrm/SDL_kmsdrmopengles.c	2026-10-13 06:12:11.000000000 +1000
++++ d/src/video/kmsdrm/SDL_kmsdrmopengles.c	2026-12-17 21:51:27.335423653 +1000
+@@ -89,6 +89,9 @@
+         return SDL_SetError("EGL not initialized");
+     }
+ 
++#ifdef SDL_VIDEO_DRIVER_KMSDRM_RGA
++    interval = 1;
++#endif
+     if (interval == 0 || interval == 1) {
+         _this->egl_data->egl_swapinterval = interval;
+     } else {
+@@ -435,7 +438,11 @@
+     }
+ 
+     // Get an actual usable fb for the next front buffer.
++#ifdef SDL_VIDEO_DRIVER_KMSDRM_RGA
++    fb_info = KMSDRM_FBFromBO(_this, KMSDRM_RGARotate(_this, window, windata->next_bo));
++#else
+     fb_info = KMSDRM_FBFromBO(_this, windata->next_bo);
++#endif
+     if (!fb_info) {
+         return SDL_SetError("Could not get a framebuffer");
+     }
+@@ -509,7 +516,13 @@
+ 
+     if (windata->swap_window == NULL) {
+         SDL_VideoData *viddata = _this->internal;
+-        if (viddata->is_atomic) {
++        bool use_atomic = viddata->is_atomic;
++#ifdef SDL_VIDEO_DRIVER_KMSDRM_RGA
++        if (SDL_GetDisplayDriverDataForWindow(window)->orientation != 0) {
++            use_atomic = false;
++        }
++#endif
++        if (use_atomic) {
+             // We want the fenced version by default, but it needs extensions.
+             if ( (SDL_GetHintBoolean(SDL_HINT_VIDEO_DOUBLE_BUFFER, false)) || (!SDL_EGL_HasExtension(_this, SDL_EGL_DISPLAY_EXTENSION, "EGL_ANDROID_native_fence_sync")) ) {
+                 windata->swap_window = KMSDRM_GLES_SwapWindowDoubleBuffered;
+diff -ruN a/src/video/kmsdrm/SDL_kmsdrmsym.h d/src/video/kmsdrm/SDL_kmsdrmsym.h
+--- a/src/video/kmsdrm/SDL_kmsdrmsym.h	2026-01-02 03:48:19.000000000 +1000
++++ d/src/video/kmsdrm/SDL_kmsdrmsym.h	2026-12-17 21:48:54.980996116 +1000
+@@ -113,6 +113,7 @@
+ SDL_KMSDRM_SYM(unsigned int,gbm_bo_get_width,(struct gbm_bo *bo))
+ SDL_KMSDRM_SYM(unsigned int,gbm_bo_get_height,(struct gbm_bo *bo))
+ SDL_KMSDRM_SYM(uint32_t,gbm_bo_get_stride,(struct gbm_bo *bo))
++SDL_KMSDRM_SYM(int,gbm_bo_get_fd,(struct gbm_bo *bo))
+ SDL_KMSDRM_SYM(uint32_t,gbm_bo_get_format,(struct gbm_bo *bo))
+ SDL_KMSDRM_SYM(union gbm_bo_handle,gbm_bo_get_handle,(struct gbm_bo *bo))
+ SDL_KMSDRM_SYM(int,gbm_bo_write,(struct gbm_bo *bo, const void *buf, size_t count))
+diff -ruN a/src/video/kmsdrm/SDL_kmsdrmvideo.c d/src/video/kmsdrm/SDL_kmsdrmvideo.c
+--- a/src/video/kmsdrm/SDL_kmsdrmvideo.c	2026-11-28 07:44:18.000000000 +1000
++++ d/src/video/kmsdrm/SDL_kmsdrmvideo.c	2026-12-17 21:51:27.300423325 +1000
+@@ -1104,6 +1104,201 @@
+ 
+ /* Gets a DRM connector, builds an SDL_Display with it, and adds it to the
+    list of SDL Displays in _this->displays[]  */
++#ifdef SDL_VIDEO_DRIVER_KMSDRM_RGA
++#ifndef DRM_MODE_PANEL_ORIENTATION_NORMAL
++#define DRM_MODE_PANEL_ORIENTATION_NORMAL 0
++#define DRM_MODE_PANEL_ORIENTATION_BOTTOM_UP 1
++#define DRM_MODE_PANEL_ORIENTATION_LEFT_UP 2
++#define DRM_MODE_PANEL_ORIENTATION_RIGHT_UP 3
++#endif
++
++static int KMSDRM_GetFbconRotation(void)
++{
++    char cmdline[4096];
++    const char *p;
++    int rotation = -1;
++    FILE *fp = fopen("/proc/cmdline", "r");
++
++    if (!fp) {
++        return -1;
++    }
++
++    if (fgets(cmdline, sizeof(cmdline), fp)) {
++        p = SDL_strstr(cmdline, "fbcon=rotate:");
++        if (p) {
++            rotation = SDL_clamp(SDL_atoi(p + SDL_strlen("fbcon=rotate:")), 0, 3);
++        }
++    }
++
++    fclose(fp);
++    return rotation;
++}
++
++static int KMSDRM_ConnectorGetOrientation(int drm_fd, uint32_t connector_id)
++{
++    const char *override = SDL_getenv("SDL_KMSDRM_ORIENTATION");
++    drmModeObjectPropertiesPtr props;
++    uint64_t orientation = DRM_MODE_PANEL_ORIENTATION_NORMAL;
++    int fbcon_rotation;
++    uint32_t i;
++
++    if (override && *override) {
++        return SDL_clamp(SDL_atoi(override), 0, 3);
++    }
++
++    fbcon_rotation = KMSDRM_GetFbconRotation();
++    if (fbcon_rotation >= 0) {
++        return fbcon_rotation;
++    }
++
++    props = KMSDRM_drmModeObjectGetProperties(drm_fd, connector_id, DRM_MODE_OBJECT_CONNECTOR);
++    if (!props) {
++        return 0;
++    }
++
++    for (i = 0; i < props->count_props; ++i) {
++        drmModePropertyPtr prop = KMSDRM_drmModeGetProperty(drm_fd, props->props[i]);
++        if (!prop) {
++            continue;
++        }
++        if (SDL_strcasecmp(prop->name, "panel orientation") == 0) {
++            orientation = props->prop_values[i];
++            KMSDRM_drmModeFreeProperty(prop);
++            break;
++        }
++        KMSDRM_drmModeFreeProperty(prop);
++    }
++
++    KMSDRM_drmModeFreeObjectProperties(props);
++
++    switch (orientation) {
++    case DRM_MODE_PANEL_ORIENTATION_BOTTOM_UP:
++        return 2;
++    case DRM_MODE_PANEL_ORIENTATION_LEFT_UP:
++        return 1;
++    case DRM_MODE_PANEL_ORIENTATION_RIGHT_UP:
++        return 3;
++    default:
++        return 0;
++    }
++}
++
++static void KMSDRM_RGADestroyBuffers(SDL_WindowData *windata)
++{
++    if (!windata->rga_active) {
++        return;
++    }
++
++    for (int i = 0; i < RGA_BUFFERS_MAX; ++i) {
++        if (windata->rga_buffer_prime_fds[i] >= 0) {
++            close(windata->rga_buffer_prime_fds[i]);
++            windata->rga_buffer_prime_fds[i] = -1;
++        }
++        if (windata->rga_buffers[i]) {
++            KMSDRM_gbm_bo_destroy(windata->rga_buffers[i]);
++            windata->rga_buffers[i] = NULL;
++        }
++    }
++    if (windata->rga_src_fd >= 0) {
++        close(windata->rga_src_fd);
++        windata->rga_src_fd = -1;
++    }
++
++    c_RkRgaDeInit();
++    windata->rga_active = false;
++}
++
++static bool KMSDRM_RGACreateBuffers(SDL_VideoDevice *_this, SDL_Window *window)
++{
++    SDL_VideoData *viddata = _this->internal;
++    SDL_WindowData *windata = window->internal;
++    SDL_DisplayData *dispdata = SDL_GetDisplayDriverDataForWindow(window);
++    const int width = dispdata->mode.hdisplay;
++    const int height = dispdata->mode.vdisplay;
++
++    KMSDRM_RGADestroyBuffers(windata);
++
++    if (dispdata->orientation == 0) {
++        return true;
++    }
++
++    if (c_RkRgaInit() < 0) {
++        return SDL_SetError("Could not initialise librga");
++    }
++    windata->rga_active = true;
++    windata->rga_src_fd = -1;
++
++    for (int i = 0; i < RGA_BUFFERS_MAX; ++i) {
++        windata->rga_buffer_prime_fds[i] = -1;
++    }
++    for (int i = 0; i < RGA_BUFFERS_MAX; ++i) {
++        windata->rga_buffers[i] = KMSDRM_gbm_bo_create(viddata->gbm_dev, width, height,
++                                                       GBM_FORMAT_XRGB8888, GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING);
++        if (!windata->rga_buffers[i]) {
++            KMSDRM_RGADestroyBuffers(windata);
++            return SDL_SetError("Could not create GBM buffer for RGA rotation");
++        }
++        windata->rga_buffer_prime_fds[i] = KMSDRM_gbm_bo_get_fd(windata->rga_buffers[i]);
++    }
++    windata->rga_buffer_index = 0;
++
++    SDL_zero(windata->rga_src);
++    windata->rga_src.fd = -1;
++    windata->rga_src.mmuFlag = 1;
++    switch (dispdata->orientation) {
++    case 1:
++        windata->rga_src.rotation = HAL_TRANSFORM_ROT_90;
++        break;
++    case 2:
++        windata->rga_src.rotation = HAL_TRANSFORM_ROT_180;
++        break;
++    case 3:
++        windata->rga_src.rotation = HAL_TRANSFORM_ROT_270;
++        break;
++    default:
++        windata->rga_src.rotation = 0;
++        break;
++    }
++
++    SDL_zero(windata->rga_dst);
++    windata->rga_dst.fd = -1;
++    windata->rga_dst.mmuFlag = 1;
++    rga_set_rect(&windata->rga_dst.rect, 0, 0, width, height,
++                 KMSDRM_gbm_bo_get_stride(windata->rga_buffers[0]) / 4, height, RK_FORMAT_BGRA_8888);
++
++    return true;
++}
++
++struct gbm_bo *KMSDRM_RGARotate(SDL_VideoDevice *_this, SDL_Window *window, struct gbm_bo *bo)
++{
++    SDL_WindowData *windata = window->internal;
++    struct gbm_bo *dst;
++
++    if (!windata->rga_active) {
++        return bo;
++    }
++
++    if (windata->rga_src_fd >= 0) {
++        close(windata->rga_src_fd);
++    }
++    windata->rga_src_fd = KMSDRM_gbm_bo_get_fd(bo);
++    windata->rga_src.fd = windata->rga_src_fd;
++    rga_set_rect(&windata->rga_src.rect, 0, 0,
++                 KMSDRM_gbm_bo_get_width(bo), KMSDRM_gbm_bo_get_height(bo),
++                 KMSDRM_gbm_bo_get_stride(bo) / 4, KMSDRM_gbm_bo_get_height(bo), RK_FORMAT_BGRA_8888);
++
++    dst = windata->rga_buffers[windata->rga_buffer_index];
++    windata->rga_dst.fd = windata->rga_buffer_prime_fds[windata->rga_buffer_index];
++
++    if (c_RkRgaBlit(&windata->rga_src, &windata->rga_dst, NULL) < 0) {
++        SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "KMSDRM: RGA rotation blit failed");
++    }
++
++    windata->rga_buffer_index = (windata->rga_buffer_index + 1) % RGA_BUFFERS_MAX;
++    return dst;
++}
++#endif
++
+ static void KMSDRM_AddDisplay(SDL_VideoDevice *_this, drmModeConnector *conn, drmModeRes *resources)
+ {
+     SDL_VideoData *viddata = _this->internal;
+@@ -1329,8 +1524,16 @@
+     modedata->mode_index = mode_index;
+ 
+     display.internal = dispdata;
+-    display.desktop_mode.w = dispdata->mode.hdisplay;
+-    display.desktop_mode.h = dispdata->mode.vdisplay;
++#ifdef SDL_VIDEO_DRIVER_KMSDRM_RGA
++    dispdata->orientation = KMSDRM_ConnectorGetOrientation(viddata->drm_fd, conn->connector_id);
++#endif
++    if (dispdata->orientation & 1) {
++        display.desktop_mode.w = dispdata->mode.vdisplay;
++        display.desktop_mode.h = dispdata->mode.hdisplay;
++    } else {
++        display.desktop_mode.w = dispdata->mode.hdisplay;
++        display.desktop_mode.h = dispdata->mode.vdisplay;
++    }
+     CalculateRefreshRate(&dispdata->mode, &display.desktop_mode.refresh_rate_numerator, &display.desktop_mode.refresh_rate_denominator);
+     display.desktop_mode.format = SDL_PIXELFORMAT_ARGB8888;
+     display.desktop_mode.internal = modedata;
+@@ -1734,6 +1937,10 @@
+         KMSDRM_gbm_surface_destroy(windata->gs);
+         windata->gs = NULL;
+     }
++
++#ifdef SDL_VIDEO_DRIVER_KMSDRM_RGA
++    KMSDRM_RGADestroyBuffers(windata);
++#endif
+ }
+ 
+ static void KMSDRM_GetModeToSet(SDL_Window *window, drmModeModeInfo *out_mode)
+@@ -1770,7 +1977,11 @@
+        or SetWindowFullscreen, send a fake event for now since the actual
+        recreation is deferred */
+     KMSDRM_GetModeToSet(window, &mode);
+-    SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_RESIZED, mode.hdisplay, mode.vdisplay);
++    if (SDL_GetDisplayDriverDataForWindow(window)->orientation & 1) {
++        SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_RESIZED, mode.vdisplay, mode.hdisplay);
++    } else {
++        SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_RESIZED, mode.hdisplay, mode.vdisplay);
++    }
+ }
+ 
+ /* This determines the size of the fb, which comes from the GBM surface
+@@ -1825,6 +2036,11 @@
+     const uint32_t surface_flags = GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING;
+     for (int i = 0; i < SDL_arraysize(gbm_formats); i++) {
+         const uint32_t surface_fmt = gbm_formats[i].fmt;
++        int surface_w, surface_h;
++
++        if (dispdata->orientation != 0 && surface_fmt != GBM_FORMAT_ARGB8888 && surface_fmt != GBM_FORMAT_XRGB8888) {
++            continue;
++        }
+ 
+         //SDL_Log("KMSDRM: Trying format GBM_FORMAT_%s", gbm_formats[i].name);
+ 
+@@ -1843,10 +2059,18 @@
+          */
+         KMSDRM_GetModeToSet(window, &dispdata->mode);
+ 
+-        windata->gs = KMSDRM_gbm_surface_create(viddata->gbm_dev, dispdata->mode.hdisplay, dispdata->mode.vdisplay, surface_fmt, surface_flags);
++        if (dispdata->orientation & 1) {
++            surface_w = dispdata->mode.vdisplay;
++            surface_h = dispdata->mode.hdisplay;
++        } else {
++            surface_w = dispdata->mode.hdisplay;
++            surface_h = dispdata->mode.vdisplay;
++        }
++
++        windata->gs = KMSDRM_gbm_surface_create(viddata->gbm_dev, surface_w, surface_h, surface_fmt, surface_flags);
+         if (!windata->gs && errno == ENOSYS) {
+             // Try again without the scanout flags, needed on NVIDIA drivers
+-            windata->gs = KMSDRM_gbm_surface_create(viddata->gbm_dev, dispdata->mode.hdisplay, dispdata->mode.vdisplay, surface_fmt, 0);
++            windata->gs = KMSDRM_gbm_surface_create(viddata->gbm_dev, surface_w, surface_h, surface_fmt, 0);
+         }
+         if (!windata->gs) {
+             SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "KMSDRM: gbm_surface_create(GBM_FORMAT_%s) failed.", gbm_formats[i].name);
+@@ -1883,7 +2107,13 @@
+ 
+         result = true;
+ 
+-        SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_RESIZED, dispdata->mode.hdisplay, dispdata->mode.vdisplay);
++#ifdef SDL_VIDEO_DRIVER_KMSDRM_RGA
++        if (!KMSDRM_RGACreateBuffers(_this, window)) {
++            SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "KMSDRM: %s", SDL_GetError());
++        }
++#endif
++
++        SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_RESIZED, surface_w, surface_h);
+ 
+         break;
+     }
+@@ -2001,8 +2231,13 @@
+         }
+ 
+         SDL_zero(mode);
+-        mode.w = conn->modes[i].hdisplay;
+-        mode.h = conn->modes[i].vdisplay;
++        if (dispdata->orientation & 1) {
++            mode.w = conn->modes[i].vdisplay;
++            mode.h = conn->modes[i].hdisplay;
++        } else {
++            mode.w = conn->modes[i].hdisplay;
++            mode.h = conn->modes[i].vdisplay;
++        }
+         CalculateRefreshRate(&conn->modes[i], &mode.refresh_rate_numerator, &mode.refresh_rate_denominator);
+         mode.format = SDL_PIXELFORMAT_ARGB8888;
+         mode.internal = modedata;
+diff -ruN a/src/video/kmsdrm/SDL_kmsdrmvideo.h d/src/video/kmsdrm/SDL_kmsdrmvideo.h
+--- a/src/video/kmsdrm/SDL_kmsdrmvideo.h	2026-11-28 07:31:32.000000000 +1000
++++ d/src/video/kmsdrm/SDL_kmsdrmvideo.h	2026-12-17 21:49:31.072334287 +1000
+@@ -36,6 +36,12 @@
+ #include <EGL/egl.h>
+ #include <EGL/eglext.h>
+ 
++#ifdef SDL_VIDEO_DRIVER_KMSDRM_RGA
++#include <rga/RgaApi.h>
++
++#define RGA_BUFFERS_MAX 3
++#endif
++
+ #ifndef DRM_FORMAT_MOD_INVALID
+ #define DRM_FORMAT_MOD_INVALID 0x00ffffffffffffffULL
+ #endif
+@@ -156,6 +162,8 @@
+     EGLSyncKHR gpu_fence;
+ 
+     bool default_cursor_init;
++
++    int orientation;
+ };
+ 
+ struct SDL_WindowData
+@@ -179,6 +187,16 @@
+ 
+     /* This dictates what approach we'll use for SwapBuffers. */
+     bool (*swap_window)(SDL_VideoDevice *_this, SDL_Window *window);
++
++#ifdef SDL_VIDEO_DRIVER_KMSDRM_RGA
++    struct gbm_bo *rga_buffers[RGA_BUFFERS_MAX];
++    int rga_buffer_prime_fds[RGA_BUFFERS_MAX];
++    int rga_buffer_index;
++    int rga_src_fd;
++    bool rga_active;
++    rga_info_t rga_src;
++    rga_info_t rga_dst;
++#endif
+ };
+ 
+ typedef struct KMSDRM_FBInfo
+@@ -203,6 +221,9 @@
+ } KMSDRM_PlaneInfo;
+ 
+ // Helper functions
++#ifdef SDL_VIDEO_DRIVER_KMSDRM_RGA
++extern struct gbm_bo *KMSDRM_RGARotate(SDL_VideoDevice *_this, SDL_Window *window, struct gbm_bo *bo);
++#endif
+ extern bool KMSDRM_CreateSurfaces(SDL_VideoDevice *_this, SDL_Window *window);
+ extern KMSDRM_FBInfo *KMSDRM_FBFromBO(SDL_VideoDevice *_this, struct gbm_bo *bo);
+ extern KMSDRM_FBInfo *KMSDRM_FBFromBO2(SDL_VideoDevice *_this, struct gbm_bo *bo, int w, int h);
+diff -ruN a/src/video/SDL_egl.c d/src/video/SDL_egl.c
+--- a/src/video/SDL_egl.c	2026-03-21 02:28:14.000000000 +1000
++++ d/src/video/SDL_egl.c	2026-12-17 21:51:27.348423775 +1000
+@@ -1112,7 +1112,11 @@
+     }
+ 
+     // The default swap interval is 1, according to the spec, but SDL3's policy is to default vsync to off by default.
++#ifdef SDL_VIDEO_DRIVER_KMSDRM_RGA
++    _this->egl_data->egl_swapinterval = 1;
++#else
+     _this->egl_data->egl_swapinterval = 0;
++#endif
+ 
+     if (!SDL_EGL_MakeCurrent(_this, egl_surface, (SDL_GLContext)egl_context)) {
+         // Delete the context

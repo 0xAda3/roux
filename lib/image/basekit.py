@@ -135,6 +135,22 @@ GPT_ENTRIES = 128
 FAT_TYPES = {"01", "04", "06", "07", "0b", "0c", "0e"}
 BASIC_DATA = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7"
 LINUX_DATA = "0fc63daf-8483-4772-8e79-3d69d8477de4"
+EFI_SYSTEM = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+GPT_HIDDEN = 3 << 62
+MBR_HIDDEN = {"01": "11", "04": "14", "06": "16", "07": "17", "0b": "1b", "0c": "1c", "0e": "1e", "83": "93"}
+
+
+def hide_partitions(layout):
+    gpt = layout["gpt"]["scheme"] == "gpt"
+    for part in layout["partitions"]:
+        if part["number"] == layout["userdata"]:
+            if gpt:
+                part["type"], part["attributes"] = BASIC_DATA, 0
+        elif gpt:
+            part["type"] = EFI_SYSTEM
+            part["attributes"] |= GPT_HIDDEN
+        else:
+            part["type"] = MBR_HIDDEN.get(part["type"], part["type"])
 
 
 def convert_to_gpt(head, table, partitions, rootfs):
@@ -151,9 +167,9 @@ def convert_to_gpt(head, table, partitions, rootfs):
         if part is rootfs:
             label, kind = "rootfs", LINUX_DATA
         elif part is userdata:
-            label, kind = "ROMS", BASIC_DATA
+            label, kind = "roms", BASIC_DATA
         elif part["type"] in FAT_TYPES:
-            label, kind = "BOOT" if not any(p["label"] == "BOOT" for p in converted) else f"part{part['number']}", BASIC_DATA
+            label, kind = "boot" if not any(p["label"] == "boot" for p in converted) else f"part{part['number']}", BASIC_DATA
         else:
             label, kind = f"part{part['number']}", LINUX_DATA if part["type"] == "83" else BASIC_DATA
         converted.append({
@@ -188,6 +204,11 @@ def convert_to_gpt(head, table, partitions, rootfs):
         "header_tail": "",
     }
     return gpt, converted
+
+
+def set_label(part, label):
+    part["label"] = label
+    part["label_raw"] = label.encode("utf-16-le").ljust(72, b"\0").hex()
 
 
 def by_key(partitions, key):
@@ -228,10 +249,6 @@ def has_data(source, start, end):
 def split(image, kit, rootfs_key="rootfs", clean=True, keep_mbr=False):
     table, partitions = read_table(image)
     rootfs = by_key(partitions, rootfs_key)
-    relabel = table["scheme"] == "gpt" and rootfs["label"].lower() != "rootfs"
-    if relabel:
-        rootfs["label"] = "rootfs"
-        rootfs["label_raw"] = "rootfs".encode("utf-16-le").ljust(72, b"\0").hex()
     after = [part for part in partitions if part["first_lba"] > rootfs["first_lba"]]
     if not after:
         if table["scheme"] != "mbr" or len(partitions) == 4:
@@ -242,6 +259,10 @@ def split(image, kit, rootfs_key="rootfs", clean=True, keep_mbr=False):
                            "first_lba": start, "last_lba": start + 8191, "entry": None})
         after = [partitions[-1]]
     userdata = max(after, key=lambda part: part["first_lba"])
+    relabel = table["scheme"] == "gpt" and (rootfs["label"], userdata["label"]) != ("rootfs", "roms")
+    if relabel:
+        set_label(rootfs, "rootfs")
+        set_label(userdata, "roms")
     head_end = rootfs["first_lba"] * SECTOR
     converted_from = None
     work = kit + ".work"
@@ -264,7 +285,7 @@ def split(image, kit, rootfs_key="rootfs", clean=True, keep_mbr=False):
             converted_from = "mbr"
             table, partitions = result
             rootfs = next(part for part in partitions if part["label"] == "rootfs")
-            userdata = next(part for part in partitions if part["label"] == "ROMS")
+            userdata = next(part for part in partitions if part["label"] == "roms")
             relabel = True
     if relabel:
         mbr, header, entries = build_table({"gpt": table, "partitions": partitions})
@@ -386,6 +407,7 @@ def join(kit, output):
         if part["first_lba"] * SECTOR < previous:
             raise KitError(f"partition {part['number']} ({part['label']}) overlaps the one before it")
         previous = (part["last_lba"] + 1) * SECTOR
+    hide_partitions(layout)
     mbr, header, entries = build_table(layout)
     with open(output + ".part", "wb") as handle:
         handle.truncate(head_end)
@@ -511,6 +533,9 @@ def bootfs(kit, number, size_mib, label, drop):
         for other in later:
             other["first_lba"] -= shift
             other["last_lba"] -= shift
+        if layout["gpt"]["scheme"] == "gpt":
+            layout["gpt"]["alternate_lba"] -= shift
+            layout["gpt"]["last_usable_lba"] -= shift
     part["last_lba"] = new_last
     with open(os.path.join(kit, LAYOUT), "w") as handle:
         json.dump(layout, handle, indent=2)
@@ -528,8 +553,7 @@ def name(kit, number, label):
     part = next((p for p in layout["partitions"] if p["number"] == number), None)
     if not part:
         raise KitError(f"{kit} has no partition {number}")
-    part["label"] = label
-    part["label_raw"] = label.encode("utf-16-le").ljust(72, b"\0").hex()
+    set_label(part, label)
     with open(os.path.join(kit, LAYOUT), "w") as handle:
         json.dump(layout, handle, indent=2)
         handle.write("\n")

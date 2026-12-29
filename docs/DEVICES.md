@@ -70,8 +70,9 @@ How to add a device, and the parts that every image starts from.
   the boot files name an MBR partition UUID.
 - `bootfs` keeps the FAT's files and volume serial, drops the paths named after
   the size and moves the later partitions down.
-- MustardOS names its partitions `rootfs` and `roms`, and leaves the names the
-  bootloader looks up as the vendor set them.
+- Partitions are named `boot`, `rootfs` and `roms`. Any others keep the vendor's
+  names, as the bootloader looks them up.
+- Images hide every partition except `roms` when the card is in a computer.
 - `device/common/userdata.img.xz` holds the userdata shared by every device,
   edited with `base unpack userdata` and `base pack userdata`.
 

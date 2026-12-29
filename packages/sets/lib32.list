@@ -29,6 +29,7 @@ libwebp
 giflib
 freetype
 harfbuzz
+cairo
 fribidi
 sdl2
 sdl2-image

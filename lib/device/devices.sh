@@ -27,6 +27,7 @@ PLATFORM_VALUE() {
 PLATFORM_PACK_OPTIONS() {
 	case "$(PLATFORM_VALUE "$1" "$2" PLATFORM_PACK)" in
 		zstd) printf '%s' '-comp zstd -Xcompression-level 19' ;;
+		gzip) printf '%s' '-comp gzip -Xcompression-level 9' ;;
 		*) printf '%s' '-comp lz4 -Xhc' ;;
 	esac
 }

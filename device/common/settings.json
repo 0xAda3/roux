@@ -84,6 +84,8 @@
     "sdl_map": "",
     "sleep_mode_default": "",
     "speed_limiter": "",
+    "stick_adc": "",
+    "stick_mux": "",
     "strength": 100,
     "suspend_lid": "",
     "suspend_mem_state": "",

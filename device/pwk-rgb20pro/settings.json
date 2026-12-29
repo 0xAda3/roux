@@ -1,0 +1,122 @@
+{
+  "audio": {
+    "control": "Speaker",
+    "pf_internal": "alsa_output._sys_devices_platform_rk817-sound_sound_card0.stereo-fallback",
+    "ready": 0
+  },
+  "battery": {
+    "capacity": "/sys/class/power_supply/battery/capacity",
+    "charger": "/sys/class/power_supply/ac/online",
+    "curve": [
+      4172,
+      4035,
+      3939,
+      3852,
+      3762,
+      3672,
+      3629,
+      3598,
+      3550,
+      3479
+    ],
+    "health": "/sys/class/power_supply/battery/health",
+    "size": 5000,
+    "volt_max": 4172,
+    "volt_min": 3400,
+    "voltage": "/sys/class/power_supply/battery/voltage_now"
+  },
+  "board": {
+    "bluetooth": 0,
+    "controller_name": "retrogame_joypad",
+    "emulator_variant": "rk",
+    "hdmi": 0,
+    "hotkey": "rk",
+    "lid": 0,
+    "muinput": 1,
+    "name": "pwk-rgb20pro",
+    "network": 1,
+    "otg_role": 1,
+    "portmaster": 1,
+    "power_key": "rk805 pwrkey",
+    "rumble": "/sys/class/pwm/pwmchip1/pwm0/duty_cycle",
+    "rumble_pwm": "pwmchip1 1000000",
+    "rumble_values": "1 1000000",
+    "sdl_map": "060000006d750000093500006f730000,muOS-Keys,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,lefttrigger:b6,righttrigger:b7,guide:b10,start:b9,back:b8,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,volumedown:b13,volumeup:b14,leftx:a0,lefty:a1,rightx:a2,righty:a3,leftstick:b11,rightstick:b12,platform:Linux,",
+    "stick": 2,
+    "touch": 0,
+    "udc": "fcc00000.dwc3",
+    "vol_name": "gpio-keys"
+  },
+  "cpu": {
+    "cores": 4,
+    "io_is_busy": "/sys/devices/system/cpu/cpufreq/ondemand/io_is_busy",
+    "max_freq_default": 1992000,
+    "min_freq_default": 408000,
+    "path_thermal": "/sys/class/thermal/thermal_zone0/temp /sys/class/thermal/thermal_zone1/temp",
+    "sampling_down_factor": "/sys/devices/system/cpu/cpufreq/ondemand/sampling_down_factor",
+    "sampling_rate": "/sys/devices/system/cpu/cpufreq/ondemand/sampling_rate",
+    "up_threshold": "/sys/devices/system/cpu/cpufreq/ondemand/up_threshold"
+  },
+  "led": {
+    "rgb": 0
+  },
+  "mux": {
+    "height": 768,
+    "width": 1024
+  },
+  "network": {
+    "autoload": 1,
+    "iface": "wlan0",
+    "load_method": "name",
+    "module": "kernel/drivers/net/wireless/rockchip_wlan/rtl8821cs/8821cs.ko",
+    "name": "8821cs",
+    "preload": "cfg80211",
+    "type": "nl80211"
+  },
+  "screen": {
+    "bright_invert": 0,
+    "device": "/dev/dri/card0",
+    "external": {
+      "height": 720,
+      "width": 1280
+    },
+    "height": 768,
+    "internal": {
+      "height": 768,
+      "width": 1024
+    },
+    "orientation": 0,
+    "path_drm": "/dev/dri/card0",
+    "refresh": "60.000",
+    "rotate": 0,
+    "width": 1024
+  },
+  "sdl": {
+    "blitter_disabled": 1,
+    "name": "muOS-Keys",
+    "rotation": 0,
+    "scaler": 0
+  },
+  "storage": {
+    "boot": {
+      "active": 1,
+      "dev": "mmcblk1",
+      "label": "BOOT",
+      "num": 1
+    },
+    "exfat": "native",
+    "rom": {
+      "active": 1,
+      "dev": "mmcblk1",
+      "label": "ROMS",
+      "num": 3
+    },
+    "root": {
+      "dev": "mmcblk1",
+      "num": 2
+    },
+    "sdcard": {
+      "dev": "mmcblk2"
+    }
+  }
+}

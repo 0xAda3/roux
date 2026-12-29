@@ -52,6 +52,10 @@
     "vol_keys": "708 707",
     "vol_name": "muOS-Keys"
   },
+  "bootlogo": {
+    "resource": "logo.bmp logo_kernel.bmp",
+    "rotate": 270
+  },
   "cpu": {
     "content_floor": 460,
     "cores": 8,

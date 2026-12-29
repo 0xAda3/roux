@@ -9,6 +9,7 @@ import time
 
 CHUNK = 8 * 1024 * 1024
 SYNC_EVERY = 64 * 1024 * 1024
+BACKUP_TABLE = 1024 * 1024
 REMOVABLE_TRANSPORTS = ("usb", "mmc", "sdio")
 MEDIA_MOUNTS = ("/run/media/", "/media/")
 LSBLK_COLUMNS = "NAME,PATH,TYPE,SIZE,RM,RO,TRAN,MODEL,VENDOR,LABEL,FSTYPE,MOUNTPOINTS"
@@ -179,6 +180,13 @@ class Progress:
                   file=sys.stderr, flush=True)
 
 
+def clear_old_table(fd, done):
+    end = os.lseek(fd, 0, os.SEEK_END)
+    start = max(done, end - BACKUP_TABLE)
+    while start < end:
+        start += os.pwrite(fd, bytes(end - start), start)
+
+
 def write(image, target, size):
     digest = hashlib.sha256()
     try:
@@ -205,6 +213,7 @@ def write(image, target, size):
                     os.fdatasync(fd)
                     since_sync = 0
                 progress.update(done)
+        clear_old_table(fd, done)
         sys.stderr.write("\r\033[KSyncing the last writes to the card" if progress.tty else "")
         os.fsync(fd)
         progress.update(done, final=True)
